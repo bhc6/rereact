@@ -22,15 +22,16 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from .batching import BatchingDomain, groups
 from .capability import CapabilityTable, Ladder
 from .concurrency import Parallelism, ResultCache, map_siblings
 from .context import GlobalGoal, NodeContext, digest_siblings
 from .domain import DomainPack, EnvState
-from .errors import BudgetExhausted, DomainError, FanInExceeded
-from .policy import Budget, Policy, RetryPolicy
+from .errors import BudgetExhausted, DomainError, FanInExceeded, ProviderError
+from .policy import Budget, Option, Policy, RetryPolicy, batch_key
 from .providers.base import Provider
 from .trace import RunContext, RunReport
-from .types import Decision, NodeResult, Status, TaskNode
+from .types import Decision, NodeResult, Status, TaskNode, Verdict
 
 
 @dataclass(slots=True)
@@ -53,8 +54,10 @@ class Harness:
     #: Reuse of verified leaf results, keyed on the assembled context.
     #: ``None`` disables caching entirely.
     cache: ResultCache | None = None
-    #: Built in ``__post_init__`` from the fields above; not a constructor arg.
-    policy: Policy = field(init=False)
+    #: Decision rule. Defaults to the priced three-way policy; baselines pass a
+    #: fixed rule instead, which is what makes them the *same* kernel rather
+    #: than a parallel implementation that can drift out of sync.
+    policy: Policy | None = None
 
     def __post_init__(self) -> None:
         missing = [t.model_id for t in self.ladder.tiers if t.model_id not in self.providers]
@@ -62,13 +65,14 @@ class Harness:
             raise DomainError(f"no provider for ladder tier(s): {', '.join(missing)}")
         for node_type, prior in self.domain.node_types().items():
             self.capability.set_prior(node_type, prior)
-        self.policy = Policy(
-            ladder=self.ladder,
-            capability=self.capability,
-            budget=self.budget,
-            retry=self.retry,
-            tau=self.tau,
-        )
+        if self.policy is None:
+            self.policy = Policy(
+                ladder=self.ladder,
+                capability=self.capability,
+                budget=self.budget,
+                retry=self.retry,
+                tau=self.tau,
+            )
 
     # -- entry point ----------------------------------------------------
 
@@ -129,17 +133,41 @@ class Harness:
         at_depth_limit = node.depth + 1 >= self.budget.max_depth
         signature = None if at_depth_limit else self.domain.signature(node, env)
 
+        # A node whose input cannot be assembled is not "hard", it is
+        # unreadable -- retrying or buying a bigger model at the same window
+        # does not help. Splitting is the only move, so EXECUTE is taken off
+        # the table entirely rather than priced and lost on cost.
+        fits = self.domain.fits(node, env)
+        if not fits and signature is None:
+            return NodeResult(
+                status=Status.FAILURE,
+                node_id=node.node_id,
+                node_type=node.node_type,
+                decision=Decision.FAIL,
+                model_id=model_id,
+                detail="input is too large to assemble and cannot be split further",
+            )
+
         def lookahead(node_type: str) -> Any:
             return self.domain.signature_for_type(node_type, env)
 
-        option = self.policy.choose(
-            model_id,
-            node.node_type,
-            depth=node.depth,
-            signature=signature,
-            can_decompose=signature is not None,
-            lookahead=lookahead,
-        )
+        if fits:
+            option = self.policy.choose(
+                model_id,
+                node.node_type,
+                depth=node.depth,
+                signature=signature,
+                can_decompose=signature is not None,
+                lookahead=lookahead,
+            )
+        else:
+            option = Option(
+                decision=Decision.DECOMPOSE,
+                model_id=model_id,
+                p_success=1.0,
+                expected_cost=0.0,
+                detail="input too large to execute; splitting",
+            )
         run.log(
             "decide",
             node,
@@ -209,7 +237,7 @@ class Harness:
         # strongest evidence available that this node is too big, and it is
         # acted on rather than merely logged. This is ADaPT's core move:
         # "intervening only if the task is too complex for the executor".
-        if not result.ok and signature is not None:
+        if not result.ok and signature is not None and self.policy.adaptive:
             run.log("fallback", node, "executor failed; decomposing instead")
             fallback = self._decompose(
                 node,
@@ -222,6 +250,97 @@ class Harness:
             if fallback.ok or not result.children:
                 return fallback
         return result
+
+    # -- leaf machinery -------------------------------------------------
+
+    def _context(
+        self,
+        node: TaskNode,
+        env: EnvState,
+        goal: GlobalGoal,
+        *,
+        parent_result: NodeResult | None,
+        siblings: Sequence[NodeResult] = (),
+        attempt: int = 1,
+        last_failure: str | None = None,
+    ) -> NodeContext:
+        """Assemble ``C_v``.
+
+        The only place a node's prompt is built, so the projection rule -- a
+        node never inherits its parent's transcript -- holds for every path
+        through the kernel, batched or not.
+        """
+        return NodeContext(
+            node=node,
+            global_goal=goal,
+            parent_bindings=dict(node.inputs),
+            evidence=tuple(self.domain.project(node, env, parent_result)),
+            tools=tuple(self.domain.tools_for(node, env)),
+            sibling_digest=digest_siblings(siblings),
+            attempt=attempt,
+            last_failure=last_failure if self.retry.require_difference else None,
+        )
+
+    def _accept(
+        self,
+        node: TaskNode,
+        candidate: NodeResult,
+        env: EnvState,
+        run: RunContext,
+        *,
+        model_id: str,
+        attempt: int = 1,
+        stat_key: str | None = None,
+    ) -> Verdict:
+        """Verify one leaf's output, record the outcome, apply its delta.
+
+        The single gate through which a leaf becomes a success. Both the
+        one-at-a-time path and the batched path go through it, so an answer
+        obtained in a batch is held to exactly the same check as a solo one --
+        batching changes how answers are obtained, never how they are judged.
+
+        ``stat_key`` is the capability key the outcome is recorded under; the
+        batched path passes a width-specific one so batched results never
+        contaminate the solo estimate that drives decomposition.
+        """
+        candidate.model_id = model_id
+        candidate.attempts = attempt
+        candidate.decision = Decision.EXECUTE
+
+        verdict = self.domain.verify(node, candidate, env)
+        if self.learn:
+            self.capability.record(model_id, stat_key or node.node_type, verdict.ok)
+
+        if verdict.ok:
+            candidate.status = Status.SUCCESS
+            candidate.evidence = tuple(candidate.evidence) + tuple(verdict.evidence)
+            if candidate.state_delta:
+                env.apply_delta(candidate.state_delta)
+        else:
+            run.count("verifier_failures")
+            candidate.status = Status.FAILURE
+            candidate.detail = verdict.detail or "verification failed"
+        return verdict
+
+    def _reuse(
+        self,
+        node: TaskNode,
+        cached: NodeResult,
+        env: EnvState,
+        run: RunContext,
+        model_id: str,
+    ) -> NodeResult:
+        """Adopt a cached result for this node."""
+        reused = replace(
+            cached,
+            node_id=node.node_id,
+            children=(),
+            detail=f"{cached.detail} (cached)".strip(),
+        )
+        run.log("cache-hit", node, "reused a verified result", model=model_id)
+        if reused.state_delta:
+            env.apply_delta(reused.state_delta)
+        return reused
 
     # -- leaf execution -------------------------------------------------
 
@@ -238,10 +357,6 @@ class Harness:
         may_escalate: bool = True,
     ) -> NodeResult:
         run.count("leaves")
-        tier = self.ladder.get(model_id)
-        provider = self.providers[model_id]
-        tools = tuple(self.domain.tools_for(node, env))
-        evidence = tuple(self.domain.project(node, env, parent_result))
         last_failure: str | None = None
         result: NodeResult | None = None
 
@@ -263,18 +378,15 @@ class Harness:
                     run.count("escalations")
                     run.log("escalate", node, f"{model_id} -> {higher[0].model_id} (retry)")
                     model_id = higher[0].model_id
-                    tier = higher[0]
-                    provider = self.providers[model_id]
 
-            context = NodeContext(
-                node=node,
-                global_goal=goal,
-                parent_bindings=dict(node.inputs),
-                evidence=evidence,
-                tools=tools,
-                sibling_digest=digest_siblings(siblings),
+            context = self._context(
+                node,
+                env,
+                goal,
+                parent_result=parent_result,
+                siblings=siblings,
                 attempt=attempt,
-                last_failure=last_failure if self.retry.require_difference else None,
+                last_failure=last_failure,
             )
 
             # Cache lookup. Keyed on the assembled context, so a hit means
@@ -286,29 +398,17 @@ class Harness:
                 hit, cached = self.cache.get(cache_key)
                 run.count("cache_hits" if hit else "cache_misses")
                 if hit:
-                    reused = replace(
-                        cached,
-                        node_id=node.node_id,
-                        children=(),
-                        detail=f"{cached.detail} (cached)".strip(),
-                    )
-                    run.log("cache-hit", node, "reused a verified result", model=model_id)
-                    if reused.state_delta:
-                        env.apply_delta(reused.state_delta)
-                    return reused
+                    return self._reuse(node, cached, env, run, model_id)
 
-            run.charge(calls=1, cost=tier.cost_per_call)
+            run.charge(calls=1, cost=self.ladder.get(model_id).cost_per_call)
             run.count("prompt_tokens", context.approx_tokens())
 
-            candidate = self.domain.execute(node, env, provider, context)
-            candidate.model_id = model_id
-            candidate.attempts = attempt
-            candidate.decision = Decision.EXECUTE
-
-            verdict = self.domain.verify(node, candidate, env)
-            if self.learn:
-                self.capability.record(model_id, node.node_type, verdict.ok)
-
+            candidate = self.domain.execute(
+                node, env, self.providers[model_id], context
+            )
+            verdict = self._accept(
+                node, candidate, env, run, model_id=model_id, attempt=attempt
+            )
             run.log(
                 "execute",
                 node,
@@ -319,20 +419,13 @@ class Harness:
             )
 
             if verdict.ok:
-                candidate.status = Status.SUCCESS
-                candidate.evidence = tuple(candidate.evidence) + tuple(verdict.evidence)
-                if candidate.state_delta:
-                    env.apply_delta(candidate.state_delta)
                 # Store only verified successes: caching a failure would make
                 # the next retry return it instantly and never improve.
                 if self.cache is not None and cache_key is not None:
                     self.cache.put(cache_key, candidate)
                 return candidate
 
-            run.count("verifier_failures")
-            last_failure = verdict.detail or "verification failed"
-            candidate.status = Status.FAILURE
-            candidate.detail = last_failure
+            last_failure = candidate.detail
             result = candidate
 
             if run.remaining_calls() <= 0:
@@ -348,6 +441,175 @@ class Harness:
         final.status = Status.FAILURE
         final.unresolved = tuple(final.unresolved) + (node.goal,)
         return final
+
+    # -- batched execution ----------------------------------------------
+
+    def _try_batch(
+        self,
+        children: Sequence[TaskNode],
+        env: EnvState,
+        run: RunContext,
+        goal: GlobalGoal,
+        *,
+        model_id: str,
+        parent_result: NodeResult | None,
+    ) -> list[NodeResult] | None:
+        """Answer sibling leaves in grouped calls, or ``None`` to use the
+        normal one-node-at-a-time path.
+
+        Batching is skipped unless the domain opts in *and* every child is a
+        leaf the policy would execute anyway. A child that should be decomposed
+        must not be collapsed into a shared prompt -- that would undo the
+        harness's whole premise to save a call.
+        """
+        if not isinstance(self.domain, BatchingDomain) or not children:
+            return None
+
+        for child in children:
+            if self.domain.signature(child, env) is not None:
+                return None  # at least one child wants splitting; batching is wrong
+
+        plan = self.domain.batch_plan(children, env)
+        if not plan.enabled:
+            return None
+
+        # The domain says how many leaves *may* share a call; the policy says
+        # how many this model has earned the right to take. Width is priced on
+        # verified outcomes exactly like depth is -- a model that cannot hold N
+        # questions at once turns one saved call into N+1 spent ones.
+        width = self.policy.batch_width(model_id, children[0].node_type, plan.size)
+        if width <= 1:
+            return None
+        plan = replace(plan, size=width)
+
+        out: list[NodeResult] = []
+        for group in groups(children, plan):
+            if len(group) == 1:
+                out.append(
+                    self._solve(
+                        group[0],
+                        env,
+                        run,
+                        goal,
+                        parent_result=parent_result,
+                        siblings=(),
+                    )
+                )
+            else:
+                out.extend(
+                    self._run_batch(
+                        group,
+                        env,
+                        run,
+                        goal,
+                        model_id=model_id,
+                        parent_result=parent_result,
+                    )
+                )
+            if not out[-1].ok:
+                break  # same short-circuit as the sequential path
+        return out
+
+    def _run_batch(
+        self,
+        group: Sequence[TaskNode],
+        env: EnvState,
+        run: RunContext,
+        goal: GlobalGoal,
+        *,
+        model_id: str,
+        parent_result: NodeResult | None,
+    ) -> list[NodeResult]:
+        """One call for ``group``; every item verified separately.
+
+        Items that fail verification are re-run alone through the full policy
+        path -- retries, escalation and decomposition all still available. So
+        the worst case is one wasted call, and the best case is N calls
+        collapsed into 1. Nothing is accepted that a solo run would reject.
+        """
+        contexts = [
+            self._context(n, env, goal, parent_result=parent_result) for n in group
+        ]
+
+        cached: list[NodeResult | None] = [None] * len(group)
+        if self.cache is not None:
+            for i, (node, ctx) in enumerate(zip(group, contexts, strict=True)):
+                key = ResultCache.key(model_id, node.node_type, ctx.render())
+                hit, value = self.cache.get(key)
+                run.count("cache_hits" if hit else "cache_misses")
+                if hit:
+                    cached[i] = self._reuse(node, value, env, run, model_id)
+
+        todo = [i for i, c in enumerate(cached) if c is None]
+        if not todo:
+            return [c for c in cached if c is not None]
+
+        run.charge(calls=1, cost=self.ladder.get(model_id).cost_per_call)
+        run.count("batched_calls")
+        run.count("prompt_tokens", max(contexts[i].approx_tokens() for i in todo))
+
+        nodes = [group[i] for i in todo]
+        run.log("batch", nodes[0], f"{len(nodes)} leaves in one call", model=model_id)
+        stat_key = batch_key(nodes[0].node_type, len(nodes))
+
+        try:
+            answers = list(
+                self.domain.execute_batch(
+                    nodes, env, self.providers[model_id], [contexts[i] for i in todo]
+                )
+            )
+        except (DomainError, ProviderError) as exc:
+            answers = []
+            run.log("batch-error", nodes[0], str(exc), model=model_id)
+
+        if len(answers) != len(nodes):
+            # A misaligned return means we cannot tell which answer belongs to
+            # which node. Guessing would corrupt results, so the batch is
+            # discarded and every node is re-run on its own. Record it against
+            # this width so the policy stops choosing it.
+            run.log(
+                "batch-misaligned",
+                nodes[0],
+                f"expected {len(nodes)} results, got {len(answers)}",
+            )
+            if self.learn:
+                self.capability.record(model_id, stat_key, False)
+            answers = []
+
+        # ``answers`` is now either empty (discarded) or exactly one per node,
+        # so this zip never truncates silently.
+        for slot, node, answer in zip(todo, nodes, answers, strict=False):
+            verdict = self._accept(
+                node, answer, env, run, model_id=model_id, stat_key=stat_key
+            )
+            run.log("execute", node, verdict.detail, model=model_id, verified=verdict.ok)
+            if verdict.ok:
+                run.count("leaves")
+                # One call answered this leaf *and* its batch-mates, so the
+                # call it would have cost alone is the saving. Counted only on
+                # success: an item the batch got wrong is re-run solo and pays
+                # for itself there.
+                run.count("calls_saved")
+                cached[slot] = answer
+                if self.cache is not None:
+                    key = ResultCache.key(
+                        model_id, node.node_type, contexts[slot].render()
+                    )
+                    self.cache.put(key, answer)
+
+        # The batch itself cost one call, so the first success it delivered is
+        # not a saving -- only the rest are.
+        if any(cached[i] is not None for i in todo):
+            run.count("calls_saved", -1)
+
+        # Anything the batch did not settle gets the full solo treatment.
+        for i, node in enumerate(group):
+            if cached[i] is None:
+                run.count("batch_fallbacks")
+                cached[i] = self._solve(
+                    node, env, run, goal, parent_result=parent_result, siblings=()
+                )
+        return [c for c in cached if c is not None]
 
     # -- decomposition --------------------------------------------------
 
@@ -404,7 +666,13 @@ class Harness:
             completed.append(result)
             return result
 
-        if parallel:
+        batched = self._try_batch(
+            children, env, run, goal, model_id=model_id, parent_result=parent_result
+        )
+        if batched is not None:
+            results = batched
+            completed = list(results)
+        elif parallel:
             run.count("parallel_batches")
             run.log("parallel", node, f"{len(children)} siblings concurrently")
             results = map_siblings(

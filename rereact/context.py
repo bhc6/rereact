@@ -15,6 +15,7 @@ history would not fit in its context at all.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -30,6 +31,45 @@ def _clip(text: str, limit: int) -> str:
     return text[: max(0, limit - 1)] + _ELLIPSIS
 
 
+#: Splits a list-shaped objective: "Extract a, b, c from the report."
+_LIST = re.compile(r"^(.*?)((?:[^,]+,\s*){3,}[^,]*?)(\s+(?:from|in|of|out of)\b.*)$")
+
+
+def _summarise(text: str, limit: int) -> str:
+    """Reduce an objective to something that does not grow with the task.
+
+    A goal like "Extract a, b, c, ... and 500 more from the report" carries a
+    task-sized list that every node would otherwise inherit. Truncating it
+    keeps the first few names and silently drops the rest, which is worse than
+    useless -- a node reads a list that looks complete but is not. Naming the
+    count instead is honest and constant-size, and the node's actual share of
+    the work reaches it through ``project`` as evidence.
+    """
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+
+    m = _LIST.match(text)
+    if m:
+        head, items, tail = m.groups()
+        names = [i.strip() for i in items.split(",") if i.strip()]
+        kept: list[str] = []
+        used = len(head) + len(tail) + 24
+        for name in names:
+            if used + len(name) + 2 > limit:
+                break
+            kept.append(name)
+            used += len(name) + 2
+        rest = len(names) - len(kept)
+        if kept and rest > 0:
+            return f"{head}{', '.join(kept)} and {rest} more field(s){tail}"
+        if kept:
+            return f"{head}{', '.join(kept)}{tail}"
+        return f"{head}{len(names)} field(s){tail}"
+
+    return _clip(text, limit)
+
+
 @dataclass(frozen=True, slots=True)
 class GlobalGoal:
     """``G*`` -- the compressed root task, visible at every depth.
@@ -37,6 +77,13 @@ class GlobalGoal:
     Compressed on purpose: the root task statement may be long, but what every
     descendant needs is the objective plus the invariants that must hold no
     matter which subtree it is in.
+
+    "Compressed" has to mean *bounded*, not merely truncated. A task statement
+    that grows with the problem -- "extract a, b, c, ... and 500 more" -- fills
+    whatever budget it is given, which puts a task-sized constant in front of
+    every node at every depth and quietly undoes the recursion. So a long
+    objective is reduced to its head and a count of what was dropped, which is
+    what a descendant can actually act on: its own slice arrives as evidence.
     """
 
     objective: str
@@ -44,7 +91,7 @@ class GlobalGoal:
     glossary: Mapping[str, str] = field(default_factory=dict)
 
     def render(self, char_budget: int = 600) -> str:
-        parts = [f"OVERALL GOAL: {self.objective}"]
+        parts = [f"OVERALL GOAL: {_summarise(self.objective, char_budget // 2)}"]
         if self.invariants:
             rules = "\n".join(f"  - {i}" for i in self.invariants)
             parts.append(f"RULES THAT ALWAYS APPLY:\n{rules}")

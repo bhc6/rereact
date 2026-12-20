@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from rereact.baselines import FixedDepthBaseline, FlatBaseline  # noqa: E402
+from rereact.baselines import fixed_depth_baseline, flat_baseline  # noqa: E402
 from rereact.bench import extraction_suite, ledger_suite, run_bench  # noqa: E402
 from rereact.capability import CapabilityTable, Ladder, ModelTier  # noqa: E402
 from rereact.config import load_dotenv  # noqa: E402
@@ -131,27 +131,17 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         solo = Ladder((ModelTier(prov.model_id, cost),))
+        pm = {prov.model_id: prov}
         systems.append(
             (
                 f"flat/{prov.model_id}",
-                FlatBaseline(
-                    domain=make_domain(),
-                    providers={prov.model_id: prov},
-                    ladder=solo,
-                    budget=budget,
-                ),
+                flat_baseline(make_domain(), pm, solo, budget=budget),
             )
         )
         systems.append(
             (
                 f"fixed1/{prov.model_id}",
-                FixedDepthBaseline(
-                    domain=make_domain(),
-                    providers={prov.model_id: prov},
-                    ladder=solo,
-                    budget=budget,
-                    depth=1,
-                ),
+                fixed_depth_baseline(make_domain(), pm, solo, depth=1, budget=budget),
             )
         )
 

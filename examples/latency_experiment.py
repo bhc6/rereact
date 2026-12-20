@@ -30,9 +30,16 @@ from rereact.policy import Budget, RetryPolicy  # noqa: E402
 from rereact.providers import OpenAICompatProvider  # noqa: E402
 
 
-def build(provider, *, workers: int, cache: ResultCache | None, max_depth: int) -> Harness:
+def build(
+    provider,
+    *,
+    workers: int,
+    cache: ResultCache | None,
+    max_depth: int,
+    max_batch: int = 1,
+) -> Harness:
     return Harness(
-        domain=LedgerDomain(),
+        domain=LedgerDomain(max_batch=max_batch),
         providers={provider.model_id: provider},
         ladder=Ladder((ModelTier(provider.model_id, 1.0),)),
         budget=Budget(max_depth=max_depth, max_calls=200),
@@ -54,6 +61,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--depth", type=int, default=5, help="composition depth")
     p.add_argument("--max-depth", type=int, default=8)
     p.add_argument("--workers", type=int, default=8)
+    p.add_argument(
+        "--max-batch",
+        type=int,
+        default=8,
+        help="leaves a single call may carry; width is still earned per model",
+    )
     p.add_argument(
         "--repeats",
         type=int,
@@ -85,17 +98,28 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     configs = [
-        ("sequential", 1, None),
-        (f"parallel x{args.workers}", args.workers, None),
-        (f"parallel x{args.workers} + cache", args.workers, ResultCache()),
+        ("sequential", 1, None, 1),
+        (f"parallel x{args.workers}", args.workers, None, 1),
+        (f"parallel x{args.workers} + cache", args.workers, ResultCache(), 1),
+        (
+            f"parallel x{args.workers} + cache + batch",
+            args.workers,
+            ResultCache(),
+            args.max_batch,
+        ),
     ]
 
     rows = []
-    for label, workers, cache in configs:
+    for label, workers, cache, max_batch in configs:
         harness = build(
-            provider, workers=workers, cache=cache, max_depth=args.max_depth
+            provider,
+            workers=workers,
+            cache=cache,
+            max_depth=args.max_depth,
+            max_batch=max_batch,
         )
         times, calls, leaves, ok = [], [], [], 0
+        saved = 0
         started = time.perf_counter()
         # Each task is run ``repeats`` times. One pass measures nothing about
         # caching -- there is no earlier work to reuse. Real agent workloads
@@ -108,6 +132,7 @@ def main(argv: list[str] | None = None) -> int:
                 times.append(time.perf_counter() - t0)
                 calls.append(report.stats.calls)
                 leaves.append(report.stats.leaves)
+                saved += report.stats.calls_saved
                 ok += 1 if report.ok else 0
         wall = time.perf_counter() - started
         total = len(tasks) * args.repeats
@@ -115,17 +140,18 @@ def main(argv: list[str] | None = None) -> int:
         rows.append((label, wall, statistics.fmean(times), statistics.fmean(calls),
                      statistics.fmean(leaves), ok / total, hit_rate))
         print(
-            f"  {label:<28} wall={wall:6.1f}s  "
+            f"  {label:<34} wall={wall:6.1f}s  "
             f"per-task={statistics.fmean(times):5.1f}s  "
             f"calls={statistics.fmean(calls):4.1f}  ok={ok}/{total}"
-            + (f"  cache={hit_rate:.0%}" if cache else ""),
+            + (f"  cache={hit_rate:.0%}" if cache else "")
+            + (f"  saved={saved}" if saved else ""),
             flush=True,
         )
 
     base_wall = rows[0][1]
     print("\nspeedup vs sequential:")
     for label, wall, *_ in rows[1:]:
-        print(f"  {label:<28} {base_wall / wall:.2f}x")
+        print(f"  {label:<34} {base_wall / wall:.2f}x")
     print(
         "\nNote: leaves run concurrently only within one node's children, so the "
         "ceiling is set by tree width, not by the worker count."

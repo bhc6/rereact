@@ -40,6 +40,16 @@ _EPS = 1e-9
 _SPLIT_MARGIN = 1.05
 
 
+def batch_key(node_type: str, width: int) -> str:
+    """Capability key for ``node_type`` answered ``width``-at-a-time.
+
+    Batched and solo performance are different skills, so they get different
+    keys. Mixing them would let one confused 8-way call poison the estimate the
+    harness uses to decide whether to decompose at all.
+    """
+    return node_type if width <= 1 else f"{node_type}@{width}"
+
+
 def retry_success(p: float, retries: int) -> float:
     """P(at least one of ``retries`` independent attempts succeeds)."""
     p = min(max(p, 0.0), 1.0)
@@ -133,6 +143,87 @@ class Policy:
     #: Below this, attempting a node is not worth any spend at all. Distinct
     #: from ``tau``: between the two, the harness tries anyway and says so.
     p_floor: float = 0.02
+    #: Whether a failed execution may fall back to decomposition. True for the
+    #: real policy -- that fallback *is* as-needed decomposition. Baselines set
+    #: it False so a fixed rule stays fixed and remains a usable control.
+    adaptive: bool = True
+
+    # -- batch width ----------------------------------------------------
+
+    def batch_reliability(self, model_id: str, node_type: str, width: int) -> float:
+        """Estimated chance one item survives a batch of ``width``.
+
+        Success rate cannot rise with width -- more simultaneous questions is
+        never easier -- so a measured failure at width 3 caps the estimate for
+        4 and 8. That monotonicity is what stops the policy from rediscovering
+        the same failure once per width; without it a model that cannot batch
+        at all still gets tried at every size.
+
+        An unmeasured width inherits the nearest measured narrower one, or the
+        solo rate if there is none. Deliberately *not* ``p**width``: batched
+        siblings share one context, so their errors correlate heavily and
+        independence is the wrong model. The exploration rule below is what
+        keeps that optimism cheap -- the estimate is only ever used one step
+        beyond proven ground.
+        """
+        if width <= 1:
+            return self.capability.p_hat(model_id, node_type)
+
+        estimate = self.capability.p_hat(model_id, node_type)
+        for m in range(2, width + 1):
+            key = batch_key(node_type, m)
+            if self.capability.trials(model_id, key):
+                # Measured: it both replaces the inherited guess and caps
+                # everything wider, since wider can never do better.
+                estimate = min(estimate, self.capability.p_hat(model_id, key))
+        return estimate
+
+    def batch_width(self, model_id: str, node_type: str, offered: int) -> int:
+        """How many leaves of ``node_type`` this model should take at once.
+
+        Width is **earned**, exactly as depth is. The harness never assumes a
+        model can hold eight questions at once: it tries two, and widens only
+        while the verifier keeps agreeing. Exactly one unmeasured step past the
+        widest width that has paid off is allowed, so a wrong guess costs a
+        single call -- and that call's outcome is recorded, so it is not
+        repeated.
+
+        Within that ceiling the choice is by **cost**. A failed batch is not a
+        failed node: every item it gets wrong is re-run alone with retries and
+        escalation intact. Per item::
+
+            batch(n) = 1/n + (1 - p_n) * solo        solo = E[attempts]
+
+        so width ``n`` beats solo whenever ``p_n > 1 - (1 - 1/n)/solo``. The
+        successes arrive n-for-one; the failures cost what they would have
+        anyway. One criterion serves twice: the same comparison that picks the
+        width also decides which widths count as proven.
+        """
+        if offered <= 1:
+            return 1
+
+        solo = expected_attempts(
+            self.capability.p_hat(model_id, node_type), self.retry.max_attempts
+        )
+
+        def per_item(n: int) -> float:
+            p_n = self.batch_reliability(model_id, node_type, n)
+            return 1.0 / n + (1.0 - p_n) * solo
+
+        best_n, best_cost = 1, solo
+        proven = 1
+        for n in range(2, offered + 1):
+            cost = per_item(n)
+            measured = self.capability.trials(model_id, batch_key(node_type, n)) > 0
+            if measured and cost >= solo - _EPS:
+                break  # this width was tried and does not pay; go no wider
+            if cost < best_cost - _EPS:
+                best_n, best_cost = n, cost
+            if measured:
+                proven = n
+            elif n > proven:
+                break  # one unmeasured step only
+        return best_n
 
     # -- individual options ---------------------------------------------
 

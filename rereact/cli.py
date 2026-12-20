@@ -14,7 +14,7 @@ import sys
 from collections.abc import Sequence
 
 from . import __version__
-from .baselines import FixedDepthBaseline, FlatBaseline
+from .baselines import fixed_depth_baseline, flat_baseline
 from .bench import extraction_suite, run_bench
 from .capability import CapabilityTable, Ladder, ModelTier
 from .domains.textops import FieldSpec, TextOpsDomain, TextOpsState
@@ -142,37 +142,20 @@ def cmd_bench(args: argparse.Namespace) -> int:
     providers = {p.model_id: p for p, _ in tiers}
     ladder = Ladder(tuple(ModelTier(p.model_id, c) for p, c in tiers))
     budget = Budget(max_depth=args.max_depth)
-    base_only = Ladder((ladder.base,))
 
     systems = [
         ("rereact", _build(tiers, budget=budget)),
-        (
-            "flat",
-            FlatBaseline(
-                domain=TextOpsDomain(),
-                providers=providers,
-                ladder=base_only,
-                budget=budget,
-            ),
-        ),
+        ("flat", flat_baseline(TextOpsDomain(), providers, ladder, budget=budget)),
         (
             "fixed-depth-1",
-            FixedDepthBaseline(
-                domain=TextOpsDomain(),
-                providers=providers,
-                ladder=base_only,
-                budget=budget,
-                depth=1,
+            fixed_depth_baseline(
+                TextOpsDomain(), providers, ladder, depth=1, budget=budget
             ),
         ),
         (
             "fixed-depth-2",
-            FixedDepthBaseline(
-                domain=TextOpsDomain(),
-                providers=providers,
-                ladder=base_only,
-                budget=budget,
-                depth=2,
+            fixed_depth_baseline(
+                TextOpsDomain(), providers, ladder, depth=2, budget=budget
             ),
         ),
     ]

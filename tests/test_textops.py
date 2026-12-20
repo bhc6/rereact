@@ -283,10 +283,30 @@ def test_field_nodes_are_atomic(domain):
     assert domain.signature(node, state) is None
 
 
-def test_single_section_document_is_not_split(domain):
+def test_a_single_section_document_splits_by_field():
+    """One section is not a dead end: it still splits into its fields.
+
+    Previously a one-section document was declared atomic, which left the
+    harness only "run it whole or escalate" -- no path down for a model that
+    can read one field at a time but not four. Depth should always be
+    available while there is any structure left to use.
+    """
+    domain = TextOpsDomain()
     state = TextOpsState(
         document="Just one paragraph with revenue of 1.0 million dollars.",
         fields=list(make_state().fields),
+    )
+    signature = domain.signature(domain.root("extract", state), state)
+    assert signature is not None
+    assert signature.children == (("field", len(state.fields)),)
+
+
+def test_a_single_section_single_field_document_is_atomic():
+    """With nothing left to split by, the node really is a leaf."""
+    domain = TextOpsDomain()
+    state = TextOpsState(
+        document="Just one paragraph with revenue of 1.0 million dollars.",
+        fields=[make_state().fields[0]],
     )
     assert domain.signature(domain.root("extract", state), state) is None
 

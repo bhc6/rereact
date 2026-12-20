@@ -21,6 +21,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..batching import BatchPlan
 from ..context import GlobalGoal
 from ..domain import BaseDomain, EnvState
 from ..errors import ProviderError
@@ -36,6 +37,7 @@ from ..types import (
 
 #: Node types. The capability table is keyed on these, so they stay fixed.
 NODE_DOCUMENT = "document"
+NODE_SPAN = "span"  # a contiguous run of sections, when there are too many
 NODE_SECTION = "section"
 NODE_FIELD = "field"
 
@@ -143,8 +145,21 @@ class TextOpsDomain(BaseDomain):
 
     name = "textops"
 
-    def __init__(self, *, max_section_chars: int = 1200) -> None:
+    def __init__(
+        self,
+        *,
+        max_section_chars: int = 1200,
+        max_batch: int = 8,
+        max_fan_out: int = 8,
+    ) -> None:
         self.max_section_chars = max_section_chars
+        #: Field leaves per batched call. 1 disables batching for this pack.
+        self.max_batch = max_batch
+        #: Children per split. A document with more sections than this is
+        #: chunked into spans first, so fan-out stays bounded however long the
+        #: document is -- the depth of the tree grows instead of its width.
+        #: Must not exceed the harness's ``Budget.max_fan_in``.
+        self.max_fan_out = max_fan_out
 
     # -- declarations ---------------------------------------------------
 
@@ -156,6 +171,7 @@ class TextOpsDomain(BaseDomain):
         """
         return {
             NODE_DOCUMENT: 0.15,
+            NODE_SPAN: 0.25,
             NODE_SECTION: 0.55,
             NODE_FIELD: 0.80,
         }
@@ -165,10 +181,11 @@ class TextOpsDomain(BaseDomain):
         return TaskNode(
             node_type=NODE_DOCUMENT,
             goal=task,
-            inputs={
-                "sections": len(state.sections),
-                "fields": [f.name for f in state.fields],
-            },
+            # Counts, not contents. Listing every field name here would put the
+            # whole schema into FROM PARENT on every node, which is the same
+            # leak the glossary used to cause -- the schema a node actually
+            # needs arrives through ``project``.
+            inputs={"sections": len(state.sections), "fields": len(state.fields)},
             constraints=(
                 "Copy values verbatim from the text.",
                 "Use null when the text does not contain the value.",
@@ -176,42 +193,124 @@ class TextOpsDomain(BaseDomain):
         )
 
     def global_goal(self, task: str, env: EnvState) -> GlobalGoal:
-        state = _state(env)
+        """``G*`` -- what every node needs regardless of which subtree it is in.
+
+        Deliberately *not* the field list. The glossary used to carry every
+        field's description to every node at every depth, which made the
+        global section grow with the task -- so a 128-field job put 4KB of
+        schema in front of a leaf that needed one line of it. The schema is
+        per-node evidence (``E_v``, see :meth:`project`), not a global
+        invariant; only the rules that hold everywhere belong here.
+        """
         return GlobalGoal(
             objective=task,
             invariants=(
                 "Every value must appear verbatim in the text you were given.",
                 "Never guess. null is a correct answer when the text is silent.",
             ),
-            glossary={f.name: f.description for f in state.fields},
         )
 
     def tools_for(self, node: TaskNode, env: EnvState) -> Sequence[ToolSpec]:
         return ()  # leaves answer with JSON; no tool calls needed
 
-    def signature(self, node: TaskNode, env: EnvState) -> DecompositionSignature | None:
+    def fits(self, node: TaskNode, env: EnvState) -> bool:
+        """Is this node's input small enough to put in front of the model?
+
+        Two things can make a node too big, and both have to be checked or the
+        harness fixes one axis while the other grows unchecked:
+
+        * the **text** it must read -- bounded by splitting into spans
+        * the **schema** it must answer for -- bounded by splitting into field
+          groups
+
+        A span of two sections with 128 fields to find is just as unreadable
+        as a 128-section document, and only the second kind of split helps.
+        Saying so here is what makes the policy split rather than retry.
+        """
         state = _state(env)
-        if node.node_type == NODE_DOCUMENT:
-            n = len(state.sections)
-            if n <= 1:
-                return None
-            return DecompositionSignature(
-                children=((NODE_SECTION, n),),
-                plan_cost=0.0,  # structural split: no model call
-                reduce_cost=0.0,
-                reduce_is_deterministic=True,
-            )
+        if node.node_type == NODE_FIELD:
+            return True
+        if self._too_wide(node, state):
+            return False
         if node.node_type == NODE_SECTION:
-            n = len(state.fields)
-            if n <= 1:
-                return None
+            return True  # one section's text is capped by _ask's limit
+        if node.node_type == NODE_DOCUMENT and "span" not in node.inputs:
+            return len(state.document) <= self.max_section_chars
+        start, end = self._range(node, state)
+        size = sum(len(state.sections[i].text) + 2 for i in range(start, end))
+        return size <= self.max_section_chars
+
+    def _range(self, node: TaskNode, state: TextOpsState) -> tuple[int, int]:
+        """The slice of sections a node covers. The whole document by default."""
+        if "span" in node.inputs:
+            start, end = node.inputs["span"]
+            return int(start), int(end)
+        return 0, len(state.sections)
+
+    def _groups(self, count: int) -> list[tuple[int, int]]:
+        """Cut ``count`` items into at most ``max_fan_out`` contiguous groups.
+
+        Used for both axes: sections within a span, and fields within a node.
+        Group size grows with the input so the *number* of children stays
+        bounded -- 64 items become 8 groups of 8, and 512 become 8 groups of
+        64 that each split again. Depth absorbs size, which is the premise:
+        an unbounded fan-out would just move the context problem into the
+        reducer.
+        """
+        if count <= self.max_fan_out:
+            return [(i, i + 1) for i in range(count)]
+        per = -(-count // self.max_fan_out)  # ceiling division
+        return [(i, min(i + per, count)) for i in range(0, count, per)]
+
+    def _too_wide(self, node: TaskNode, state: TextOpsState) -> bool:
+        """Is this node responsible for more fields than it should answer at once?"""
+        return len(self._fields_for(node, state)) > self.max_fan_out
+
+    def signature(self, node: TaskNode, env: EnvState) -> DecompositionSignature | None:
+        """Declared split shape.
+
+        A node has two axes it can be cut along -- the **text** it reads and
+        the **schema** it answers for. Text is cut first, and that order is
+        load-bearing: cutting the schema first makes N children that each
+        re-read the *same* full text, so the text axis never gets smaller and
+        the work is multiplied by N for nothing. Narrowing the text first
+        means the schema split, when it comes, happens over a small span.
+        """
+        state = _state(env)
+        if node.node_type == NODE_FIELD:
+            return None  # one field in one section is the leaf
+        fields = self._fields_for(node, state)
+
+        if node.node_type in (NODE_DOCUMENT, NODE_SPAN):
+            start, end = self._range(node, state)
+            n = end - start
+            if n > 1:
+                chunks = self._groups(n)
+                child = NODE_SECTION if len(chunks) == n else NODE_SPAN
+                return DecompositionSignature(
+                    children=((child, len(chunks)),),
+                    plan_cost=0.0,  # structural split: no model call
+                    reduce_cost=0.0,
+                    reduce_is_deterministic=True,
+                )
+
+        # Text is down to a single section (or this is a section node): now the
+        # schema is the only thing left that can be too wide.
+        if self._too_wide(node, state):
             return DecompositionSignature(
-                children=((NODE_FIELD, n),),
+                children=((node.node_type, len(self._groups(len(fields)))),),
                 plan_cost=0.0,
                 reduce_cost=0.0,
                 reduce_is_deterministic=True,
             )
-        return None
+        if len(fields) <= 1:
+            return None
+        return DecompositionSignature(
+            children=((NODE_FIELD, len(fields)),),
+            plan_cost=0.0,
+            reduce_cost=0.0,
+            reduce_is_deterministic=True,
+        )
 
     def signature_for_type(
         self, node_type: str, env: EnvState
@@ -223,9 +322,11 @@ class TextOpsDomain(BaseDomain):
         harness exists to prevent.
         """
         state = _state(env)
-        if node_type == NODE_DOCUMENT and len(state.sections) > 1:
+        if node_type in (NODE_DOCUMENT, NODE_SPAN) and len(state.sections) > 1:
+            chunks = self._groups(len(state.sections))
+            child = NODE_SECTION if len(chunks) == len(state.sections) else NODE_SPAN
             return DecompositionSignature(
-                children=((NODE_SECTION, len(state.sections)),), plan_cost=0.0
+                children=((child, len(chunks)),), plan_cost=0.0
             )
         if node_type == NODE_SECTION and len(state.fields) > 1:
             return DecompositionSignature(
@@ -235,115 +336,269 @@ class TextOpsDomain(BaseDomain):
 
     # -- decomposition --------------------------------------------------
 
-    def decompose(
+    def _split_schema(self, node: TaskNode, state: TextOpsState) -> list[TaskNode]:
+        """Cut a node's field list into groups, keeping its text range.
+
+        The second axis of recursion. A node answering for 128 fields is
+        unreadable however short its text is, so it becomes N nodes of the
+        same type, each owning a slice of the schema. The slices meet again in
+        ``reduce``, which merges disjoint key sets without conflict.
+        """
+        fields = self._fields_for(node, state)
+        keep = {
+            k: v for k, v in node.inputs.items() if k in ("section_index", "span")
+        }
+        return [
+            node.child(
+                node.node_type,
+                f"{node.goal} (fields {lo + 1}-{hi})",
+                inputs={**keep, "fields": tuple(f.name for f in fields[lo:hi])},
+            )
+            for lo, hi in self._groups(len(fields))
+        ]
+
+    def _split_range(
         self, node: TaskNode, env: EnvState, planner: Provider
     ) -> Sequence[TaskNode]:
+        """Split a document or span into sections, or into narrower spans.
+
+        One method for both because they are the same operation at different
+        scales: take the range this node owns, cut it into at most
+        ``max_fan_out`` pieces, and hand each piece to a child. A piece that is
+        a single section becomes a section node; anything wider stays a span
+        and gets cut again. That is how an arbitrarily long document reaches
+        leaf size without any node ever seeing more than it can hold.
+        """
         state = _state(env)
+        start, end = self._range(node, state)
+        n = end - start
+        fields = self._fields_for(node, state)
 
-        if node.node_type == NODE_DOCUMENT:
-            return [
-                node.child(
-                    NODE_SECTION,
-                    f"Extract the required fields from section {i + 1}: {s.title}",
-                    inputs={"section_index": i, "section_title": s.title},
-                )
-                for i, s in enumerate(state.sections)
-            ]
-
-        if node.node_type == NODE_SECTION:
-            index = int(node.inputs["section_index"])
+        # Text first, schema second -- see ``signature`` for why the order
+        # matters. Only once the text is down to one section is the schema
+        # the thing left to cut.
+        if n <= 1:
+            if self._too_wide(node, state):
+                return self._split_schema(node, state)
             return [
                 node.child(
                     NODE_FIELD,
                     f"Find the value of '{f.name}' ({f.description})",
-                    inputs={"section_index": index, "field": f.name},
+                    inputs={"section_index": start, "field": f.name},
                 )
-                for f in state.fields
+                for f in fields
             ]
 
-        raise ValueError(f"{node.node_type} is atomic and cannot be decomposed")
+        # A node that owns a slice of the schema passes that slice down; one
+        # that owns all of it passes nothing and children default to all.
+        inherited = (
+            {"fields": tuple(f.name for f in fields)}
+            if len(fields) != len(state.fields)
+            else {}
+        )
+
+        children: list[TaskNode] = []
+        for lo, hi in self._groups(n):
+            lo, hi = start + lo, start + hi
+            if hi - lo == 1:
+                s = state.sections[lo]
+                children.append(
+                    node.child(
+                        NODE_SECTION,
+                        f"Extract the required fields from section {lo + 1}: {s.title}",
+                        inputs={
+                            "section_index": lo,
+                            "section_title": s.title,
+                            **inherited,
+                        },
+                    )
+                )
+            else:
+                children.append(
+                    node.child(
+                        NODE_SPAN,
+                        f"Extract the required fields from sections {lo + 1}-{hi}",
+                        inputs={"span": (lo, hi), **inherited},
+                    )
+                )
+        return children
+
+    decompose_document = _split_range
+    decompose_span = _split_range
+
+    def decompose_section(
+        self, node: TaskNode, env: EnvState, planner: Provider
+    ) -> Sequence[TaskNode]:
+        """Split a section by field, or by field group if the schema is wide."""
+        state = _state(env)
+        if self._too_wide(node, state):
+            return self._split_schema(node, state)
+
+        index = int(node.inputs["section_index"])
+        return [
+            node.child(
+                NODE_FIELD,
+                f"Find the value of '{f.name}' ({f.description})",
+                inputs={"section_index": index, "field": f.name},
+            )
+            for f in self._fields_for(node, state)
+        ]
 
     # -- execution ------------------------------------------------------
 
-    def execute(
+    def _ask(
+        self,
+        executor: Provider,
+        context: Any,
+        text: str,
+        names: Sequence[str],
+        *,
+        limit: int | None = None,
+    ) -> dict[str, Any]:
+        """One model call asking for exactly ``names`` out of ``text``.
+
+        ``limit`` caps section text so one oversized section cannot blow a
+        small model's context. It defaults to no cap: truncating a *document*
+        would silently delete the answer, and a missing value is far harder to
+        notice than a slow call.
+        """
+        shape = (
+            f'Reply with exactly: {{"{names[0]}": <value or null>}}'
+            if len(names) == 1
+            else "Reply with a JSON object containing exactly these keys: "
+            + ", ".join(names)
+        )
+        body = text if limit is None else text[:limit]
+        prompt = f"{context.render()}\n\nTEXT:\n{body}\n\n{shape}"
+        values = _ask_json(executor, prompt, keys=tuple(names))
+        return {k: values.get(k) for k in names}
+
+    def execute_field(
         self, node: TaskNode, env: EnvState, executor: Provider, context: Any
     ) -> NodeResult:
         state = _state(env)
+        spec = _field(state, str(node.inputs["field"]))
+        section = state.sections[int(node.inputs["section_index"])]
+        values = self._ask(
+            executor, context, section.text, [spec.name], limit=self.max_section_chars
+        )
+        return self.leaf(node, values, (f"section '{section.title}'",))
 
-        if node.node_type == NODE_FIELD:
-            spec = _field(state, str(node.inputs["field"]))
-            section = state.sections[int(node.inputs["section_index"])]
-            prompt = (
-                f"{context.render()}\n\n"
-                f"TEXT:\n{section.text[: self.max_section_chars]}\n\n"
-                f'Reply with exactly: {{"{spec.name}": <value or null>}}'
-            )
-            value = _ask_json(executor, prompt, keys=(spec.name,)).get(spec.name)
-            return NodeResult(
-                status=Status.SUCCESS,
-                node_id=node.node_id,
-                node_type=node.node_type,
-                result={spec.name: value},
-                evidence=(f"section '{section.title}'",),
-            )
+    def execute_section(
+        self, node: TaskNode, env: EnvState, executor: Provider, context: Any
+    ) -> NodeResult:
+        state = _state(env)
+        section = state.sections[int(node.inputs["section_index"])]
+        names = [f.name for f in self._fields_for(node, state)]
+        values = self._ask(
+            executor, context, section.text, names, limit=self.max_section_chars
+        )
+        return self.leaf(node, values, (f"section '{section.title}'",))
 
-        if node.node_type == NODE_SECTION:
-            section = state.sections[int(node.inputs["section_index"])]
-            names = [f.name for f in state.fields]
-            prompt = (
-                f"{context.render()}\n\n"
-                f"TEXT:\n{section.text[: self.max_section_chars]}\n\n"
-                f"Reply with a JSON object containing exactly these keys: "
-                f"{', '.join(names)}"
-            )
-            values = _ask_json(executor, prompt, keys=tuple(names))
-            return NodeResult(
-                status=Status.SUCCESS,
-                node_id=node.node_id,
-                node_type=node.node_type,
-                result={k: values.get(k) for k in names},
-                evidence=(f"section '{section.title}'",),
-            )
+    def execute_span(
+        self, node: TaskNode, env: EnvState, executor: Provider, context: Any
+    ) -> NodeResult:
+        state = _state(env)
+        start, end = self._range(node, state)
+        text = "\n\n".join(s.text for s in state.sections[start:end])
+        names = [f.name for f in self._fields_for(node, state)]
+        values = self._ask(
+            executor, context, text, names, limit=self.max_section_chars
+        )
+        return self.leaf(node, values, (f"sections {start + 1}-{end}",))
 
-        if node.node_type == NODE_DOCUMENT:
-            names = [f.name for f in state.fields]
-            prompt = (
-                f"{context.render()}\n\n"
-                f"TEXT:\n{state.document}\n\n"
-                f"Reply with a JSON object containing exactly these keys: "
-                f"{', '.join(names)}"
-            )
-            values = _ask_json(executor, prompt, keys=tuple(names))
-            return NodeResult(
-                status=Status.SUCCESS,
-                node_id=node.node_id,
-                node_type=node.node_type,
-                result={k: values.get(k) for k in names},
-                evidence=("whole document",),
-            )
+    def execute_document(
+        self, node: TaskNode, env: EnvState, executor: Provider, context: Any
+    ) -> NodeResult:
+        state = _state(env)
+        names = [f.name for f in state.fields]
+        values = self._ask(executor, context, state.document, names)
+        return self.leaf(node, values, ("whole document",))
 
-        raise ValueError(f"unknown node type {node.node_type}")
+    # -- batched execution ----------------------------------------------
+
+    def batch_plan(self, nodes: Sequence[TaskNode], env: EnvState) -> BatchPlan:
+        """Field leaves of one section may share a call.
+
+        They already share the section text, so batching them removes N-1
+        copies of the same document from the wire as well as N-1 round trips.
+        The cap exists because a small model's accuracy falls off with the
+        number of simultaneous questions -- which is the failure the verifier
+        catches, item by item, before anything is accepted.
+        """
+        if not nodes or any(n.node_type != NODE_FIELD for n in nodes):
+            return BatchPlan(size=1)
+        sections = {n.inputs.get("section_index") for n in nodes}
+        if len(sections) != 1:
+            return BatchPlan(size=1)  # different sections, different text
+        return BatchPlan(size=self.max_batch, node_type=NODE_FIELD)
+
+    def execute_batch(
+        self,
+        nodes: Sequence[TaskNode],
+        env: EnvState,
+        executor: Provider,
+        contexts: Sequence[Any],
+    ) -> Sequence[NodeResult]:
+        """Ask for every field in the group with one call, one section of text.
+
+        The reply is split back out per node, and each node's slice is returned
+        as its own result so the kernel can verify it on its own terms.
+        """
+        state = _state(env)
+        section = state.sections[int(nodes[0].inputs["section_index"])]
+        names = [str(n.inputs["field"]) for n in nodes]
+        values = self._ask(
+            executor, contexts[0], section.text, names, limit=self.max_section_chars
+        )
+        return [
+            self.leaf(n, {name: values.get(name)}, (f"section '{section.title}'",))
+            for n, name in zip(nodes, names, strict=True)
+        ]
 
     # -- verification ---------------------------------------------------
 
-    def verify(self, node: TaskNode, result: NodeResult, env: EnvState) -> Verdict:
+    def verify_field(self, node: TaskNode, result: NodeResult, env: EnvState) -> Verdict:
         state = _state(env)
-        values = result.result
-        if not isinstance(values, Mapping):
-            return Verdict.failed(f"expected a JSON object, got {type(values).__name__}")
+        values = _as_mapping(result)
+        if values is None:
+            return _not_an_object(result)
+        source = state.sections[int(node.inputs["section_index"])].text
+        spec = _field(state, str(node.inputs["field"]))
+        return _check_fields(values, [spec], source, require_all=False)
 
-        if node.node_type == NODE_FIELD:
-            source = state.sections[int(node.inputs["section_index"])].text
-            spec = _field(state, str(node.inputs["field"]))
-            return _check_fields(values, [spec], source, require_all=False)
+    def verify_section(self, node: TaskNode, result: NodeResult, env: EnvState) -> Verdict:
+        state = _state(env)
+        values = _as_mapping(result)
+        if values is None:
+            return _not_an_object(result)
+        source = state.sections[int(node.inputs["section_index"])].text
+        specs = self._fields_for(node, state)
+        return _check_fields(values, specs, source, require_all=False)
 
-        if node.node_type == NODE_SECTION:
-            source = state.sections[int(node.inputs["section_index"])].text
-            return _check_fields(values, state.fields, source, require_all=False)
+    def verify_span(self, node: TaskNode, result: NodeResult, env: EnvState) -> Verdict:
+        state = _state(env)
+        values = _as_mapping(result)
+        if values is None:
+            return _not_an_object(result)
+        start, end = self._range(node, state)
+        source = "\n\n".join(s.text for s in state.sections[start:end])
+        specs = self._fields_for(node, state)
+        return _check_fields(values, specs, source, require_all=False)
 
-        # Document level. Ground against the whole document -- a value invented
-        # here is exactly the failure that should push the harness to split the
-        # task, so it must not slip through just because this node is the root.
+    def verify_document(
+        self, node: TaskNode, result: NodeResult, env: EnvState
+    ) -> Verdict:
+        """Ground against the whole document, then require every field.
+
+        The root is not exempt from grounding: a value invented here is exactly
+        the failure that should push the harness to split the task.
+        """
+        state = _state(env)
+        values = _as_mapping(result)
+        if values is None:
+            return _not_an_object(result)
+
         grounding = _check_fields(values, state.fields, state.document, require_all=False)
         if not grounding.ok:
             return grounding
@@ -444,15 +699,44 @@ class TextOpsDomain(BaseDomain):
     def project(
         self, node: TaskNode, env: EnvState, parent: NodeResult | None
     ) -> Sequence[str]:
-        """Only the schema line for this node. No document history."""
+        """The schema lines this node needs -- and only those.
+
+        A field leaf needs one line. A wider node needs the fields it could
+        plausibly contain, which is bounded by ``max_fan_out``: if the schema
+        is bigger than that, the node is split by *field group* rather than
+        handed the whole schema. That bound is what keeps a node's context
+        independent of the task's size; without it the schema alone grows
+        without limit and no amount of splitting the *text* helps.
+        """
         state = _state(env)
         if node.node_type == NODE_FIELD:
             spec = _field(state, str(node.inputs["field"]))
             return (f"{spec.name}: {spec.description}",)
-        return tuple(f"{f.name}: {f.description}" for f in state.fields)
+        return tuple(f"{f.name}: {f.description}" for f in self._fields_for(node, state))
+
+    def _fields_for(self, node: TaskNode, state: TextOpsState) -> list[FieldSpec]:
+        """The fields a non-leaf node is responsible for.
+
+        Defaults to all of them; a node carrying a ``fields`` binding owns
+        just that slice, which is how a schema wider than ``max_fan_out`` gets
+        divided up instead of being repeated whole at every node.
+        """
+        if "fields" in node.inputs and isinstance(node.inputs["fields"], tuple):
+            wanted = set(node.inputs["fields"])
+            return [f for f in state.fields if f.name in wanted]
+        return list(state.fields)
 
 
 # -- helpers ------------------------------------------------------------
+
+
+def _as_mapping(result: NodeResult) -> Mapping[str, Any] | None:
+    """The extracted values, or ``None`` if the model did not return an object."""
+    return result.result if isinstance(result.result, Mapping) else None
+
+
+def _not_an_object(result: NodeResult) -> Verdict:
+    return Verdict.failed(f"expected a JSON object, got {type(result.result).__name__}")
 
 
 def _state(env: EnvState) -> TextOpsState:

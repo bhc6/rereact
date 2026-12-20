@@ -97,3 +97,54 @@ def test_sibling_digest_is_one_line_each():
 def test_tools_are_injected_on_demand_only():
     ctx = NodeContext(node=make_node(), global_goal=GlobalGoal("t"))
     assert ctx.tools == ()
+
+
+# -- bounded growth -----------------------------------------------------
+
+
+def test_a_long_objective_is_summarised_not_truncated():
+    """A task-sized goal must not become a task-sized constant in every node.
+
+    Truncation is the dangerous failure here: it leaves a list that *looks*
+    complete but silently drops the tail, so a node reads "extract a, b, c"
+    when there were 500 fields. Naming the count is honest and constant-size.
+    """
+    names = ", ".join(f"field_{i}" for i in range(200))
+    goal = GlobalGoal(objective=f"Extract {names} from the report.")
+    rendered = goal.render()
+
+    assert len(rendered) <= 600
+    assert "more field(s)" in rendered, "the dropped remainder must be declared"
+    assert "from the report" in rendered, "the objective's verb must survive"
+    assert not rendered.rstrip().endswith("\u2026"), "a bare ellipsis hides the loss"
+
+
+def test_the_global_goal_does_not_grow_with_the_task():
+    """The property the whole design rests on: G* is O(1) in task size.
+
+    A small goal is rendered whole, so it is naturally shorter than a big one.
+    What must not happen is *unbounded* growth: past the budget the size has
+    to stop tracking the task. The residual drift is the digit count in
+    "and N more field(s)" -- logarithmic, and a few characters across four
+    orders of magnitude.
+    """
+    sizes = []
+    for n in (4, 40, 400, 4000, 40000):
+        names = ", ".join(f"field_{i}" for i in range(n))
+        sizes.append(len(GlobalGoal(objective=f"Extract {names} from it.").render()))
+
+    assert max(sizes) <= 600, f"G* exceeded its budget: {sizes}"
+    assert sizes[-1] - sizes[1] <= 5, (
+        f"past the budget G* must be flat, not tracking the task: {sizes}"
+    )
+
+
+def test_a_short_objective_is_left_alone():
+    goal = GlobalGoal(objective="Extract revenue and headcount from the report.")
+    assert "Extract revenue and headcount from the report." in goal.render()
+
+
+def test_a_long_objective_with_no_list_still_clips():
+    """Prose has no structure to exploit, so clipping is the honest fallback."""
+    goal = GlobalGoal(objective="x" * 2000)
+    assert len(goal.render()) <= 600

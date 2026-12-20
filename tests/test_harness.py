@@ -39,13 +39,11 @@ def test_recursion_rescues_a_model_that_fails_the_whole_task():
 
 def test_flat_execution_of_the_same_model_fails():
     """The control: without recursion the same model gets it wrong."""
-    from rereact.baselines import FlatBaseline
+    from rereact.baselines import flat_baseline
 
     narrow = weak_above(1, "narrow")
-    flat = FlatBaseline(
-        domain=TextOpsDomain(),
-        providers={"narrow": narrow},
-        ladder=Ladder((ModelTier("narrow", 1.0),)),
+    flat = flat_baseline(
+        TextOpsDomain(), {"narrow": narrow}, Ladder((ModelTier("narrow", 1.0),))
     )
     report = flat.run(TASK, make_state())
     assert not report.ok, "a one-field-at-a-time model should fail the whole document"

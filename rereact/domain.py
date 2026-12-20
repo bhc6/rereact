@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
 from .context import GlobalGoal
+from .errors import DomainError
 from .types import (
     DecompositionSignature,
     NodeResult,
@@ -85,6 +86,23 @@ class DomainPack(Protocol):
         """
         ...
 
+    def fits(self, node: TaskNode, env: EnvState) -> bool:
+        """Can this node's input be put in front of a model at all?
+
+        A node can be beyond reach for two different reasons, and the harness
+        must not confuse them. The model may be *bad at the task* -- that is
+        what ``p_hat`` measures, and the answer is to retry, escalate or split.
+        Or the node's input may simply be **too large to assemble**, which no
+        amount of retrying fixes and which escalating only fixes by buying a
+        bigger window.
+
+        Returning ``False`` tells the policy not to price EXECUTE at all, so
+        the node is split instead. This is what keeps "recursion replaces
+        compression" true in practice: an oversized prompt is never built, so
+        nothing has to be summarised away to make it fit.
+        """
+        ...
+
     def signature_for_type(
         self, node_type: str, env: EnvState
     ) -> DecompositionSignature | None:
@@ -135,9 +153,59 @@ class BaseDomain:
 
     Subclasses must still provide ``node_types``, ``root``, ``signature``,
     ``decompose``, ``execute`` and ``verify``.
+
+    **Dispatch by node type.** Every pack ends up branching on
+    ``node.node_type`` in ``execute``, ``decompose`` and ``verify``. Rather
+    than three if/elif chains per pack, name the methods
+    ``execute_<type>`` / ``decompose_<type>`` / ``verify_<type>`` and the
+    default implementations here route to them. An unknown type then fails
+    loudly at the dispatch point instead of falling through a chain.
     """
 
     name: str = "base"
+
+    def _dispatch(self, verb: str, node: TaskNode):
+        handler = getattr(self, f"{verb}_{node.node_type}", None)
+        if handler is None:
+            raise DomainError(
+                f"{type(self).__name__} has no {verb}_{node.node_type}(); "
+                f"either add it or stop emitting {node.node_type!r} nodes"
+            )
+        return handler
+
+    def execute(
+        self, node: TaskNode, env: EnvState, executor: Any, context: Any
+    ) -> NodeResult:
+        return self._dispatch("execute", node)(node, env, executor, context)
+
+    def decompose(
+        self, node: TaskNode, env: EnvState, planner: Any
+    ) -> Sequence[TaskNode]:
+        return self._dispatch("decompose", node)(node, env, planner)
+
+    def verify(self, node: TaskNode, result: NodeResult, env: EnvState) -> Verdict:
+        return self._dispatch("verify", node)(node, result, env)
+
+    def leaf(
+        self,
+        node: TaskNode,
+        result: Any,
+        evidence: Sequence[str] = (),
+        **kw: Any,
+    ) -> NodeResult:
+        """Build a successful leaf result. Saves five lines per node type.
+
+        ``Status.SUCCESS`` here only means "the executor produced something" --
+        ``verify`` still decides whether it counts.
+        """
+        return NodeResult(
+            status=Status.SUCCESS,
+            node_id=node.node_id,
+            node_type=node.node_type,
+            result=result,
+            evidence=tuple(evidence),
+            **kw,
+        )
 
     def global_goal(self, task: str, env: EnvState) -> GlobalGoal:
         return GlobalGoal(objective=task)
@@ -154,6 +222,14 @@ class BaseDomain:
         cannot see past one level and will under-use depth.
         """
         return None
+
+    def fits(self, node: TaskNode, env: EnvState) -> bool:
+        """Default: every node is assumed to fit.
+
+        Packs whose nodes carry text should override this -- it is what stops
+        the harness from building a prompt no model could read.
+        """
+        return True
 
     def project(
         self, node: TaskNode, env: EnvState, parent: NodeResult | None

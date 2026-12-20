@@ -28,9 +28,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..batching import BatchPlan
 from ..context import GlobalGoal
 from ..domain import BaseDomain, EnvState
-from ..errors import ProviderError
+from ..errors import DomainError, ProviderError
 from ..providers.base import Provider, parse_json_loose
 from ..types import (
     DecompositionSignature,
@@ -120,6 +121,10 @@ class LedgerDomain(BaseDomain):
 
     name = "ledger"
 
+    def __init__(self, *, max_batch: int = 8) -> None:
+        #: Lookup leaves per batched call. 1 disables batching for this pack.
+        self.max_batch = max_batch
+
     def node_types(self) -> Mapping[str, float]:
         return {NODE_QUERY: 0.25, NODE_COMPUTE: 0.60, NODE_LOOKUP: 0.85}
 
@@ -174,101 +179,153 @@ class LedgerDomain(BaseDomain):
             children=((NODE_LOOKUP, 2),), plan_cost=0.0, reduce_cost=0.0
         )
 
-    def decompose(
-        self, node: TaskNode, env: EnvState, planner: Provider
-    ) -> Sequence[TaskNode]:
+    def _split(self, node: TaskNode, env: EnvState) -> Sequence[TaskNode]:
+        """Children follow the declared expression tree, not a model's plan."""
         expr = self._expr_for(node, env)
         if expr is None or expr.op == "value":
-            raise ValueError(f"{node.node_type} is atomic")
+            raise DomainError(f"{node.node_type} is atomic and cannot be split")
+        return [
+            node.child(
+                NODE_LOOKUP,
+                f"Find the value of '{arg.name}' in the document",
+                inputs={"quantity": arg.name, "slot": i},
+            )
+            if arg.op == "value"
+            else node.child(
+                NODE_COMPUTE,
+                f"Compute {arg.describe()}",
+                inputs={"expression": arg.describe(), "slot": i, "_expr": arg},
+            )
+            for i, arg in enumerate(expr.args)
+        ]
 
-        children: list[TaskNode] = []
-        for i, arg in enumerate(expr.args):
-            if arg.op == "value":
-                children.append(
-                    node.child(
-                        NODE_LOOKUP,
-                        f"Find the value of '{arg.name}' in the document",
-                        inputs={"quantity": arg.name, "slot": i},
-                    )
-                )
-            else:
-                children.append(
-                    node.child(
-                        NODE_COMPUTE,
-                        f"Compute {arg.describe()}",
-                        inputs={"expression": arg.describe(), "slot": i, "_expr": arg},
-                    )
-                )
-        return children
+    def decompose_query(
+        self, node: TaskNode, env: EnvState, planner: Provider
+    ) -> Sequence[TaskNode]:
+        return self._split(node, env)
+
+    def decompose_compute(
+        self, node: TaskNode, env: EnvState, planner: Provider
+    ) -> Sequence[TaskNode]:
+        return self._split(node, env)
 
     # -- execution ------------------------------------------------------
 
-    def execute(
+    def execute_lookup(
         self, node: TaskNode, env: EnvState, executor: Provider, context: Any
     ) -> NodeResult:
         state = _state(env)
-
-        if node.node_type == NODE_LOOKUP:
-            name = str(node.inputs["quantity"])
-            prompt = (
-                f"{context.render()}\n\nDOCUMENT:\n{state.document}\n\n"
-                f'Reply with exactly: {{"value": <number>}}'
-            )
-            value = _ask_number(executor, prompt, "value")
-            return NodeResult(
-                status=Status.SUCCESS,
-                node_id=node.node_id,
-                node_type=node.node_type,
-                result=value,
-                evidence=(f"{name} read from the document",),
-                state_delta={f"lookup:{name}": value} if value is not None else {},
-            )
-
-        expr = self._expr_for(node, env)
+        name = str(node.inputs["quantity"])
         prompt = (
             f"{context.render()}\n\nDOCUMENT:\n{state.document}\n\n"
-            f"Compute: {expr.describe() if expr else node.goal}\n"
             f'Reply with exactly: {{"value": <number>}}'
         )
         value = _ask_number(executor, prompt, "value")
-        return NodeResult(
-            status=Status.SUCCESS,
-            node_id=node.node_id,
-            node_type=node.node_type,
-            result=value,
-            evidence=(f"computed {expr.describe() if expr else node.goal}",),
+        return self.leaf(
+            node,
+            value,
+            (f"{name} read from the document",),
+            state_delta={f"lookup:{name}": value} if value is not None else {},
         )
+
+    def _compute(
+        self, node: TaskNode, env: EnvState, executor: Provider, context: Any
+    ) -> NodeResult:
+        state = _state(env)
+        expr = self._expr_for(node, env)
+        label = expr.describe() if expr else node.goal
+        prompt = (
+            f"{context.render()}\n\nDOCUMENT:\n{state.document}\n\n"
+            f"Compute: {label}\n"
+            f'Reply with exactly: {{"value": <number>}}'
+        )
+        return self.leaf(
+            node, _ask_number(executor, prompt, "value"), (f"computed {label}",)
+        )
+
+    execute_query = _compute
+    execute_compute = _compute
+
+    # -- batched execution ----------------------------------------------
+
+    def batch_plan(self, nodes: Sequence[TaskNode], env: EnvState) -> BatchPlan:
+        """Lookup leaves may share a call; compute nodes may not.
+
+        Every lookup gets the same document, so N lookups in one call sends the
+        document once instead of N times. Compute nodes are excluded on
+        purpose: they are where composition errors live, and batching them
+        would put several multi-step calculations in one context -- exactly
+        the load the harness exists to take off the model.
+        """
+        if not nodes or any(n.node_type != NODE_LOOKUP for n in nodes):
+            return BatchPlan(size=1)
+        return BatchPlan(size=self.max_batch, node_type=NODE_LOOKUP)
+
+    def execute_batch(
+        self,
+        nodes: Sequence[TaskNode],
+        env: EnvState,
+        executor: Provider,
+        contexts: Sequence[Any],
+    ) -> Sequence[NodeResult]:
+        state = _state(env)
+        names = [str(n.inputs["quantity"]) for n in nodes]
+        keys = [f"q{i}" for i in range(len(names))]
+        wanted = "\n".join(f'  "{k}": <number for {n!r}>' for k, n in zip(keys, names, strict=True))
+        prompt = (
+            f"{contexts[0].render()}\n\nDOCUMENT:\n{state.document}\n\n"
+            f"Find each of these {len(names)} figures. Reply with exactly:\n"
+            f"{{\n{wanted}\n}}"
+        )
+        values = _ask_numbers(executor, prompt, keys)
+        return [
+            self.leaf(
+                node,
+                value,
+                (f"{name} read from the document",),
+                state_delta={f"lookup:{name}": value} if value is not None else {},
+            )
+            for node, name, value in zip(nodes, names, values, strict=True)
+        ]
 
     # -- verification ---------------------------------------------------
 
-    def verify(self, node: TaskNode, result: NodeResult, env: EnvState) -> Verdict:
+    def verify_lookup(
+        self, node: TaskNode, result: NodeResult, env: EnvState
+    ) -> Verdict:
         state = _state(env)
-        value = result.result
+        value = _as_number(result)
         if value is None:
-            return Verdict.failed("no number produced")
-        if not isinstance(value, (int, float)) or isinstance(value, bool):
-            return Verdict.failed(f"expected a number, got {type(value).__name__}")
+            return _not_a_number(result)
+        name = str(node.inputs["quantity"])
+        expected = state.quantities.get(name)
+        if expected is None:
+            return Verdict.failed(f"no quantity named {name!r} in this document")
+        if abs(value - expected) > state.tolerance:
+            return Verdict.failed(f"{name}: read {value:g}, document says {expected:g}")
+        return Verdict.passed(f"{name} = {value:g}", evidence=(f"{name}={value:g}",))
 
-        if node.node_type == NODE_LOOKUP:
-            name = str(node.inputs["quantity"])
-            expected = state.quantities.get(name)
-            if expected is None:
-                return Verdict.failed(f"no quantity named {name!r} in this document")
-            if abs(value - expected) > state.tolerance:
-                return Verdict.failed(f"{name}: read {value:g}, document says {expected:g}")
-            return Verdict.passed(f"{name} = {value:g}", evidence=(f"{name}={value:g}",))
-
+    def _verify_expr(
+        self, node: TaskNode, result: NodeResult, env: EnvState
+    ) -> Verdict:
+        """Re-evaluate the expression in code. Arithmetic is exactly checkable,
+        which is why this domain discriminates where extraction saturates."""
+        state = _state(env)
+        value = _as_number(result)
+        if value is None:
+            return _not_a_number(result)
         expr = self._expr_for(node, env)
         if expr is None:
             return Verdict.failed("no expression to check against")
         expected = expr.evaluate(state.quantities)
         if abs(value - expected) > max(state.tolerance, abs(expected) * 1e-9):
-            return Verdict.failed(
-                f"{expr.describe()} = {expected:g}, but got {value:g}"
-            )
+            return Verdict.failed(f"{expr.describe()} = {expected:g}, but got {value:g}")
         return Verdict.passed(
             f"{expr.describe()} = {value:g}", evidence=(f"{expr.describe()}={value:g}",)
         )
+
+    verify_query = _verify_expr
+    verify_compute = _verify_expr
 
     # -- reduction ------------------------------------------------------
 
@@ -351,6 +408,25 @@ class LedgerDomain(BaseDomain):
         return None
 
 
+def _as_number(result: NodeResult) -> float | None:
+    """The numeric result, or ``None`` if it is missing or not a number.
+
+    Strings are *not* coerced here -- unlike when parsing a model's reply, a
+    node's stored result should already be a number, and silently accepting
+    ``"12"`` would hide a domain bug.
+    """
+    v = result.result
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    return float(v)
+
+
+def _not_a_number(result: NodeResult) -> Verdict:
+    if result.result is None:
+        return Verdict.failed("no number produced")
+    return Verdict.failed(f"expected a number, got {type(result.result).__name__}")
+
+
 def _state(env: EnvState) -> LedgerState:
     if not isinstance(env, LedgerState):
         raise TypeError("LedgerDomain needs a LedgerState environment")
@@ -375,7 +451,27 @@ def _ask_number(provider: Provider, prompt: str, key: str) -> float | None:
         match = _NUM.search(completion.text or "")
         return float(match.group()) if match else None
 
-    value = data.get(key) if isinstance(data, Mapping) else data
+    return _coerce_number(data.get(key) if isinstance(data, Mapping) else data)
+
+
+def _ask_numbers(
+    provider: Provider, prompt: str, keys: Sequence[str]
+) -> list[float | None]:
+    """One call, several numbers. Missing or unparseable entries come back as
+    ``None`` so the verifier fails exactly those nodes and the rest stand."""
+    try:
+        completion = provider.complete(prompt, system=_SYSTEM, temperature=0.0)
+        data = parse_json_loose(completion.text)
+    except (ProviderError, ValueError):
+        return [None] * len(keys)
+    if not isinstance(data, Mapping):
+        return [None] * len(keys)
+    return [_coerce_number(data.get(k)) for k in keys]
+
+
+def _coerce_number(value: Any) -> float | None:
+    """A float, or ``None``. ``bool`` is excluded: ``isinstance(True, int)``
+    is true in Python, so a model answering ``true`` would otherwise pass."""
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):

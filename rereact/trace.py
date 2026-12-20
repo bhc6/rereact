@@ -50,6 +50,12 @@ class RunStats:
     cache_hits: int = 0
     cache_misses: int = 0
     parallel_batches: int = 0
+    #: Calls that carried more than one leaf.
+    batched_calls: int = 0
+    #: Model calls avoided by batching: sum of (leaves in batch - 1).
+    calls_saved: int = 0
+    #: Batched items that failed verification and were re-run alone.
+    batch_fallbacks: int = 0
 
     @property
     def tokens(self) -> int:
@@ -59,6 +65,16 @@ class RunStats:
     def cache_hit_rate(self) -> float:
         lookups = self.cache_hits + self.cache_misses
         return self.cache_hits / lookups if lookups else 0.0
+
+    @property
+    def batch_efficiency(self) -> float:
+        """Share of leaf calls removed by batching.
+
+        ``calls_saved / (calls_saved + calls)`` -- what fraction of the calls
+        this run *would* have made were avoided. 0.0 when batching is off.
+        """
+        would_have = self.calls_saved + self.calls
+        return self.calls_saved / would_have if would_have else 0.0
 
     @property
     def escalation_rate(self) -> float:
@@ -75,6 +91,7 @@ class RunStats:
         d["tokens"] = self.tokens
         d["escalation_rate"] = self.escalation_rate
         d["cache_hit_rate"] = self.cache_hit_rate
+        d["batch_efficiency"] = self.batch_efficiency
         return d
 
 
@@ -243,6 +260,11 @@ class RunReport:
             parts.append(
                 f"cache={s.cache_hits}/{s.cache_hits + s.cache_misses} "
                 f"({s.cache_hit_rate:.0%}) parallel_batches={s.parallel_batches}"
+            )
+        if s.batched_calls:
+            parts.append(
+                f"batched_calls={s.batched_calls} saved={s.calls_saved} "
+                f"({s.batch_efficiency:.0%}) fallbacks={s.batch_fallbacks}"
             )
         if self.error:
             parts.append(f"error: {self.error}")
