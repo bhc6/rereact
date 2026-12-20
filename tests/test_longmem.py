@@ -287,3 +287,84 @@ def test_every_emitted_node_type_is_declared(domain):
         if domain.signature(n, st) is not None:
             frontier.extend(domain.decompose(n, st, None)[:2])
     assert seen <= declared, f"undeclared node types: {seen - declared}"
+
+
+# -- counting questions -------------------------------------------------
+
+
+def test_counting_questions_are_recognised():
+    from rereact.domains.longmem import _counts
+
+    for q in (
+        "How many projects have I led?",
+        "How many hours in total did I spend driving?",
+        "How much screen time have I been averaging?",
+        "How many days passed between my two visits?",
+    ):
+        assert _counts(q), q
+    for q in (
+        "What is the name of my cat?",
+        "Where did I attend the concert?",
+        "Can you suggest a hotel for my trip?",
+    ):
+        assert not _counts(q), q
+
+
+class Replies:
+    """A provider that answers from a queue, recording every prompt."""
+
+    def __init__(self, *texts: str):
+        self.texts = list(texts)
+        self.prompts: list[str] = []
+
+    def complete(self, prompt, **kw):
+        self.prompts.append(prompt)
+
+        class R:
+            text = self.texts.pop(0) if self.texts else "{}"
+
+        return R()
+
+
+def test_a_counting_question_enumerates_before_answering(domain):
+    """Measured: four of fourteen LongMemEval misses were counting questions
+    where every quote had been gathered and the single call still under-counted.
+    Enumerating first makes the count a list length rather than a judgement."""
+    st = state(4)
+    st.question = "How many model kits have I worked on?"
+    st.evidence = [
+        {"date": "2023/01/01", "quote": "I started the Revell F-15 kit"},
+        {"date": "2023/02/01", "quote": "picked up a Tamiya Spitfire today"},
+        {"date": "2023/03/01", "quote": "still working on that F-15"},
+    ]
+    provider = Replies('{"items": ["Revell F-15", "Tamiya Spitfire"]}', '{"answer": "2"}')
+    assert domain.answer(st, provider) == "2"
+
+    assert len(provider.prompts) == 2, "enumeration and answering are separate calls"
+    assert "distinct" in provider.prompts[0]
+    assert "2 distinct item(s)" in provider.prompts[1]
+
+
+def test_a_non_counting_question_skips_enumeration(domain):
+    st = state(4)
+    st.question = "What is the name of my cat?"
+    st.evidence = [
+        {"date": "2023/01/01", "quote": "my cat Mishka"},
+        {"date": "2023/02/01", "quote": "Mishka knocked over a plant"},
+    ]
+    provider = Replies('{"answer": "Mishka"}')
+    assert domain.answer(st, provider) == "Mishka"
+    assert len(provider.prompts) == 1, "no extra call on a question that is not a count"
+
+
+def test_failed_enumeration_keeps_the_raw_quotes(domain):
+    """A failed optimisation must not cost evidence."""
+    st = state(4)
+    st.question = "How many kits did I buy?"
+    st.evidence = [
+        {"date": "2023/01/01", "quote": "bought the Revell F-15"},
+        {"date": "2023/02/01", "quote": "and a Tamiya Spitfire"},
+    ]
+    provider = Replies("not json at all", '{"answer": "2"}')
+    assert domain.answer(st, provider) == "2"
+    assert "Revell F-15" in provider.prompts[1], "the quotes must survive"

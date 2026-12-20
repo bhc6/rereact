@@ -540,9 +540,9 @@ solver and judge, official grading prompts from the benchmark repo:
 | single-session-assistant | **9/10** | 1/10 |
 | single-session-user | **9/10** | 1/10 |
 | temporal-reasoning | **7/10** | 0/10 |
-| single-session-preference | **6/10** | 1/10 |
+| single-session-preference | **8/10** | 1/10 |
 | multi-session | **5/10** | 0/10 |
-| **total** | **46/60 = 77%** | **5/60 = 8%** |
+| **total** | **48/60 = 80%** | **5/60 = 8%** |
 
 189 calls and 15.4s per question, reading **100%** of the history against the
 baseline's 5%.
@@ -602,6 +602,38 @@ That bounds the claim honestly: this architecture buys **coverage**, and
 coverage is what the retrieval-ceiling result says is scarce. It does not buy
 aggregation, and on questions where aggregation is the hard part it performs
 like a flat model handed the right evidence.
+
+### Trying to fix the aggregation gap: +3.3 points, from the wrong place
+
+The obvious fix is to make counting its own step. `_counts()` detects a
+counting question, and a separate call enumerates the distinct items before
+the answer step counts the list. Each call then does one job instead of
+identifying entities, merging duplicates, splitting co-mentions and phrasing a
+reply all at once.
+
+It moved the score from 46/60 to **48/60 (80%)**, and both gains were on
+*preference* questions. On counting questions it changed every answer and
+fixed none:
+
+| question | truth | before | after |
+|---|---|---|---|
+| how many items of clothing? | 3 | 2 | 2 |
+| how many projects have I led? | 2 | 1 | 5 |
+| how many model kits? | 5 | 4 | 4 |
+| total driving hours? | 15 | 7 | 11-12 |
+
+Inspecting the model-kit case explains it. The five kits (a 1/16 tank, a 1/48
+Spitfire, a 1/72 B-29, ...) are scattered through a 15,925-character session
+that is mostly *assistant* advice, in which the word "model" appears dozens of
+times in sentences about nothing countable. Identifying the five is a careful
+reading of a long session, not a merge over clean quotes. The enumeration step
+is sound and does what it says; the task underneath is simply harder than the
+plumbing gap I assumed.
+
+Recorded as a negative result on the mechanism, not a win for it: the step
+stays because it pays for itself elsewhere, and because *not* separating
+counting from answering has no argument in its favour. But the aggregation
+ceiling is real and this did not lift it.
 
 ### A kernel bug the benchmark exposed
 

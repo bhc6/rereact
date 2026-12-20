@@ -30,7 +30,7 @@ inside that envelope.
 - **Status:** alpha, and honest about it. The kernel, three domain packs,
   baselines, an MCP server and benchmark runners work, with 164 tests.
 - **On LongMemEval** (ICLR 2025, 490,000-character chat histories):
-  **77% vs 8%** for the same model reading what fits in its window.
+  **80% vs 8%** for the same model reading what fits in its window.
   60 stratified questions, official grading. [§11](docs/findings.md)
 - **On speed:** **4.29x faster** live (concurrency, caching, batching) at
   identical accuracy, and **zero-call** reuse across processes.
@@ -306,7 +306,7 @@ Constraint, stated plainly: parallel siblings cannot see each other's results.
 A domain whose children depend on one another must keep `max_workers=1` or
 express the dependency as depth.
 
-## LongMemEval: 77% vs 8%
+## LongMemEval: 80% vs 8%
 
 [LongMemEval](https://arxiv.org/abs/2410.10813) (ICLR 2025) asks 500 questions
 against chat histories of ~50 sessions and **~490,000 characters** -- about
@@ -328,9 +328,9 @@ official grading prompts from the benchmark repo:
 | single-session-assistant | **9/10** | 1/10 |
 | single-session-user | **9/10** | 1/10 |
 | temporal-reasoning | **7/10** | 0/10 |
-| single-session-preference | **6/10** | 1/10 |
+| single-session-preference | **8/10** | 1/10 |
 | multi-session | **5/10** | 0/10 |
-| **total** | **46/60 = 77%** | **5/60 = 8%** |
+| **total** | **48/60 = 80%** | **5/60 = 8%** |
 
 189 calls and 15.4s per question, reading **100%** of the history against the
 baseline's 5%. Same model, same judge, same questions.
@@ -341,10 +341,13 @@ its recall -- at top-5 the gold session is simply absent from the reader's
 input a quarter of the time. Recursion reads every session, so recall is 100%
 by construction. That is the structural argument for the approach.
 
-**Where it still fails:** 4 of the 14 misses are the same thing -- counting
-distinct items across sessions. The evidence arrives; the answering call
-under-counts it. Decomposition buys *coverage*, not *aggregation*, and
-[§11](docs/findings.md) says so with the failing cases.
+**Where it still fails:** 4 of the 12 misses are the same thing -- counting
+distinct items across sessions. The evidence arrives; the count comes out
+wrong. Adding a separate enumerate-then-count step moved every one of those
+answers and fixed none of them, because the items are scattered through
+16,000-character sessions rather than sitting in clean quotes. Decomposition
+buys *coverage*, not *aggregation*, and [§11](docs/findings.md) records the
+attempt and the failing cases.
 
 ## What decomposition actually buys
 

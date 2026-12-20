@@ -83,6 +83,23 @@ def _norm(text: str) -> str:
     return _WS.sub(" ", (text or "")).strip().lower()
 
 
+_COUNTING = re.compile(
+    r"\bhow (?:many|much|long|often)\b|\bhow (?:\w+ ){1,2}(?:many|much)\b"
+    r"|\btotal\b|\bin all\b|\baltogether\b|\bcombined\b",
+    re.IGNORECASE,
+)
+
+
+def _counts(question: str) -> bool:
+    """Does this question ask for a count or a total?
+
+    A cheap test on purpose. Getting it wrong costs one extra call on a
+    question that did not need enumeration; getting it right saves a wrong
+    answer. Never asking is what the measurement showed to be expensive.
+    """
+    return bool(_COUNTING.search(question or ""))
+
+
 @dataclass(slots=True)
 class Session:
     """One dated chat session: a list of ``(role, content)`` turns."""
@@ -150,6 +167,23 @@ Most sessions contain nothing relevant. If this one does not, return an empty
 list. That is the expected answer and is never penalised.
 
 Reply with JSON only: {{"quotes": ["...", "..."]}}"""
+
+_ENUMERATE = """List the distinct things this evidence names, before anyone
+counts them.
+
+QUESTION: {question}
+
+EVIDENCE (each item quoted from a dated session):
+{evidence}
+
+List every distinct item that the question is asking about. Rules:
+- One line per distinct item, as a short noun phrase.
+- The SAME item mentioned in two sessions is ONE item. Merge them.
+- Two different items mentioned in one session are TWO items. Split them.
+- Include an item even if it is mentioned only in passing.
+- If an item has a quantity attached (hours, amount, size), put it in the line.
+
+Reply with JSON only: {{"items": ["...", "..."]}}"""
 
 _ANSWER = """Answer a question using evidence gathered from a long chat history.
 Each item below was quoted verbatim from a dated session with this user.
@@ -594,13 +628,16 @@ class LongMemDomain(BaseDomain):
             if state.question_date
             else ""
         )
+        evidence = "\n".join(lines[:60])
+        if _counts(state.question) and len(lines) > 1:
+            evidence = self._enumerate(state, executor, evidence) or evidence
         try:
             data = self._ask(
                 executor,
                 _ANSWER.format(
                     question=state.question,
                     asked=asked,
-                    evidence="\n".join(lines[:60]),
+                    evidence=evidence,
                 ),
                 tokens=400,
             )
@@ -611,3 +648,38 @@ class LongMemDomain(BaseDomain):
             # answer verbatim.
             state.answer = " ".join(lines[:3])
         return state.answer
+
+    def _enumerate(
+        self, state: LongMemState, executor: Provider, evidence: str
+    ) -> str | None:
+        """Turn quotes into a deduplicated list of items, then count that.
+
+        Measured on LongMemEval: four of fourteen misses were counting
+        questions where every needed quote had been gathered and the answering
+        call still under-counted -- 3 items read as 2, 5 as 4, 2 as 1.
+
+        Counting is not the same operation as answering. Done in one call, the
+        model has to identify the entities, merge duplicates across sessions,
+        split co-mentions within a session, and total them, all while phrasing
+        a reply. Split in two, each call does one job, and the enumeration is
+        a list the answer step can simply count.
+
+        Returns ``None`` when enumeration fails, so the caller keeps the raw
+        quotes rather than losing evidence to a failed optimisation.
+        """
+        try:
+            data = self._ask(
+                executor,
+                _ENUMERATE.format(question=state.question, evidence=evidence),
+                tokens=500,
+            )
+        except (ProviderError, ValueError, json.JSONDecodeError):
+            return None
+        items = data.get("items")
+        if not isinstance(items, list) or not items:
+            return None
+        listed = "\n".join(f"{i}. {str(x).strip()}" for i, x in enumerate(items, 1))
+        return (
+            f"{len(items)} distinct item(s) were identified in the history:\n"
+            f"{listed}\n\nThe quotes they came from:\n{evidence}"
+        )
