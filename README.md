@@ -28,12 +28,14 @@ inside that envelope.
 ```
 
 - **Status:** alpha, and honest about it. The kernel, two domain packs,
-  baselines and a benchmark runner work, with 93 tests. Measured on live
-  models: **1.80x faster from sibling concurrency, 3.99x with caching**, at
-  identical accuracy. On a task set hard enough to discriminate, **100% vs 33%
-  against flat execution** -- but so far only against a *scripted* model with
-  the failure mode recursion is built to fix. See
-  [`docs/findings.md`](docs/findings.md) for exactly what is and is not shown.
+  baselines, an MCP server and a benchmark runner work, with 127 tests.
+  Measured on live models: **1.87x from sibling concurrency, 3.92x with
+  caching, 4.29x with batching**, at identical accuracy. Measured offline:
+  the per-call prompt stays **flat (1.06x) while the task grows 239x**. On a
+  task set hard enough to discriminate, **100% vs 33% against flat
+  execution** -- but so far only against a *scripted* model with the failure
+  mode recursion is built to fix. See [`docs/findings.md`](docs/findings.md)
+  for exactly what is and is not shown.
 - **No required dependencies.** Pure standard library; `pytest` only for tests.
 
 ## Install
@@ -50,6 +52,7 @@ providers whose failure modes are deterministic.
 ```bash
 python -m rereact.cli demo              # one run, printed as a tree
 python -m rereact.cli bench             # ReReAct vs. flat vs. fixed-depth
+python examples/context_experiment.py   # does the context stay bounded?
 python -m rereact.cli demo --live qwen3.5:2b --escalate qwen3.5:9b
 ```
 
@@ -136,6 +139,49 @@ Each section has its own character budget, so leaf context stays bounded no
 matter how deep or wide the tree grows. Finished siblings are compressed to one
 line each (`digest_siblings`) rather than replayed.
 
+**Is the context infinite, because recursion replaced compression?** No -- and
+the distinction matters. Each node's context is small and roughly *constant*;
+what is unbounded is the **task**. Size is absorbed by depth, so nothing has to
+be summarised away, because nothing oversized is ever assembled.
+
+`python examples/context_experiment.py` measures it -- the largest prompt any
+single call sees, as the task grows:
+
+| sections | document | ReReAct peak prompt | solved | flat peak | solved |
+|---|---|---|---|---|---|
+| 2 | 158 | 672 | yes | 786 | yes |
+| 8 | 489 | 1414 | yes | 1414 | yes |
+| 32 | 2,199 | 1200 | yes | 1857 | no |
+| 128 | 9,156 | 1106 | yes | 1428 | yes |
+| 256 | 18,676 | 1243 | yes | 1825 | no |
+
+Over a **239x larger document** the recursive prompt plateaus at **1.06x**,
+staying between 672 and 1500 characters throughout. ReReAct solves up to 256
+sections; flat execution stops at 16.
+
+That is a property of the harness, not a free lunch, and it took three real
+leaks to close -- each of which put a *task-sized constant* in front of every
+node:
+
+- `GlobalGoal` **clipped** a growing objective instead of summarising it.
+  Truncation is worse than useless here: it leaves a list that looks complete
+  but silently drops its tail. It now keeps the head plus a declared count.
+- The glossary carried every field's description to every node at every depth.
+  A schema is per-node evidence, not a global invariant.
+- `TextOpsDomain` split only by section, so a wide schema never got narrower.
+  Nodes now split along whichever axis is over budget -- **text first**, since
+  cutting the schema first makes N children that each re-read the same text.
+
+`DomainPack.fits()` is what enforces it. A node can be out of reach two ways:
+the model is *bad at the task* (that is `p_hat`, answered by retry, escalation
+or splitting), or the input **cannot be assembled at all** -- which no amount of
+retrying fixes. `fits()` reports the second, and the policy then never prices
+executing that node, so the oversized prompt is never built.
+
+The residual plateau is the harness's own floor: global goal, the node's task
+line, its schema slice, retry feedback. It sets the smallest model ReReAct can
+drive, and it does not move with task size.
+
 ### 3. Verified leaves, structured reduction
 
 Children return `NodeResult`, never prose:
@@ -181,13 +227,17 @@ models fail this way. On live `qwen3.6-flash` the accuracy gap did not appear.
 
 `examples/latency_experiment.py`, qwen3.6-flash, December 2026.
 
-| configuration | wall | per task | calls | correct |
-|---|---|---|---|---|
-| sequential | 67.4s | 8.4s | 2.0 | 8/8 |
-| parallel x8 | 37.5s | 4.7s | 2.0 | 8/8 |
-| parallel x8 + cache | 16.9s | 2.1s | 1.0 | 8/8 |
+| configuration | wall | per task | calls | correct | speedup |
+|---|---|---|---|---|---|
+| sequential | 71.0s | 8.9s | 2.0 | 8/8 | — |
+| parallel x8 | 37.9s | 4.7s | 2.0 | 8/8 | 1.87x |
+| parallel x8 + cache | 18.1s | 2.3s | 1.0 | 8/8 | 3.92x |
+| parallel x8 + cache + batch | 16.5s | 2.1s | 1.0 | 8/8 | **4.29x** |
 
-**1.80x** from concurrency alone, **3.99x** with caching, identical accuracy.
+Identical accuracy at every configuration. Note what is *not* claimed: a 100x
+speedup is not reachable by optimising this code, because the code is 0.0013%
+of the time. Every gain above comes from removing or overlapping **model
+calls**.
 
 Three findings worth more than the speedup, all in
 [`docs/findings.md`](docs/findings.md):
@@ -234,6 +284,67 @@ Constraint, stated plainly: parallel siblings cannot see each other's results.
 A domain whose children depend on one another must keep `max_workers=1` or
 express the dependency as depth.
 
+## Batching: fewer calls is the only real latency lever
+
+Harness overhead measures **0.11 ms** per run against a live model call of
+several seconds -- 0.0013% of the total. Making the code faster is worthless;
+making *fewer calls* is everything.
+
+Sibling leaves of one node differ only in their inputs, so one prompt can carry
+all of them. But batching re-couples what decomposition deliberately separated:
+eight questions in one context is eight chances to confuse them, the exact
+failure the harness exists to avoid. So **width is earned exactly as depth is**
+-- start at 2, widen one step per verified success, collapse to 1 on failure:
+
+```python
+policy.batch_width("qwen3.6-flash", "field", offered=8)
+# cold start           -> 2   (one exploratory step, never the full width)
+# after 2 proves out   -> 3
+# after a failure at 2 -> 1   (and every wider width is capped too)
+```
+
+Three rules keep it honest:
+
+- every item is **verified individually**; a batched answer is held to the same
+  check as a solo one
+- any item the batch gets wrong is **re-run alone**, with retries and escalation
+  intact -- so the worst case is one wasted call
+- batch outcomes are recorded under a **separate capability key** (`field@4`),
+  so one confused 8-way call cannot drag down the solo `p_hat` that drives
+  decomposition
+
+## Use it from another harness (MCP)
+
+ReReAct is a control-flow mechanism, not a product surface. What a mainstream
+harness already does well -- tools, file editing, terminals, permissions,
+session history, a UI people trust -- is enormous and not worth rebuilding to
+show off a scheduler. So ReReAct ships as an **MCP server** instead: your
+harness keeps the conversation, and hands off the one thing it has no mechanism
+for -- *this subtask is too big for the model I want to use; make it reliable*.
+
+```json
+{"mcpServers": {"rereact": {
+  "command": "python", "args": ["-m", "rereact.mcp"],
+  "env": {"REREACT_BASE_URL": "...", "REREACT_API_KEY": "...",
+          "REREACT_MODEL": "qwen3.6-flash"}}}}
+```
+
+Three tools, mirroring the three honest things the harness can say:
+
+| Tool | Answers |
+|---|---|
+| `rereact_solve` | the result, plus the verifier's verdict on every leaf |
+| `rereact_capability` | what each model has *proven* it can do, from logs |
+| `rereact_explain` | why it split where it split, and what that cost |
+
+The capability table and the result cache are **persisted across processes**, so
+a second call for the same work costs nothing:
+
+```
+first  call (cold): verified 1/1 leaves; SUCCESS nodes=1 leaves=1 calls=1
+second call, new process, 0.16s: SUCCESS nodes=1 leaves=1 calls=0
+```
+
 ## Why reduction is capability-bounded too
 
 Decomposition is only half the constraint. Combining children's results happens
@@ -252,6 +363,8 @@ rereact/
   context.py      G* + L_v + P_v + E_v + T_v assembly, with budgets
   concurrency.py  sibling parallelism; context-keyed result cache
   domain.py       the DomainPack protocol
+  batching.py     grouping sibling leaves into one call
+  mcp.py          MCP server: use ReReAct from another harness
   harness.py      the recursive kernel
   trace.py        budgets, traces, RunReport
   providers/      OpenAI-compatible client; scripted fakes for tests
@@ -260,7 +373,8 @@ rereact/
   bench/          A/B runner over seeded tasks, with difficulty knobs
 examples/
   live_experiment.py     accuracy vs. baselines on real models
-  latency_experiment.py  what concurrency and caching are worth
+  latency_experiment.py  what concurrency, caching and batching are worth
+  context_experiment.py  does per-node context stay bounded as tasks grow?
 ```
 
 ## Running against real models
@@ -278,7 +392,8 @@ Both scripts cost real tokens. Start with `-n 2`.
 
 ## Writing a domain pack
 
-Implement six methods. The kernel supplies everything else.
+Implement six methods, plus `fits()` if your nodes carry text. The kernel
+supplies everything else.
 
 | Method | What it does | Keep it... |
 |---|---|---|
@@ -288,6 +403,7 @@ Implement six methods. The kernel supplies everything else.
 | `execute()` | run a leaf | one operation, one output |
 | `verify()` | check against the environment | **code, not a model** |
 | `reduce()` | combine children | deterministic by default |
+| `fits()` | can this input be assembled at all? | cheap; it gates everything |
 
 The guidance for small models: make decomposition **template selection**, not
 free-form planning. EffGen found decomposition gains *grow* with model size
@@ -298,9 +414,19 @@ choice among templates instead.
 ## What this is not
 
 - Not a replacement for a frontier model on open-ended work.
-- Not a real-time interactive agent. Recursion means more sequential calls.
-- Not benchmarked yet. The claims above are design rationale plus arithmetic;
-  `rereact.bench` exists so they can be falsified.
+- Not a real-time interactive agent, though less so than it was: concurrency,
+  caching and batching bring a 5-call tree to ~2s per task on a hosted flash
+  model. Depth still costs sequential round trips.
+- **Not yet shown to beat a real small model's flat baseline on accuracy.**
+  This is the load-bearing gap. Latency (4.29x) and context bounding (1.06x
+  over a 239x task) are measured on live and offline runs respectively. The
+  accuracy claim is measured only against a *scripted* model built to fail the
+  way recursion fixes; on live `qwen3.6-flash` the gap did not appear, because
+  the extraction suite saturated. A domain where small models genuinely fail is
+  what is needed next, not more mechanism.
+- Not a general planner. Decomposition is template selection over a domain
+  pack's declared structure, deliberately -- asking a 2B model to plan freely is
+  the weakest link in the chain.
 
 ## Related work
 

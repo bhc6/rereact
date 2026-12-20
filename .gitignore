@@ -29,3 +29,8 @@ secrets.json
 results/
 *.run.json
 capability.json
+
+# Local caches and capability tables (machine-specific state)
+.rereact-cache.db
+.rereact-cache.db-*
+.rereact-capability.json
