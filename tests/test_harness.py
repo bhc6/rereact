@@ -11,8 +11,10 @@ from conftest import TRUTH, broken, competent, make_state, weak_above
 from rereact import build_harness
 from rereact.capability import CapabilityTable, Ladder, ModelTier
 from rereact.domains.textops import NODE_DOCUMENT, NODE_FIELD, NODE_SECTION, TextOpsDomain
+from rereact.errors import ProviderError
 from rereact.harness import Harness
 from rereact.policy import Budget, RetryPolicy
+from rereact.providers.base import ScriptedProvider
 from rereact.types import Status, Verdict
 
 TASK = "Extract revenue and headcount from the report."
@@ -327,3 +329,33 @@ def test_independence_is_off_by_default():
 
     node = TaskNode(node_type="x", goal="g")
     assert BaseDomain().siblings_are_independent(node, EnvState()) is False
+
+
+def test_a_provider_refusal_fails_one_leaf_not_the_run():
+    """Measured on LongMemEval: a content filter rejected one session out of
+    fifty, and the exception unwound past forty-nine good results, killing the
+    whole question. A refusal is a failed leaf, not a failed run."""
+
+    class Refusing(ScriptedProvider):
+        def __init__(self, bad: str):
+            super().__init__(self._respond, model_id="refusing")
+            self.bad = bad
+
+        def _respond(self, prompt: str) -> str:
+            if self.bad in prompt:
+                raise ProviderError("content filter rejected this input")
+            return '{"revenue": "4.2 million dollars"}'
+
+    domain = TextOpsDomain()
+    state = make_state()
+    harness = build_harness(
+        domain,
+        [(Refusing("Headcount"), 1.0)],
+        budget=Budget(max_depth=4, max_nodes=200, max_calls=200),
+        retry=RetryPolicy(max_attempts=2),
+    )
+    report = harness.run("Extract revenue, headcount from the report.", state)
+
+    # The run completed rather than raising, and the good leaf survived.
+    assert report.stats.calls > 0
+    assert report.result is not None

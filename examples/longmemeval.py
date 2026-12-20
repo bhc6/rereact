@@ -100,8 +100,17 @@ _JUDGE = {
 }
 
 
-def load(path: str, limit: int | None, kinds: set[str] | None) -> list[dict]:
-    """Read the benchmark. One JSON record per line."""
+def load(
+    path: str, limit: int | None, kinds: set[str] | None, *, stratified: bool = False
+) -> list[dict]:
+    """Read the benchmark. One JSON record per line.
+
+    ``stratified`` samples evenly across question types. It matters: the file
+    is grouped by type, so a plain ``-n 60`` returns sixty questions of ONE
+    kind and reports it as a benchmark score. The types differ sharply in
+    difficulty -- single-session lookup against multi-session reasoning -- so
+    an unstratified head is not an estimate of anything.
+    """
     out: list[dict] = []
     with open(path, encoding="utf-8") as fh:
         for line in fh:
@@ -111,9 +120,22 @@ def load(path: str, limit: int | None, kinds: set[str] | None) -> list[dict]:
             if kinds and rec["question_type"] not in kinds:
                 continue
             out.append(rec)
-            if limit and len(out) >= limit:
+            if limit and not stratified and len(out) >= limit:
                 break
-    return out
+    if not (stratified and limit):
+        return out
+
+    buckets: dict[str, list[dict]] = {}
+    for rec in out:
+        buckets.setdefault(rec["question_type"], []).append(rec)
+    picked: list[dict] = []
+    i = 0
+    while len(picked) < limit and any(len(b) > i for b in buckets.values()):
+        for kind in sorted(buckets):
+            if len(buckets[kind]) > i and len(picked) < limit:
+                picked.append(buckets[kind][i])
+        i += 1
+    return picked
 
 
 def state_for(rec: dict, session_chars: int) -> LongMemState:
@@ -202,6 +224,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-n", "--limit", type=int, default=10)
     p.add_argument("--types", default=None, help="comma-separated question types")
     p.add_argument(
+        "--stratified",
+        action="store_true",
+        help="sample evenly across question types (the file is grouped by type, "
+        "so a plain -n takes one kind only)",
+    )
+    p.add_argument(
         "--baseline",
         choices=["none", "truncate"],
         default="none",
@@ -221,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     kinds = set(args.types.split(",")) if args.types else None
-    records = load(args.data, args.limit, kinds)
+    records = load(args.data, args.limit, kinds, stratified=args.stratified)
 
     if args.list:
         import statistics

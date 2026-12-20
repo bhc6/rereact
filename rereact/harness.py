@@ -407,9 +407,34 @@ class Harness:
             r.ctx.charge(calls=1, cost=self.ladder.get(model_id).cost_per_call)
             r.ctx.count("prompt_tokens", context.approx_tokens())
 
-            candidate = self.domain.execute(
-                node, r.env, self.providers[model_id], context
-            )
+            # A provider that refuses one leaf must not end the run. Measured
+            # on LongMemEval: two of sixty questions died outright because a
+            # content filter rejected a single session out of fifty, and the
+            # exception unwound past forty-nine good results. A refusal is a
+            # failed leaf -- retried, escalated or routed around like any
+            # other, and recorded so the policy learns from it.
+            try:
+                candidate = self.domain.execute(
+                    node, r.env, self.providers[model_id], context
+                )
+            except (DomainError, ProviderError) as exc:
+                last_failure = f"{type(exc).__name__}: {exc}"
+                r.ctx.log(
+                    "execute-error", node, last_failure, model=model_id, attempt=attempt
+                )
+                if self.learn:
+                    self.capability.record(model_id, node.node_type, False)
+                result = NodeResult(
+                    status=Status.FAILURE,
+                    node_id=node.node_id,
+                    node_type=node.node_type,
+                    model_id=model_id,
+                    decision=Decision.EXECUTE,
+                    detail=last_failure,
+                )
+                if r.ctx.remaining_calls() <= 0:
+                    break
+                continue
             verdict = self._accept(
                 node, candidate, r, model_id=model_id, attempt=attempt
             )
