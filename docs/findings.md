@@ -366,3 +366,82 @@ fails, which on current evidence means leaving synthetic suites behind:
   distractor could silently coincide with the right answer (1-in-990 per item,
   which at 16 items per task over a suite would happen). Now excluded by
   construction.
+
+---
+
+## 10. C is a property of verification, not of decomposition
+
+[He 2026](https://arxiv.org/abs/2609.17464), *Decomposition Buys Integrity, Not
+Yield*, models a decomposition as a tree where an agent handed `b` items
+retains each with probability `r(b) = C·b^-δ`. A depth-k tree then yields
+`C^k · N^(1-δ)`, so task size and architecture separate, and because **C ≤ 1**
+every extra tier can only hold yield steady or lower it. Flat is optimal for
+yield. Measured on 600 production deep-research traces: **δ = 0.34, C = 0.571**
+— each tier keeps about 57% of what a flat arrangement would.
+
+That is the same conclusion §9 reached empirically, from the other direction,
+and it explains why: recursion was never going to raise accuracy on a task the
+flat model could already do. It also matches the broader 2026 picture —
+[Kim et al. (Nature MI)](https://www.nature.com/natmachintell/) find
+collaboration gains shrink and turn negative as single-agent baseline ability
+rises, and a DeepMind/MIT sweep of 180 configurations reports multi-agent
+coordination helping up to 80% on cleanly parallel tasks and hurting up to 70%
+on sequential ones.
+
+**But He's traces have no verifier.** A hop that silently drops a finding is
+gone. This harness verifies every leaf and retries, which should raise C. The
+question is by how much, and `examples/retention_experiment.py` measures it
+with a model whose per-finding loss rate is known and tunable.
+
+| per-hop loss | no verification | shape + grounding | **+ completeness** |
+|---|---|---|---|
+| 25% | 88% (C=0.956) | 87% (C=0.954) | **100% (C=1.000)** |
+| 50% | 69% (C=0.883) | 67% (C=0.876) | **100% (C=1.000)** |
+| 70% | 45% (C=0.768) | 45% (C=0.768) | **95% (C=0.988)** |
+
+At 70% per-hop loss, yield goes **45% → 95%** for 32% more calls (136 → 180).
+
+### Why ordinary verification does nothing here
+
+The middle column is the interesting one: shape-and-grounding verification —
+the kind this harness shipped with — moves C by **0.000**. The reason is
+structural, not a tuning problem.
+
+**A leaf verifier cannot distinguish a dropped finding from an absent one.**
+`null` is a *correct* answer when the text is genuinely silent, and under
+decomposition most sections are silent about most fields. The leaf has no way
+to know its null is wrong, so it passes, and the finding is lost with every
+check reporting success.
+
+Verification as normally built catches **wrong** answers — hallucinated spans,
+bad types, failed arithmetic. It does not catch **missing** ones. That
+asymmetry is exactly what He's C < 1 encodes: loss is invisible at the level
+where it happens.
+
+The completeness check closes it by asking a different question — *was
+something stated in this text that I failed to return?* — at the node that can
+still see the text. That is cheap, local, and worth 50 points of yield.
+
+### Refinement of He's result
+
+C ≤ 1 still holds: a level cannot return more than it was given, so flat
+remains yield-optimal and no verifier overturns that. What the measurement
+shows is that **C is not a constant of decomposition — it is a property of the
+verifier**. He measures 0.571 for unverified production hops; a completeness
+check moves the same quantity to ~1.0. The price of buying context integrity
+with depth is therefore set by verifier design, and it can be driven close to
+zero.
+
+### A harness bug this exposed
+
+The first completeness run made yield *worse* — 88% → 23%. The check was
+correct (it caught 14 real drops); the propagation was not. The kernel stopped
+at the first failed sibling, so one bad section discarded the fifteen good ones
+beside it.
+
+That short-circuit is right for ordered plans and wrong for map-style fan-out,
+and only the domain knows which it has. `DomainPack.siblings_are_independent()`
+now says, defaulting to the conservative `False`; `TextOpsDomain` returns
+`True`. Visible in the offline bench as fixed-depth-1 going from 3.5 to 10.5
+calls at unchanged accuracy — it was previously "saving" calls by discarding
+work it had already paid for.

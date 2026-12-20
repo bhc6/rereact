@@ -13,7 +13,7 @@ from rereact.capability import CapabilityTable, Ladder, ModelTier
 from rereact.domains.textops import NODE_DOCUMENT, NODE_FIELD, NODE_SECTION, TextOpsDomain
 from rereact.harness import Harness
 from rereact.policy import Budget, RetryPolicy
-from rereact.types import Status
+from rereact.types import Status, Verdict
 
 TASK = "Extract revenue and headcount from the report."
 
@@ -254,3 +254,76 @@ def test_harness_rejects_a_ladder_without_providers():
             providers={},
             ladder=Ladder((ModelTier("ghost", 1.0),)),
         )
+
+
+# -- sibling independence -----------------------------------------------
+
+
+def test_independent_siblings_survive_one_failure():
+    """One bad child must not discard its good siblings.
+
+    Measured before this was configurable: with one section in sixteen failing
+    a completeness check, stopping at the failure threw away the fifteen good
+    sections too and dropped end-to-end yield from 88% to 23%. Nothing was
+    wrong with those results; they were downstream of an unrelated failure.
+    """
+    from rereact.domains.textops import TextOpsDomain
+
+    class Picky(TextOpsDomain):
+        """Rejects exactly one section, accepts the rest."""
+
+        def verify(self, node, result, env):
+            if node.node_type == "section" and node.inputs.get("section_index") == 0:
+                return Verdict.failed("this one section is no good")
+            return super().verify(node, result, env)
+
+    harness = build_harness(
+        Picky(),
+        [(competent("c"), 1.0)],
+        budget=Budget(max_depth=4),
+    )
+    report = harness.run(TASK, make_state())
+
+    # The later sections hold the answers; they must still be present.
+    assert isinstance(report.result.result, dict)
+    found = {k: v for k, v in report.result.result.items() if v is not None}
+    assert found, "a single failed sibling discarded every other result"
+
+
+def test_ordered_siblings_stop_at_the_first_failure():
+    """The default must stay conservative: a sequential plan has to halt.
+
+    Counts children actually attempted rather than checking the final status,
+    because a level can still be rescued by escalation -- what is under test
+    is whether later siblings were *run*, not whether the run succeeded.
+    """
+    from rereact.domains.textops import TextOpsDomain
+
+    attempted: list[int] = []
+
+    class Ordered(TextOpsDomain):
+        def siblings_are_independent(self, node, env):
+            return False
+
+        def verify(self, node, result, env):
+            if node.node_type == "section":
+                attempted.append(int(node.inputs["section_index"]))
+                return Verdict.failed("always fails")
+            return super().verify(node, result, env)
+
+    harness = build_harness(
+        Ordered(), [(weak_above(1, "narrow"), 1.0)], budget=Budget(max_depth=2)
+    )
+    harness.run(TASK, make_state())
+    assert len(set(attempted)) == 1, (
+        f"ordered siblings must stop at the first failure, tried {set(attempted)}"
+    )
+
+
+def test_independence_is_off_by_default():
+    """A pack that says nothing gets the safe behaviour."""
+    from rereact.domain import BaseDomain, EnvState
+    from rereact.types import TaskNode
+
+    node = TaskNode(node_type="x", goal="g")
+    assert BaseDomain().siblings_are_independent(node, EnvState()) is False

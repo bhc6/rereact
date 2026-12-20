@@ -103,6 +103,16 @@ class DomainPack(Protocol):
         """
         ...
 
+    def siblings_are_independent(self, node: TaskNode, env: EnvState) -> bool:
+        """May a failed child be skipped rather than ending the whole level?
+
+        ``False`` (the default) stops at the first failure, which is right for
+        ordered plans. ``True`` collects what succeeded, which is right for
+        map-style fan-out -- and worth a lot: stopping early on independent
+        children cost 65 points of yield in measurement.
+        """
+        ...
+
     def signature_for_type(
         self, node_type: str, env: EnvState
     ) -> DecompositionSignature | None:
@@ -230,6 +240,28 @@ class BaseDomain:
         the harness from building a prompt no model could read.
         """
         return True
+
+    def siblings_are_independent(self, node: TaskNode, env: EnvState) -> bool:
+        """May a failed child be skipped over rather than ending the level?
+
+        The kernel stops at the first failed sibling by default, because in a
+        sequential plan ("open the file, then edit it, then save it") later
+        steps are meaningless once an earlier one fails, and running them burns
+        budget to produce garbage.
+
+        That default is actively harmful when children are **independent**.
+        Measured: with one section in sixteen failing a completeness check,
+        stopping at the failure threw away the fifteen good sections too and
+        dropped end-to-end yield from 88% to 23%. Nothing was wrong with those
+        fifteen results; they were discarded for being downstream of an
+        unrelated failure.
+
+        Returning ``True`` says this node's children do not depend on each
+        other, so the level collects what succeeded and reports the rest as
+        unresolved. Extraction, map-style fan-out and independent lookups all
+        want ``True``; anything with ordering or shared state wants ``False``.
+        """
+        return False
 
     def project(
         self, node: TaskNode, env: EnvState, parent: NodeResult | None

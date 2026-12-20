@@ -501,7 +501,9 @@ class Harness:
                         parent_result=parent_result,
                     )
                 )
-            if not out[-1].ok:
+            if not out[-1].ok and not self.domain.siblings_are_independent(
+                children[0], r.env
+            ):
                 break  # same short-circuit as the sequential path
         return out
 
@@ -655,6 +657,15 @@ class Harness:
             completed.append(result)
             return result
 
+        # Stop at the first failed child, or carry on past it? Ordered plans
+        # want the former -- later steps are meaningless once an earlier one
+        # fails. Independent children want the latter, and badly: measured,
+        # stopping early on a map-style fan-out threw away fifteen good
+        # sections to punish one bad one, costing 65 points of yield. The
+        # domain is the only thing that knows which kind it has.
+        independent = self.domain.siblings_are_independent(node, r.env)
+        halt = None if independent else (lambda res: not res.ok)
+
         batched = self._try_batch(
             children, r, model_id=model_id, parent_result=parent_result
         )
@@ -664,22 +675,14 @@ class Harness:
         elif parallel:
             r.ctx.count("parallel_batches")
             r.ctx.log("parallel", node, f"{len(children)} siblings concurrently")
-            results = map_siblings(
-                children,
-                solve_child,
-                self.parallelism,
-                # Stop early on failure, exactly as the sequential path does:
-                # later siblings usually depend on this one, and the parent
-                # re-plans rather than burning budget on doomed work.
-                stop_early=lambda r: not r.ok,
-            )
+            results = map_siblings(children, solve_child, self.parallelism, stop_early=halt)
             completed = list(results)
         else:
             results = []
             for child in children:
                 result = record(solve_child(child))
                 results.append(result)
-                if not result.ok:
+                if halt is not None and halt(result):
                     break
 
         reduced = self.domain.reduce(node, results, r.env)

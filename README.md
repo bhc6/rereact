@@ -305,6 +305,41 @@ Constraint, stated plainly: parallel siblings cannot see each other's results.
 A domain whose children depend on one another must keep `max_workers=1` or
 express the dependency as depth.
 
+## What decomposition actually buys
+
+[He 2026](https://arxiv.org/abs/2609.17464) models a decomposition as a tree
+where an agent handed `b` items retains each with probability `r(b) = C·b^-δ`.
+A depth-k tree yields `C^k · N^(1-δ)`, and since **C ≤ 1**, every tier can only
+hold yield steady or lower it. **Flat is optimal for yield.** Measured on 600
+production traces: `δ = 0.34`, `C = 0.571` — each tier keeps ~57%.
+
+That independently explains the negative result above: recursion was never
+going to raise accuracy on a task the flat model could already do.
+
+**But those traces have no verifier**, and that turns out to be the whole
+story. `examples/retention_experiment.py` measures C directly, against a model
+whose per-finding loss rate is known:
+
+| per-hop loss | no verification | shape + grounding | **+ completeness** |
+|---|---|---|---|
+| 25% | 88% (C=0.956) | 87% (C=0.954) | **100% (C=1.000)** |
+| 50% | 69% (C=0.883) | 67% (C=0.876) | **100% (C=1.000)** |
+| 70% | 45% (C=0.768) | 45% (C=0.768) | **95% (C=0.988)** |
+
+At 70% per-hop loss, yield goes **45% → 95%** for 32% more calls.
+
+Note the middle column: ordinary shape-and-grounding verification moves C by
+**zero**. The reason is structural. A leaf verifier cannot tell a *dropped*
+finding from an *absent* one — `null` is correct when the text is silent, and
+under decomposition most sections are silent about most fields. Verification as
+normally built catches **wrong** answers; it does not catch **missing** ones,
+and that asymmetry is precisely what `C < 1` encodes.
+
+The fix is a *completeness* check — "was something stated here that I failed to
+return?" — asked at the node that can still see the text. C ≤ 1 still holds and
+flat remains yield-optimal, but **C is a property of the verifier, not of
+decomposition**, and it can be driven to ~1.0.
+
 ## Batching: fewer calls is the only real latency lever
 
 Harness overhead measures **0.11 ms** per run against a live model call of
@@ -462,6 +497,8 @@ contribution is the combination, under a small-model constraint.
 | Full harness as the recursive unit | [RAH](https://arxiv.org/abs/2606.13643) | same, with a small base model |
 | Branch-isolated context in a search tree | [TreeFlex](https://arxiv.org/abs/2610.20334) | per-node context assembly |
 | Weak-to-strong escalation | [LEASH](https://arxiv.org/abs/2610.22280), [step-level cascades](https://arxiv.org/html/2604.27151) | escalation as one priced option among three |
+| Per-level retention `C ≤ 1`; flat is yield-optimal | [He 2026](https://arxiv.org/abs/2609.17464) | confirmed, then refined: C is a property of the **verifier** (0.571 unverified → ~1.0 with a completeness check) |
+| Collaboration gains shrink as single-agent ability rises | [Kim et al., Nature MI 2026](https://www.nature.com/natmachintell/) | measured directly: no setting found where flat `qwen3.6-flash` breaks |
 
 **Name collision, stated plainly:** [DataCross](https://arxiv.org/abs/2601.21403)
 (Findings of EMNLP 2026) uses `reReAct` for a "recursive Reasoning–Act
