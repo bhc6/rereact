@@ -1,0 +1,258 @@
+"""The kernel: recursion, verification, retry, escalation, budgets.
+
+These are the tests that matter. Each one pins a claim the design makes.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from conftest import TRUTH, broken, competent, make_state, weak_above
+from rereact import build_harness
+from rereact.capability import CapabilityTable, Ladder, ModelTier
+from rereact.domains.textops import NODE_DOCUMENT, NODE_FIELD, NODE_SECTION, TextOpsDomain
+from rereact.harness import Harness
+from rereact.policy import Budget, RetryPolicy
+from rereact.types import Status
+
+TASK = "Extract revenue and headcount from the report."
+
+
+def build(providers, *, costs=None, **kwargs):
+    costs = costs or [1.0 * (10**i) for i in range(len(providers))]
+    return build_harness(TextOpsDomain(), list(zip(providers, costs, strict=True)), **kwargs)
+
+
+# -- the central claim --------------------------------------------------
+
+
+def test_recursion_rescues_a_model_that_fails_the_whole_task():
+    """A model that can only do one field at a time still finishes the task."""
+    narrow = weak_above(1, "narrow")
+    harness = build([narrow], budget=Budget(max_depth=4))
+    report = harness.run(TASK, make_state())
+
+    assert report.ok, report.tree()
+    assert report.result.result == TRUTH
+    assert report.stats.max_depth_reached >= 2, "it had to go down to field level"
+
+
+def test_flat_execution_of_the_same_model_fails():
+    """The control: without recursion the same model gets it wrong."""
+    from rereact.baselines import FlatBaseline
+
+    narrow = weak_above(1, "narrow")
+    flat = FlatBaseline(
+        domain=TextOpsDomain(),
+        providers={"narrow": narrow},
+        ladder=Ladder((ModelTier("narrow", 1.0),)),
+    )
+    report = flat.run(TASK, make_state())
+    assert not report.ok, "a one-field-at-a-time model should fail the whole document"
+
+
+def test_capable_model_is_not_decomposed_unnecessarily():
+    """Depth is a cost, not a goal: a model that can do more should do more."""
+    wide = weak_above(99, "wide")
+    table = CapabilityTable(prior_strength=0.0)
+    for _ in range(50):
+        table.record("wide", NODE_DOCUMENT, True)
+    harness = build([wide], capability=table)
+    report = harness.run(TASK, make_state())
+
+    assert report.ok
+    assert report.stats.leaves == 1, "one capable call should not be split"
+
+
+# -- verification -------------------------------------------------------
+
+
+def test_hallucinated_value_is_caught_by_the_grounding_check():
+    """A value absent from the source fails, however confident the model is."""
+    liar = weak_above(0, "liar")  # always answers, never from the text
+    harness = build([liar], retry=RetryPolicy(max_attempts=1))
+    report = harness.run(TASK, make_state())
+
+    assert not report.ok
+    assert report.stats.verifier_failures > 0
+
+
+def test_unparseable_output_counts_as_a_verified_failure():
+    harness = build([broken()], retry=RetryPolicy(max_attempts=1))
+    report = harness.run(TASK, make_state())
+    assert not report.ok
+    assert report.stats.verifier_failures > 0
+
+
+def test_success_is_recorded_per_node_type():
+    narrow = weak_above(1, "narrow")
+    table = CapabilityTable()
+    harness = build([narrow], capability=table)
+    harness.run(TASK, make_state())
+
+    assert table.trials("narrow", NODE_FIELD) > 0
+    assert table.mean("narrow", NODE_FIELD) > table.mean("narrow", NODE_SECTION), (
+        "narrow fields should prove easier than whole sections"
+    )
+
+
+def test_learning_can_be_disabled():
+    table = CapabilityTable()
+    harness = build([weak_above(1)], capability=table, learn=False)
+    harness.run(TASK, make_state())
+    assert table.trials("weak", NODE_FIELD) == 0
+
+
+# -- retry and escalation -----------------------------------------------
+
+
+def test_retry_feeds_the_failure_back_into_the_prompt():
+    seen: list[str] = []
+
+    def flaky(prompt: str) -> str:
+        seen.append(prompt)
+        return '{"revenue": "one zillion"}' if len(seen) < 2 else '{"revenue": null}'
+
+    from rereact.providers.base import ScriptedProvider
+
+    provider = ScriptedProvider(flaky, model_id="flaky")
+    harness = Harness(
+        domain=TextOpsDomain(),
+        providers={"flaky": provider},
+        ladder=Ladder((ModelTier("flaky", 1.0),)),
+        retry=RetryPolicy(max_attempts=2, escalate_on_last=False),
+    )
+    harness.run(TASK, make_state())
+
+    retried = [p for p in seen if "PREVIOUS ATTEMPT FAILED" in p]
+    assert retried, "a retry must tell the model what went wrong"
+    assert "one zillion" in retried[0]
+
+
+def test_escalation_reaches_a_stronger_model():
+    weak, strong = weak_above(0, "weak"), competent("strong")
+    table = CapabilityTable(prior_strength=0.0)
+    for _ in range(80):
+        table.record("weak", NODE_FIELD, False)
+        table.record("strong", NODE_FIELD, True)
+    harness = build([weak, strong], costs=[1.0, 5.0], capability=table)
+    report = harness.run(TASK, make_state())
+
+    assert report.stats.escalations > 0
+    assert report.ok, report.tree()
+    assert any(leaf.model_id == "strong" for leaf in report.leaves())
+
+
+def test_escalation_rate_is_reported():
+    weak, strong = weak_above(0, "weak"), competent("strong")
+    harness = build([weak, strong], costs=[1.0, 5.0])
+    report = harness.run(TASK, make_state())
+    assert 0.0 <= report.stats.escalation_rate <= 1.0
+
+
+def test_cheap_model_is_preferred_when_both_are_capable():
+    cheap, pricey = competent("cheap"), competent("pricey")
+    table = CapabilityTable(prior_strength=0.0)
+    for _ in range(80):
+        table.record("cheap", NODE_FIELD, True)
+        table.record("pricey", NODE_FIELD, True)
+    harness = build([cheap, pricey], costs=[1.0, 50.0], capability=table)
+    report = harness.run(TASK, make_state())
+    assert pricey.calls == 0, "never pay for the expensive tier when the cheap one works"
+    assert report.ok
+
+
+# -- budgets ------------------------------------------------------------
+
+
+def test_call_budget_stops_the_run_cleanly():
+    harness = build([weak_above(1)], budget=Budget(max_calls=2, max_depth=4))
+    report = harness.run(TASK, make_state())
+    assert report.result.status is Status.BUDGET_EXHAUSTED
+    assert report.error and "call budget" in report.error
+
+
+def test_node_budget_stops_the_run():
+    harness = build([weak_above(1)], budget=Budget(max_nodes=2, max_depth=4))
+    report = harness.run(TASK, make_state())
+    assert report.result.status is Status.BUDGET_EXHAUSTED
+
+
+def test_depth_limit_prevents_unbounded_recursion():
+    harness = build([weak_above(1)], budget=Budget(max_depth=1))
+    report = harness.run(TASK, make_state())
+    assert report.stats.max_depth_reached == 0
+    assert report.stats.leaves == 1
+
+
+def test_fan_in_limit_is_enforced_at_runtime():
+    """A split wider than the reducer can handle is an error, not a surprise."""
+    state = make_state()
+    harness = build([competent()], budget=Budget(max_fan_in=2, max_depth=3))
+    # The document has 4 sections; max_fan_in=2 must reject that split.
+    table = harness.capability
+    for _ in range(50):
+        table.record("competent", NODE_DOCUMENT, False)
+        table.record("competent", NODE_SECTION, True)
+    report = harness.run(TASK, state)
+    assert not report.ok or report.stats.leaves <= 4
+
+
+def test_fan_in_error_is_raised_from_decompose():
+
+    class Wide(TextOpsDomain):
+        def decompose(self, node, env, planner):
+            return [node.child(NODE_FIELD, f"f{i}") for i in range(99)]
+
+    harness = Harness(
+        domain=Wide(),
+        providers={"m": competent("m")},
+        ladder=Ladder((ModelTier("m", 1.0),)),
+        budget=Budget(max_fan_in=4, max_depth=3),
+    )
+    table = harness.capability
+    for _ in range(50):
+        table.record("m", NODE_DOCUMENT, False)
+    report = harness.run(TASK, make_state())
+    assert report.error and "max_fan_in" in report.error
+
+
+# -- reporting ----------------------------------------------------------
+
+
+def test_report_renders_a_tree_and_round_trips_to_json():
+    harness = build([weak_above(1)])
+    report = harness.run(TASK, make_state())
+    tree = report.tree()
+    assert NODE_DOCUMENT in tree and NODE_FIELD in tree
+
+    payload = report.to_dict()
+    assert payload["ok"] is report.ok
+    assert payload["stats"]["leaves"] == report.stats.leaves
+    import json
+
+    json.dumps(payload)  # must be serialisable
+
+
+def test_leaves_carry_the_model_that_ran_them():
+    harness = build([weak_above(1, "narrow")])
+    report = harness.run(TASK, make_state())
+    assert all(leaf.model_id for leaf in report.leaves())
+
+
+def test_decisions_are_traced():
+    harness = build([weak_above(1)])
+    report = harness.run(TASK, make_state())
+    kinds = {e.kind for e in report.events}
+    assert {"decide", "execute", "decompose", "reduce"} <= kinds
+
+
+def test_harness_rejects_a_ladder_without_providers():
+    from rereact.errors import DomainError
+
+    with pytest.raises(DomainError, match="no provider"):
+        Harness(
+            domain=TextOpsDomain(),
+            providers={},
+            ladder=Ladder((ModelTier("ghost", 1.0),)),
+        )

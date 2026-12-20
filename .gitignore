@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+
+# Virtualenvs
+.venv/
+venv/
+env/
+
+# Test and tooling scratch
+.pytest_cache/
+.pytest-tmp/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets -- never commit these
+.env
+.env.*
+!.env.example
+*.key
+secrets.json
+
+# Run artefacts
+results/
+*.run.json
+capability.json

@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rereact"
+version = "0.1.0"
+description = "A capability-bounded recursive agent harness for small language models"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "bhc6" }]
+keywords = [
+    "agent",
+    "harness",
+    "llm",
+    "recursive",
+    "small-language-models",
+    "task-decomposition",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4", "ruff>=0.6"]
+
+[project.urls]
+Homepage = "https://github.com/bhc6/rereact"
+Issues = "https://github.com/bhc6/rereact/issues"
+
+[project.scripts]
+rereact = "rereact.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["rereact"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+# Keep scratch files inside the project. Some sandboxes deny writes to the
+# system temp directory, which otherwise fails every tmp_path test at setup.
+tmp_path_retention_count = 1
+tmp_path_retention_policy = "failed"
+
+[tool.ruff]
+line-length = 95
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
