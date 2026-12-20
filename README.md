@@ -240,10 +240,18 @@ execution breaks, and found none:
 
 A 2026 flash-class model reads 6KB and composes 64 operations reliably. The
 harness was designed against an implicit picture of a 2B model that cannot, and
-"small model" has moved since. Finding where the boundary actually sits now --
-a 1-3B local model, 50-100KB of real text, or both -- is the work that would
-settle this. [`docs/findings.md` §9](docs/findings.md) has the full record,
-including two bugs the hunt exposed in the task generator itself.
+"small model" has moved since. [`docs/findings.md` §9](docs/findings.md) has
+the full record, including two bugs the hunt exposed in the task generator.
+
+**That hunt pointed at the right answer by elimination.** Every one of those
+probes made the *reasoning* harder while keeping the input small enough to
+read. Flat never broke, because reasoning was never the binding constraint.
+The constraint is **what fits in the window** -- and on LongMemEval, where the
+input is 490,000 characters and no amount of reasoning recovers a session the
+model never saw, the same flat baseline scores 8% against this harness's 80%.
+
+Recursion buys coverage, not reasoning. The negative results above are what
+established that, and they are worth more than the positive one.
 
 ### Latency, live models
 

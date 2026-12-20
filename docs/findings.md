@@ -284,6 +284,14 @@ attempt to show it on a real one, and the attempt **failed**. Recording that
 properly matters more than the mechanisms above, because it bounds what the
 project may claim.
 
+> **Read with §11.** These probes are what eventually located the real claim.
+> Every one of them made the *reasoning* harder while keeping the input small
+> enough to read in one call -- and flat never broke, because reasoning was
+> never the binding constraint. §11 changes the variable these sweeps held
+> fixed, and the same flat baseline collapses from 100% to 8%. The negative
+> results below are not a failed chapter; they are how the positive one was
+> found.
+
 ### What was tried
 
 `examples/frontier_probe.py` sweeps difficulty against the **flat baseline
