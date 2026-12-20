@@ -28,7 +28,7 @@ inside that envelope.
 ```
 
 - **Status:** alpha, and honest about it. The kernel, three domain packs,
-  baselines, an MCP server and benchmark runners work, with 164 tests.
+  baselines, an MCP server and benchmark runners work, with 168 tests.
 - **On LongMemEval** (ICLR 2025, 490,000-character chat histories):
   **78% vs 6%** for the same model reading what fits in its window.
   120 stratified questions, official grading. [§11](docs/findings.md)
