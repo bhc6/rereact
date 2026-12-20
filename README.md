@@ -28,14 +28,19 @@ inside that envelope.
 ```
 
 - **Status:** alpha, and honest about it. The kernel, two domain packs,
-  baselines, an MCP server and a benchmark runner work, with 127 tests.
-  Measured on live models: **1.87x from sibling concurrency, 3.92x with
-  caching, 4.29x with batching**, at identical accuracy. Measured offline:
-  the per-call prompt stays **flat (1.06x) while the task grows 239x**. On a
-  task set hard enough to discriminate, **100% vs 33% against flat
-  execution** -- but so far only against a *scripted* model with the failure
-  mode recursion is built to fix. See [`docs/findings.md`](docs/findings.md)
-  for exactly what is and is not shown.
+  baselines, an MCP server and a benchmark runner work, with 140 tests.
+- **What is measured on live models:** **4.29x faster** (concurrency, caching,
+  batching) at identical accuracy; **zero-call** reuse across processes; and
+  offline, a per-call prompt that stays **flat (1.06x) while the task grows
+  239x**.
+- **What is not:** the accuracy claim. Recursion beats flat execution 100% vs
+  33% -- but only against a *scripted* model built to fail the way recursion
+  fixes. Three sweeps against real `qwen3.6-flash` found **no setting where
+  flat execution breaks**: it composes 81 arithmetic leaves, shrugs off 32
+  near-miss distractors, and answers a 64-leaf expression over 6.6KB in one
+  call. That is a negative result about the *benchmark*, not evidence the
+  mechanism is wrong -- but it means the accuracy claim is unproven on real
+  models, and [`docs/findings.md` §9](docs/findings.md) says exactly why.
 - **No required dependencies.** Pure standard library; `pytest` only for tests.
 
 ## Install
@@ -219,9 +224,25 @@ it goes deep only where depth is needed. Fixed-depth-1 is the cautionary row --
 4.5x the calls of flat for the same score, because one level is the wrong
 level.
 
-The honest caveat: the model here is *scripted* to fail in exactly the way
-recursion fixes. It shows the mechanism works; it does not show that real small
-models fail this way. On live `qwen3.6-flash` the accuracy gap did not appear.
+The honest caveat, and it is a large one: the model here is *scripted* to fail
+in exactly the way recursion fixes. This shows the mechanism works as designed;
+it does **not** show that real small models need it.
+
+Three sweeps against live `qwen3.6-flash` looked for a setting where flat
+execution breaks, and found none:
+
+| probe | hardest setting reached | flat exact |
+|---|---|---|
+| composition depth | 81 leaves | 67% |
+| name interference | 16 near-miss lines | 100% |
+| raw one-shot, no harness | 64 leaves, 6.6KB, 32 distractors | **4/4** |
+
+A 2026 flash-class model reads 6KB and composes 64 operations reliably. The
+harness was designed against an implicit picture of a 2B model that cannot, and
+"small model" has moved since. Finding where the boundary actually sits now --
+a 1-3B local model, 50-100KB of real text, or both -- is the work that would
+settle this. [`docs/findings.md` §9](docs/findings.md) has the full record,
+including two bugs the hunt exposed in the task generator itself.
 
 ### Latency, live models
 

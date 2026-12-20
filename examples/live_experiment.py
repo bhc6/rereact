@@ -71,6 +71,16 @@ def main(argv: list[str] | None = None) -> int:
         help="ledger: how many operations must be composed",
     )
     p.add_argument(
+        "--interference",
+        type=int,
+        default=8,
+        help=(
+            "ledger: near-miss line items whose names shadow the quantities "
+            "asked for. This is the knob that discriminates -- depth alone "
+            "does not (flat scores 100%% on an 81-leaf expression)."
+        ),
+    )
+    p.add_argument(
         "--distractors",
         type=int,
         default=2,
@@ -105,7 +115,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.domain == "ledger":
         make_domain = LedgerDomain
-        tasks = list(ledger_suite(args.n, seed=args.seed, depth=args.depth))
+        tasks = list(
+            ledger_suite(
+                args.n,
+                seed=args.seed,
+                depth=args.depth,
+                interference=args.interference,
+            )
+        )
     else:
         make_domain = TextOpsDomain
         tasks = list(

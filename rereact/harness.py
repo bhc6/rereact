@@ -34,6 +34,25 @@ from .trace import RunContext, RunReport
 from .types import Decision, NodeResult, Status, TaskNode, Verdict
 
 
+@dataclass(frozen=True, slots=True)
+class Run:
+    """The three things that are constant for a whole run.
+
+    ``env``, ``run`` and ``goal`` were threaded through every private method as
+    separate parameters, which made each signature four lines long and each
+    call site repeat the same three names. They are set once in :meth:`run` and
+    never rebound, so they travel as one value.
+
+    Deliberately not a place to put node state: anything that varies per node
+    stays an explicit argument, so it is still obvious what a method depends
+    on.
+    """
+
+    env: EnvState
+    ctx: RunContext
+    goal: GlobalGoal
+
+
 @dataclass(slots=True)
 class Harness:
     """Runs tasks for one domain over a ladder of models."""
@@ -82,10 +101,11 @@ class Harness:
         run = RunContext(self.budget, trace=self.trace)
         goal = self.domain.global_goal(task, env)
         root = self.domain.root(task, env)
+        state = Run(env=env, ctx=run, goal=goal)
         error: str | None = None
 
         try:
-            result = self._solve(root, env, run, goal, parent_result=None, siblings=())
+            result = self._solve(root, state, parent_result=None, siblings=())
         except BudgetExhausted as exc:
             error = str(exc)
             result = NodeResult(
@@ -118,26 +138,24 @@ class Harness:
     def _solve(
         self,
         node: TaskNode,
-        env: EnvState,
-        run: RunContext,
-        goal: GlobalGoal,
+        r: Run,
         *,
         parent_result: NodeResult | None,
         siblings: Sequence[NodeResult],
         model_id: str | None = None,
     ) -> NodeResult:
-        run.deepen(node.depth)
-        run.check()
+        r.ctx.deepen(node.depth)
+        r.ctx.check()
 
         model_id = model_id or self.ladder.base.model_id
         at_depth_limit = node.depth + 1 >= self.budget.max_depth
-        signature = None if at_depth_limit else self.domain.signature(node, env)
+        signature = None if at_depth_limit else self.domain.signature(node, r.env)
 
         # A node whose input cannot be assembled is not "hard", it is
         # unreadable -- retrying or buying a bigger model at the same window
         # does not help. Splitting is the only move, so EXECUTE is taken off
         # the table entirely rather than priced and lost on cost.
-        fits = self.domain.fits(node, env)
+        fits = self.domain.fits(node, r.env)
         if not fits and signature is None:
             return NodeResult(
                 status=Status.FAILURE,
@@ -149,7 +167,7 @@ class Harness:
             )
 
         def lookahead(node_type: str) -> Any:
-            return self.domain.signature_for_type(node_type, env)
+            return self.domain.signature_for_type(node_type, r.env)
 
         if fits:
             option = self.policy.choose(
@@ -168,7 +186,7 @@ class Harness:
                 expected_cost=0.0,
                 detail="input too large to execute; splitting",
             )
-        run.log(
+        r.ctx.log(
             "decide",
             node,
             option.detail,
@@ -192,22 +210,18 @@ class Harness:
             # Only buy a bigger model once splitting is off the table. The
             # whole premise is that depth is cheaper than parameters.
             if signature is not None:
-                run.log("decompose-first", node, "split before escalating")
+                r.ctx.log("decompose-first", node, "split before escalating")
                 return self._decompose(
                     node,
-                    env,
-                    run,
-                    goal,
+                    r,
                     model_id=model_id,
                     parent_result=parent_result,
                 )
-            run.count("escalations")
-            run.log("escalate", node, f"{model_id} -> {option.model_id}")
+            r.ctx.count("escalations")
+            r.ctx.log("escalate", node, f"{model_id} -> {option.model_id}")
             return self._solve(
                 node,
-                env,
-                run,
-                goal,
+                r,
                 parent_result=parent_result,
                 siblings=siblings,
                 model_id=option.model_id,
@@ -215,14 +229,12 @@ class Harness:
 
         if option.decision is Decision.DECOMPOSE:
             return self._decompose(
-                node, env, run, goal, model_id=option.model_id, parent_result=parent_result
+                node, r, model_id=option.model_id, parent_result=parent_result
             )
 
         result = self._execute(
             node,
-            env,
-            run,
-            goal,
+            r,
             model_id=option.model_id,
             parent_result=parent_result,
             siblings=siblings,
@@ -238,12 +250,10 @@ class Harness:
         # acted on rather than merely logged. This is ADaPT's core move:
         # "intervening only if the task is too complex for the executor".
         if not result.ok and signature is not None and self.policy.adaptive:
-            run.log("fallback", node, "executor failed; decomposing instead")
+            r.ctx.log("fallback", node, "executor failed; decomposing instead")
             fallback = self._decompose(
                 node,
-                env,
-                run,
-                goal,
+                r,
                 model_id=self.ladder.base.model_id,
                 parent_result=parent_result,
             )
@@ -256,8 +266,7 @@ class Harness:
     def _context(
         self,
         node: TaskNode,
-        env: EnvState,
-        goal: GlobalGoal,
+        r: Run,
         *,
         parent_result: NodeResult | None,
         siblings: Sequence[NodeResult] = (),
@@ -272,10 +281,10 @@ class Harness:
         """
         return NodeContext(
             node=node,
-            global_goal=goal,
+            global_goal=r.goal,
             parent_bindings=dict(node.inputs),
-            evidence=tuple(self.domain.project(node, env, parent_result)),
-            tools=tuple(self.domain.tools_for(node, env)),
+            evidence=tuple(self.domain.project(node, r.env, parent_result)),
+            tools=tuple(self.domain.tools_for(node, r.env)),
             sibling_digest=digest_siblings(siblings),
             attempt=attempt,
             last_failure=last_failure if self.retry.require_difference else None,
@@ -285,8 +294,7 @@ class Harness:
         self,
         node: TaskNode,
         candidate: NodeResult,
-        env: EnvState,
-        run: RunContext,
+        r: Run,
         *,
         model_id: str,
         attempt: int = 1,
@@ -307,7 +315,7 @@ class Harness:
         candidate.attempts = attempt
         candidate.decision = Decision.EXECUTE
 
-        verdict = self.domain.verify(node, candidate, env)
+        verdict = self.domain.verify(node, candidate, r.env)
         if self.learn:
             self.capability.record(model_id, stat_key or node.node_type, verdict.ok)
 
@@ -315,9 +323,9 @@ class Harness:
             candidate.status = Status.SUCCESS
             candidate.evidence = tuple(candidate.evidence) + tuple(verdict.evidence)
             if candidate.state_delta:
-                env.apply_delta(candidate.state_delta)
+                r.env.apply_delta(candidate.state_delta)
         else:
-            run.count("verifier_failures")
+            r.ctx.count("verifier_failures")
             candidate.status = Status.FAILURE
             candidate.detail = verdict.detail or "verification failed"
         return verdict
@@ -326,8 +334,7 @@ class Harness:
         self,
         node: TaskNode,
         cached: NodeResult,
-        env: EnvState,
-        run: RunContext,
+        r: Run,
         model_id: str,
     ) -> NodeResult:
         """Adopt a cached result for this node."""
@@ -337,9 +344,9 @@ class Harness:
             children=(),
             detail=f"{cached.detail} (cached)".strip(),
         )
-        run.log("cache-hit", node, "reused a verified result", model=model_id)
+        r.ctx.log("cache-hit", node, "reused a verified result", model=model_id)
         if reused.state_delta:
-            env.apply_delta(reused.state_delta)
+            r.env.apply_delta(reused.state_delta)
         return reused
 
     # -- leaf execution -------------------------------------------------
@@ -347,22 +354,20 @@ class Harness:
     def _execute(
         self,
         node: TaskNode,
-        env: EnvState,
-        run: RunContext,
-        goal: GlobalGoal,
+        r: Run,
         *,
         model_id: str,
         parent_result: NodeResult | None,
         siblings: Sequence[NodeResult],
         may_escalate: bool = True,
     ) -> NodeResult:
-        run.count("leaves")
+        r.ctx.count("leaves")
         last_failure: str | None = None
         result: NodeResult | None = None
 
         for attempt in range(1, self.retry.max_attempts + 1):
             if attempt > 1:
-                run.count("retries")
+                r.ctx.count("retries")
 
             # Last attempt on a leaf that keeps failing: move up a tier rather
             # than spend another identical call at this one. Suppressed when
@@ -375,14 +380,13 @@ class Harness:
             ):
                 higher = self.ladder.above(model_id)
                 if higher:
-                    run.count("escalations")
-                    run.log("escalate", node, f"{model_id} -> {higher[0].model_id} (retry)")
+                    r.ctx.count("escalations")
+                    r.ctx.log("escalate", node, f"{model_id} -> {higher[0].model_id} (retry)")
                     model_id = higher[0].model_id
 
             context = self._context(
                 node,
-                env,
-                goal,
+                r,
                 parent_result=parent_result,
                 siblings=siblings,
                 attempt=attempt,
@@ -396,20 +400,20 @@ class Harness:
             if self.cache is not None and last_failure is None:
                 cache_key = ResultCache.key(model_id, node.node_type, context.render())
                 hit, cached = self.cache.get(cache_key)
-                run.count("cache_hits" if hit else "cache_misses")
+                r.ctx.count("cache_hits" if hit else "cache_misses")
                 if hit:
-                    return self._reuse(node, cached, env, run, model_id)
+                    return self._reuse(node, cached, r, model_id)
 
-            run.charge(calls=1, cost=self.ladder.get(model_id).cost_per_call)
-            run.count("prompt_tokens", context.approx_tokens())
+            r.ctx.charge(calls=1, cost=self.ladder.get(model_id).cost_per_call)
+            r.ctx.count("prompt_tokens", context.approx_tokens())
 
             candidate = self.domain.execute(
-                node, env, self.providers[model_id], context
+                node, r.env, self.providers[model_id], context
             )
             verdict = self._accept(
-                node, candidate, env, run, model_id=model_id, attempt=attempt
+                node, candidate, r, model_id=model_id, attempt=attempt
             )
-            run.log(
+            r.ctx.log(
                 "execute",
                 node,
                 verdict.detail,
@@ -428,7 +432,7 @@ class Harness:
             last_failure = candidate.detail
             result = candidate
 
-            if run.remaining_calls() <= 0:
+            if r.ctx.remaining_calls() <= 0:
                 break
 
         final = result or NodeResult(
@@ -447,9 +451,7 @@ class Harness:
     def _try_batch(
         self,
         children: Sequence[TaskNode],
-        env: EnvState,
-        run: RunContext,
-        goal: GlobalGoal,
+        r: Run,
         *,
         model_id: str,
         parent_result: NodeResult | None,
@@ -466,10 +468,10 @@ class Harness:
             return None
 
         for child in children:
-            if self.domain.signature(child, env) is not None:
+            if self.domain.signature(child, r.env) is not None:
                 return None  # at least one child wants splitting; batching is wrong
 
-        plan = self.domain.batch_plan(children, env)
+        plan = self.domain.batch_plan(children, r.env)
         if not plan.enabled:
             return None
 
@@ -487,21 +489,14 @@ class Harness:
             if len(group) == 1:
                 out.append(
                     self._solve(
-                        group[0],
-                        env,
-                        run,
-                        goal,
-                        parent_result=parent_result,
-                        siblings=(),
+                        group[0], r, parent_result=parent_result, siblings=()
                     )
                 )
             else:
                 out.extend(
                     self._run_batch(
                         group,
-                        env,
-                        run,
-                        goal,
+                        r,
                         model_id=model_id,
                         parent_result=parent_result,
                     )
@@ -513,9 +508,7 @@ class Harness:
     def _run_batch(
         self,
         group: Sequence[TaskNode],
-        env: EnvState,
-        run: RunContext,
-        goal: GlobalGoal,
+        r: Run,
         *,
         model_id: str,
         parent_result: NodeResult | None,
@@ -528,7 +521,7 @@ class Harness:
         collapsed into 1. Nothing is accepted that a solo run would reject.
         """
         contexts = [
-            self._context(n, env, goal, parent_result=parent_result) for n in group
+            self._context(n, r, parent_result=parent_result) for n in group
         ]
 
         cached: list[NodeResult | None] = [None] * len(group)
@@ -536,38 +529,38 @@ class Harness:
             for i, (node, ctx) in enumerate(zip(group, contexts, strict=True)):
                 key = ResultCache.key(model_id, node.node_type, ctx.render())
                 hit, value = self.cache.get(key)
-                run.count("cache_hits" if hit else "cache_misses")
+                r.ctx.count("cache_hits" if hit else "cache_misses")
                 if hit:
-                    cached[i] = self._reuse(node, value, env, run, model_id)
+                    cached[i] = self._reuse(node, value, r, model_id)
 
         todo = [i for i, c in enumerate(cached) if c is None]
         if not todo:
             return [c for c in cached if c is not None]
 
-        run.charge(calls=1, cost=self.ladder.get(model_id).cost_per_call)
-        run.count("batched_calls")
-        run.count("prompt_tokens", max(contexts[i].approx_tokens() for i in todo))
+        r.ctx.charge(calls=1, cost=self.ladder.get(model_id).cost_per_call)
+        r.ctx.count("batched_calls")
+        r.ctx.count("prompt_tokens", max(contexts[i].approx_tokens() for i in todo))
 
         nodes = [group[i] for i in todo]
-        run.log("batch", nodes[0], f"{len(nodes)} leaves in one call", model=model_id)
+        r.ctx.log("batch", nodes[0], f"{len(nodes)} leaves in one call", model=model_id)
         stat_key = batch_key(nodes[0].node_type, len(nodes))
 
         try:
             answers = list(
                 self.domain.execute_batch(
-                    nodes, env, self.providers[model_id], [contexts[i] for i in todo]
+                    nodes, r.env, self.providers[model_id], [contexts[i] for i in todo]
                 )
             )
         except (DomainError, ProviderError) as exc:
             answers = []
-            run.log("batch-error", nodes[0], str(exc), model=model_id)
+            r.ctx.log("batch-error", nodes[0], str(exc), model=model_id)
 
         if len(answers) != len(nodes):
             # A misaligned return means we cannot tell which answer belongs to
             # which node. Guessing would corrupt results, so the batch is
             # discarded and every node is re-run on its own. Record it against
             # this width so the policy stops choosing it.
-            run.log(
+            r.ctx.log(
                 "batch-misaligned",
                 nodes[0],
                 f"expected {len(nodes)} results, got {len(answers)}",
@@ -580,16 +573,16 @@ class Harness:
         # so this zip never truncates silently.
         for slot, node, answer in zip(todo, nodes, answers, strict=False):
             verdict = self._accept(
-                node, answer, env, run, model_id=model_id, stat_key=stat_key
+                node, answer, r, model_id=model_id, stat_key=stat_key
             )
-            run.log("execute", node, verdict.detail, model=model_id, verified=verdict.ok)
+            r.ctx.log("execute", node, verdict.detail, model=model_id, verified=verdict.ok)
             if verdict.ok:
-                run.count("leaves")
+                r.ctx.count("leaves")
                 # One call answered this leaf *and* its batch-mates, so the
                 # call it would have cost alone is the saving. Counted only on
                 # success: an item the batch got wrong is re-run solo and pays
                 # for itself there.
-                run.count("calls_saved")
+                r.ctx.count("calls_saved")
                 cached[slot] = answer
                 if self.cache is not None:
                     key = ResultCache.key(
@@ -600,14 +593,14 @@ class Harness:
         # The batch itself cost one call, so the first success it delivered is
         # not a saving -- only the rest are.
         if any(cached[i] is not None for i in todo):
-            run.count("calls_saved", -1)
+            r.ctx.count("calls_saved", -1)
 
         # Anything the batch did not settle gets the full solo treatment.
         for i, node in enumerate(group):
             if cached[i] is None:
-                run.count("batch_fallbacks")
+                r.ctx.count("batch_fallbacks")
                 cached[i] = self._solve(
-                    node, env, run, goal, parent_result=parent_result, siblings=()
+                    node, r, parent_result=parent_result, siblings=()
                 )
         return [c for c in cached if c is not None]
 
@@ -616,9 +609,7 @@ class Harness:
     def _decompose(
         self,
         node: TaskNode,
-        env: EnvState,
-        run: RunContext,
-        goal: GlobalGoal,
+        r: Run,
         *,
         model_id: str,
         parent_result: NodeResult | None,
@@ -626,11 +617,11 @@ class Harness:
         planner = self.providers[model_id]
         # A structural split costs no model call; a pack that does call the
         # planner charges for it inside ``decompose``.
-        run.check()
+        r.ctx.check()
 
-        children = list(self.domain.decompose(node, env, planner))
-        run.count("decompositions")
-        run.log("decompose", node, f"{len(children)} children", model=model_id)
+        children = list(self.domain.decompose(node, r.env, planner))
+        r.ctx.count("decompositions")
+        r.ctx.log("decompose", node, f"{len(children)} children", model=model_id)
 
         if not children:
             raise DomainError(f"decompose() returned no children for {node.node_type}")
@@ -655,9 +646,7 @@ class Harness:
             seen = () if parallel else tuple(completed)
             return self._solve(
                 child,
-                env,
-                run,
-                goal,
+                r,
                 parent_result=parent_result,
                 siblings=seen,
             )
@@ -667,14 +656,14 @@ class Harness:
             return result
 
         batched = self._try_batch(
-            children, env, run, goal, model_id=model_id, parent_result=parent_result
+            children, r, model_id=model_id, parent_result=parent_result
         )
         if batched is not None:
             results = batched
             completed = list(results)
         elif parallel:
-            run.count("parallel_batches")
-            run.log("parallel", node, f"{len(children)} siblings concurrently")
+            r.ctx.count("parallel_batches")
+            r.ctx.log("parallel", node, f"{len(children)} siblings concurrently")
             results = map_siblings(
                 children,
                 solve_child,
@@ -693,20 +682,20 @@ class Harness:
                 if not result.ok:
                     break
 
-        reduced = self.domain.reduce(node, results, env)
+        reduced = self.domain.reduce(node, results, r.env)
         reduced.node_id = node.node_id
         reduced.node_type = node.node_type
         reduced.decision = Decision.DECOMPOSE
         reduced.model_id = model_id
         reduced.children = tuple(results)
         if reduced.state_delta:
-            env.apply_delta(reduced.state_delta)
+            r.env.apply_delta(reduced.state_delta)
 
-        verdict = self.domain.verify(node, reduced, env)
+        verdict = self.domain.verify(node, reduced, r.env)
         if not verdict.ok and reduced.status is Status.SUCCESS:
             reduced.status = Status.PARTIAL
             reduced.detail = verdict.detail or "reduction failed verification"
-        run.log("reduce", node, reduced.detail, ok=reduced.ok)
+        r.ctx.log("reduce", node, reduced.detail, ok=reduced.ok)
 
         # Reduction can fail even when every child succeeded -- children see
         # one section each, so a conflict between them is only visible here.
@@ -715,8 +704,8 @@ class Harness:
         if not reduced.ok and reduced.unresolved and all(c.ok for c in results):
             higher = self.ladder.above(model_id)
             if higher:
-                run.count("escalations")
-                run.log(
+                r.ctx.count("escalations")
+                r.ctx.log(
                     "escalate",
                     node,
                     f"unresolved after reduce; {model_id} -> {higher[0].model_id}",
@@ -724,9 +713,7 @@ class Harness:
                 )
                 retried = self._execute(
                     node,
-                    env,
-                    run,
-                    goal,
+                    r,
                     model_id=higher[0].model_id,
                     parent_result=parent_result,
                     siblings=(),

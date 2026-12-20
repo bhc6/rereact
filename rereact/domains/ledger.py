@@ -483,17 +483,34 @@ def _coerce_number(value: Any) -> float | None:
 
 
 def make_ledger_task(
-    rng: random.Random, *, depth: int = 2, breadth: int = 2, noise: int = 4
+    rng: random.Random,
+    *,
+    depth: int = 2,
+    breadth: int = 2,
+    noise: int = 4,
+    interference: int = 0,
 ) -> tuple[str, LedgerState]:
-    """Generate one arithmetic task of a given composition depth.
+    """Generate one arithmetic task.
 
-    ``depth`` is the knob that matters: it controls how many operations must be
-    composed, which is what separates "can read" from "can reason".
+    ``depth`` controls how many operations compose into the answer. It was the
+    knob this suite was built around, on the assumption that composition is
+    where small models break. **Measured, that assumption is wrong**:
+    qwen3.6-flash answers an 81-leaf expression flat, at 100%. Composition is
+    not the frontier for a modern small model.
+
+    ``interference`` is the knob that is. It adds near-miss line items whose
+    *names* collide with the quantities the question asks for -- a prior-year
+    figure, a restated figure, a subsidiary's version of the same line. Each is
+    a plausible answer to a careless reading of the name, so the task stops
+    being "can you add" and becomes "can you keep N nearly-identical labels
+    apart while adding". That is a context-discrimination problem, which is
+    what decomposition is for: a leaf asked for exactly one quantity has no
+    neighbours to confuse it with.
     """
     regions = ["Northern", "Southern", "Eastern", "Western", "Central"]
     kinds = ["revenue", "returns", "costs", "grants"]
     quantities: dict[str, float] = {}
-    lines: list[str] = ["# Consolidated Ledger\n"]
+    lines: list[str] = []
 
     def new_quantity() -> str:
         for _ in range(50):
@@ -515,12 +532,42 @@ def make_ledger_task(
 
     expression = build(depth)
 
+    # Near-misses, added after the real figures so each one shadows a quantity
+    # the question actually asks for.
+    wanted = list(quantities)
+    for i in range(interference):
+        target = wanted[i % len(wanted)]
+        variant = rng.choice(
+            [
+                f"{target} (prior year)",
+                f"{target}, as restated",
+                f"{target} excluding one-off items",
+                f"{target} -- subsidiary only",
+            ]
+        )
+        # Deliberately a different number, and deliberately plausible: a
+        # distractor that happens to equal the true figure would silently stop
+        # discriminating, so the collision is excluded rather than left to
+        # chance (1-in-990 per item, which at 16 items per task over a suite
+        # would happen).
+        true_value = quantities[target]
+        value = float(rng.randint(10, 999))
+        while value == true_value:
+            value = float(rng.randint(10, 999))
+        lines.append(
+            f"## {variant}\nThe {variant.lower()} figure is {value:g}.\n"
+        )
+
     for i in range(noise):
         name = f"{rng.choice(regions)} note {i + 1}"
         lines.append(f"## {name}\nNo figure is reported for this line.\n")
 
-    rng.shuffle(lines[1:])
-    document = "\n".join(lines)
+    # Shuffle in place. The old code shuffled ``lines[1:]`` -- a copy -- so the
+    # document stayed in generation order and the figures appeared in exactly
+    # the order the question needed them. That made the suite much easier than
+    # intended, and is part of why it saturated.
+    rng.shuffle(lines)
+    document = "\n".join(["# Consolidated Ledger\n", *lines])
     state = LedgerState(
         document=document, quantities=quantities, expression=expression
     )

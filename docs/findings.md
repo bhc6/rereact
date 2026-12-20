@@ -273,3 +273,96 @@ Live, qwen3.6-flash, ledger depth 5, 8 tasks, 8/8 correct throughout:
 
 Batching adds 0.37x on top of concurrency and caching — real, and much smaller
 than the other two. On this domain most sibling groups are already small.
+
+---
+
+## 9. The accuracy claim: three negative results, and what they mean
+
+The headline claim -- recursion raises accuracy -- was only ever shown against a
+*scripted* model built to fail the way recursion fixes. This section is the
+attempt to show it on a real one, and the attempt **failed**. Recording that
+properly matters more than the mechanisms above, because it bounds what the
+project may claim.
+
+### What was tried
+
+`examples/frontier_probe.py` sweeps difficulty against the **flat baseline
+only**. That is the cheapest possible probe: if flat still scores 100%, no
+harness comparison at that setting could mean anything.
+
+**Sweep 1 -- composition depth.** The design's own prediction was that depth
+breaks small models.
+
+| setting | leaves | flat exact |
+|---|---|---|
+| depth 3, breadth 2 | 4 | 100% |
+| depth 5, breadth 2 | 16 | 100% |
+| depth 6, breadth 2 | 32 | 100% |
+| depth 4, breadth 3 | 27 | 100% |
+| depth 5, breadth 3 | 81 | 67% |
+
+Flat execution composes **81 arithmetic leaves** and gets 67% -- and the
+failures at that size are as much timeouts and truncation as reasoning errors.
+Composition depth is not the frontier.
+
+**Sweep 2 -- interference.** The probe's own suggested next axis: near-miss
+line items whose names shadow the quantities asked for ("Central revenue" at
+870 sitting beside "Central revenue, as restated" at 23).
+
+| setting | leaves | flat exact |
+|---|---|---|
+| depth 3, interference 0 | 4 | 100% |
+| depth 3, interference 8 | 4 | 100% |
+| depth 4, interference 16 | 8 | 100% |
+
+**Sweep 3 -- raw one-shot, no harness at all.** A 64-leaf expression over a
+6,612-character document carrying 32 distractors: **4/4 correct in a single
+call**. Restating the question semantically rather than spelling out the
+formula ("add every revenue and grant, subtract every returns and costs,
+ignoring restated lines") also scored 4/4.
+
+### What this means
+
+**qwen3.6-flash does not fail at this task class.** Not at depth, not under
+interference, not without the formula spelled out. The ledger domain cannot
+discriminate between harnesses on this model, and no amount of extra sweeping
+will change that -- the task is simply inside the model's envelope.
+
+Three conclusions, in order of how much they cost the project:
+
+1. **The accuracy claim remains unproven on real models.** It is shown only on
+   a scripted model. That is a statement about the *mechanism* working as
+   designed, not evidence that real small models need it. The README says so.
+2. **"Small model" has moved.** A 2026 flash-class model reads 6KB and composes
+   64 operations reliably. The harness was designed against an implicit picture
+   of a 2B model that cannot. Tasks that are hard for *that* model are not hard
+   for this one, and the right response is to find where the boundary actually
+   sits now -- not to assume it is where it used to be.
+3. **The measured wins stand on their own.** Latency (4.29x), bounded context
+   (1.06x over a 239x task), zero-call cache reuse across processes, and the
+   refusal-to-guess reducer are all real, all measured on live models, and none
+   of them depend on the accuracy claim.
+
+### What would actually test it
+
+The honest next step is a task class where a flash-class model demonstrably
+fails, which on current evidence means leaving synthetic suites behind:
+
+- **Genuinely long context** -- 50-100KB, where the answer requires combining
+  facts that cannot co-occur in one window at all. The context experiment shows
+  the harness handles this structurally; what is untested is whether it helps
+  *accuracy* there.
+- **A smaller model.** The claim is about small models; qwen3.6-flash may
+  simply be too strong. A 1-3B local model is the right subject.
+- **Real documents.** Synthetic regularity is itself a form of ease. Every
+  document here is machine-generated with a uniform shape.
+
+### Two bugs this hunt exposed
+
+- `make_ledger_task` shuffled `lines[1:]` -- a *copy* -- so the document was
+  never shuffled and figures appeared in exactly the order the question needed
+  them. Fixed; the suite had been easier than intended for its whole life.
+- Interference values were drawn without excluding the true value, so a
+  distractor could silently coincide with the right answer (1-in-990 per item,
+  which at 16 items per task over a suite would happen). Now excluded by
+  construction.

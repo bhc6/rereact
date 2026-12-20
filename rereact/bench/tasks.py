@@ -83,20 +83,34 @@ _SPECS = {
 
 
 def ledger_suite(
-    n: int = 12, *, seed: int = 7, depth: int = 3, breadth: int = 2, noise: int = 4
+    n: int = 12,
+    *,
+    seed: int = 7,
+    depth: int = 3,
+    breadth: int = 2,
+    noise: int = 4,
+    interference: int = 0,
 ) -> Iterator[Task]:
     """Yield ``n`` arithmetic tasks over a ledger document.
 
-    ``depth`` is the discriminating knob: it sets how many operations must be
-    composed in one answer. Extraction suites saturate because modern small
-    models read well; composition depth is where they actually break, and
-    where recursion is supposed to help.
+    ``interference`` is the discriminating knob, and the one to reach for
+    first. It adds near-miss line items whose names shadow the quantities the
+    question asks for ("Central revenue" vs "Central revenue, as restated"), so
+    the task becomes one of keeping nearly-identical labels apart.
+
+    ``depth`` -- how many operations compose into the answer -- was the knob
+    this suite was built around, and it does **not** discriminate: measured on
+    qwen3.6-flash, flat execution answers an 81-leaf expression at 100%. It is
+    kept because it still varies tree shape, which matters for latency and for
+    the concurrency claim, but a depth sweep alone will not separate systems.
     """
     rng = random.Random(seed)
     for i in range(n):
         # Alternate depths so one run covers easy and hard in proportion.
         d = depth if i % 2 else max(2, depth - 1)
-        question, state = make_ledger_task(rng, depth=d, breadth=breadth, noise=noise)
+        question, state = make_ledger_task(
+            rng, depth=d, breadth=breadth, noise=noise, interference=interference
+        )
         truth = state.answer
 
         def make_env(s=state) -> LedgerState:
@@ -111,7 +125,7 @@ def ledger_suite(
             prompt=question,
             make_env=make_env,
             truth=truth,
-            tags=(f"depth{d}", f"breadth{breadth}"),
+            tags=(f"depth{d}", f"breadth{breadth}", f"interference{interference}"),
         )
 
 

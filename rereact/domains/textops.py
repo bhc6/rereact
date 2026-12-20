@@ -473,47 +473,54 @@ class TextOpsDomain(BaseDomain):
         values = _ask_json(executor, prompt, keys=tuple(names))
         return {k: values.get(k) for k in names}
 
-    def execute_field(
-        self, node: TaskNode, env: EnvState, executor: Provider, context: Any
-    ) -> NodeResult:
-        state = _state(env)
-        spec = _field(state, str(node.inputs["field"]))
-        section = state.sections[int(node.inputs["section_index"])]
-        values = self._ask(
-            executor, context, section.text, [spec.name], limit=self.max_section_chars
-        )
-        return self.leaf(node, values, (f"section '{section.title}'",))
+    def _source(self, node: TaskNode, state: TextOpsState) -> tuple[str, str]:
+        """The text a node reads, and a label naming where it came from.
 
-    def execute_section(
-        self, node: TaskNode, env: EnvState, executor: Provider, context: Any
-    ) -> NodeResult:
-        state = _state(env)
-        section = state.sections[int(node.inputs["section_index"])]
-        names = [f.name for f in self._fields_for(node, state)]
-        values = self._ask(
-            executor, context, section.text, names, limit=self.max_section_chars
-        )
-        return self.leaf(node, values, (f"section '{section.title}'",))
-
-    def execute_span(
-        self, node: TaskNode, env: EnvState, executor: Provider, context: Any
-    ) -> NodeResult:
-        state = _state(env)
+        One place that answers "what does this node see?", so the four execute
+        methods and the four verifiers cannot drift apart -- a verifier
+        grounding against different text than the executor was given is a
+        silent, confusing failure.
+        """
+        if node.node_type == NODE_DOCUMENT and "span" not in node.inputs:
+            return state.document, "whole document"
+        if node.node_type in (NODE_FIELD, NODE_SECTION):
+            section = state.sections[int(node.inputs["section_index"])]
+            return section.text, f"section '{section.title}'"
         start, end = self._range(node, state)
         text = "\n\n".join(s.text for s in state.sections[start:end])
-        names = [f.name for f in self._fields_for(node, state)]
-        values = self._ask(
-            executor, context, text, names, limit=self.max_section_chars
-        )
-        return self.leaf(node, values, (f"sections {start + 1}-{end}",))
+        return text, f"sections {start + 1}-{end}"
 
-    def execute_document(
+    def _run(
         self, node: TaskNode, env: EnvState, executor: Provider, context: Any
     ) -> NodeResult:
+        """Ask for this node's fields out of this node's text.
+
+        Every node type runs the same way; only the slice differs, and both
+        slices come from ``_source`` and ``_fields_for``. The document node is
+        the one exception: it gets no character cap, because truncating a
+        whole document would silently delete the answer, and a missing value
+        is far harder to notice than a slow call.
+        """
         state = _state(env)
-        names = [f.name for f in state.fields]
-        values = self._ask(executor, context, state.document, names)
-        return self.leaf(node, values, ("whole document",))
+        text, where = self._source(node, state)
+        if node.node_type == NODE_FIELD:
+            names = [str(node.inputs["field"])]
+        else:
+            names = [f.name for f in self._fields_for(node, state)]
+        whole_document = node.node_type == NODE_DOCUMENT and "span" not in node.inputs
+        values = self._ask(
+            executor,
+            context,
+            text,
+            names,
+            limit=None if whole_document else self.max_section_chars,
+        )
+        return self.leaf(node, values, (where,))
+
+    execute_field = _run
+    execute_section = _run
+    execute_span = _run
+    execute_document = _run
 
     # -- batched execution ----------------------------------------------
 
@@ -558,33 +565,28 @@ class TextOpsDomain(BaseDomain):
 
     # -- verification ---------------------------------------------------
 
-    def verify_field(self, node: TaskNode, result: NodeResult, env: EnvState) -> Verdict:
-        state = _state(env)
-        values = _as_mapping(result)
-        if values is None:
-            return _not_an_object(result)
-        source = state.sections[int(node.inputs["section_index"])].text
-        spec = _field(state, str(node.inputs["field"]))
-        return _check_fields(values, [spec], source, require_all=False)
+    def _check(self, node: TaskNode, result: NodeResult, env: EnvState) -> Verdict:
+        """Type-check and ground every value against the text this node saw.
 
-    def verify_section(self, node: TaskNode, result: NodeResult, env: EnvState) -> Verdict:
+        Uses the same ``_source`` and ``_fields_for`` as execution, so the
+        verifier can never ground against different text than the executor was
+        given -- a mismatch there would reject correct answers for reasons no
+        log would explain.
+        """
         state = _state(env)
         values = _as_mapping(result)
         if values is None:
             return _not_an_object(result)
-        source = state.sections[int(node.inputs["section_index"])].text
-        specs = self._fields_for(node, state)
+        source, _ = self._source(node, state)
+        if node.node_type == NODE_FIELD:
+            specs = [_field(state, str(node.inputs["field"]))]
+        else:
+            specs = self._fields_for(node, state)
         return _check_fields(values, specs, source, require_all=False)
 
-    def verify_span(self, node: TaskNode, result: NodeResult, env: EnvState) -> Verdict:
-        state = _state(env)
-        values = _as_mapping(result)
-        if values is None:
-            return _not_an_object(result)
-        start, end = self._range(node, state)
-        source = "\n\n".join(s.text for s in state.sections[start:end])
-        specs = self._fields_for(node, state)
-        return _check_fields(values, specs, source, require_all=False)
+    verify_field = _check
+    verify_section = _check
+    verify_span = _check
 
     def verify_document(
         self, node: TaskNode, result: NodeResult, env: EnvState
@@ -592,16 +594,16 @@ class TextOpsDomain(BaseDomain):
         """Ground against the whole document, then require every field.
 
         The root is not exempt from grounding: a value invented here is exactly
-        the failure that should push the harness to split the task.
+        the failure that should push the harness to split the task. It carries
+        the extra requirement that nothing required is still missing, because
+        the root is the only node that answers for the task as a whole.
         """
-        state = _state(env)
-        values = _as_mapping(result)
-        if values is None:
-            return _not_an_object(result)
-
-        grounding = _check_fields(values, state.fields, state.document, require_all=False)
+        grounding = self._check(node, result, env)
         if not grounding.ok:
             return grounding
+
+        state = _state(env)
+        values = _as_mapping(result) or {}
         missing = [
             f.name for f in state.fields if f.required and values.get(f.name) is None
         ]
