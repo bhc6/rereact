@@ -30,8 +30,8 @@ inside that envelope.
 - **Status:** alpha, and honest about it. The kernel, three domain packs,
   baselines, an MCP server and benchmark runners work, with 164 tests.
 - **On LongMemEval** (ICLR 2025, 490,000-character chat histories):
-  **80% vs 8%** for the same model reading what fits in its window.
-  60 stratified questions, official grading. [§11](docs/findings.md)
+  **78% vs 6%** for the same model reading what fits in its window.
+  120 stratified questions, official grading. [§11](docs/findings.md)
 - **On speed:** **4.29x faster** live (concurrency, caching, batching) at
   identical accuracy, and **zero-call** reuse across processes.
 - **On context:** the per-call prompt stays **flat (1.06x) while the task
@@ -248,7 +248,7 @@ probes made the *reasoning* harder while keeping the input small enough to
 read. Flat never broke, because reasoning was never the binding constraint.
 The constraint is **what fits in the window** -- and on LongMemEval, where the
 input is 490,000 characters and no amount of reasoning recovers a session the
-model never saw, the same flat baseline scores 8% against this harness's 80%.
+model never saw, the same flat baseline scores 6% against this harness's 78%.
 
 Recursion buys coverage, not reasoning. The negative results above are what
 established that, and they are worth more than the positive one.
@@ -314,7 +314,7 @@ Constraint, stated plainly: parallel siblings cannot see each other's results.
 A domain whose children depend on one another must keep `max_workers=1` or
 express the dependency as depth.
 
-## LongMemEval: 80% vs 8%
+## LongMemEval: 78% vs 6%
 
 [LongMemEval](https://arxiv.org/abs/2410.10813) (ICLR 2025) asks 500 questions
 against chat histories of ~50 sessions and **~490,000 characters** -- about
@@ -323,25 +323,26 @@ because a flat harness has only two options and both lose information:
 truncate, or retrieve and inherit the retriever's recall.
 
 ```bash
-python examples/longmemeval.py --model qwen3.6-flash -n 60 --stratified \
+python examples/longmemeval.py --model qwen3.6-flash -n 120 --stratified \
     --baseline truncate --data /path/to/longmemeval_s
 ```
 
-60 stratified questions (10 per type), `qwen3.6-flash` solving and judging,
+120 stratified questions (20 per type), `qwen3.6-flash` solving and judging,
 official grading prompts from the benchmark repo:
 
 | question type | ReReAct | flat (truncate) |
 |---|---|---|
-| knowledge-update | **10/10** | 2/10 |
-| single-session-assistant | **9/10** | 1/10 |
-| single-session-user | **9/10** | 1/10 |
-| temporal-reasoning | **7/10** | 0/10 |
-| single-session-preference | **8/10** | 1/10 |
-| multi-session | **5/10** | 0/10 |
-| **total** | **48/60 = 80%** | **5/60 = 8%** |
+| knowledge-update | **20/20** | 4/20 |
+| single-session-assistant | **19/20** | 1/20 |
+| single-session-user | **18/20** | 1/20 |
+| single-session-preference | **13/20** | 1/20 |
+| multi-session | **12/20** | 0/20 |
+| temporal-reasoning | **12/20** | 0/20 |
+| **total** | **94/120 = 78%** | **7/120 = 6%** |
 
-189 calls and 15.4s per question, reading **100%** of the history against the
-baseline's 5%. Same model, same judge, same questions.
+95 calls and 12.9s per question, reading **100%** of the history against the
+baseline's 5%. Zero harness errors. 95% CI on the ReReAct figure:
+**70.1% to 84.8%** (Wilson). Same model, same judge, same questions.
 
 **The ceiling this is really against is retrieval.** BM25 session-level recall
 on this benchmark is 60% @1, 76% @5, 86% @50. A retrieval system cannot exceed
@@ -349,7 +350,8 @@ its recall -- at top-5 the gold session is simply absent from the reader's
 input a quarter of the time. Recursion reads every session, so recall is 100%
 by construction. That is the structural argument for the approach.
 
-**Where it still fails:** 4 of the 12 misses are the same thing -- counting
+**Where it still fails:** the weak types are temporal reasoning and
+multi-session (12/20 each), and the recurring cause is the same thing -- counting
 distinct items across sessions. The evidence arrives; the count comes out
 wrong. Adding a separate enumerate-then-count step moved every one of those
 answers and fixed none of them, because the items are scattered through

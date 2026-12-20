@@ -539,21 +539,22 @@ context, real documents, a task the flat model cannot already do*.
 500 questions over chat histories of ~50 sessions and **~490,000 characters** --
 about 122K tokens of real, human-written conversation.
 
-Stratified sample of 60 questions (10 per type), `qwen3.6-flash` as both
+Stratified sample of 120 questions (20 per type), `qwen3.6-flash` as both
 solver and judge, official grading prompts from the benchmark repo:
 
 | question type | ReReAct | flat (truncate) |
 |---|---|---|
-| knowledge-update | **10/10** | 2/10 |
-| single-session-assistant | **9/10** | 1/10 |
-| single-session-user | **9/10** | 1/10 |
-| temporal-reasoning | **7/10** | 0/10 |
-| single-session-preference | **8/10** | 1/10 |
-| multi-session | **5/10** | 0/10 |
-| **total** | **48/60 = 80%** | **5/60 = 8%** |
+| knowledge-update | **20/20** | 4/20 |
+| single-session-assistant | **19/20** | 1/20 |
+| single-session-user | **18/20** | 1/20 |
+| single-session-preference | **13/20** | 1/20 |
+| multi-session | **12/20** | 0/20 |
+| temporal-reasoning | **12/20** | 0/20 |
+| **total** | **94/120 = 78%** | **7/120 = 6%** |
 
-189 calls and 15.4s per question, reading **100%** of the history against the
-baseline's 5%.
+95 calls and 12.9s per question, reading **100%** of the history against the
+baseline's 5%. Zero harness errors. 95% CI on the ReReAct figure:
+**70.1% to 84.8%** (Wilson).
 
 ### Why this is a fair comparison and not a rigged one
 
@@ -589,8 +590,9 @@ claim about *what the model can see*, not about retention.
 
 ### Where it still fails, and why
 
-Of 14 misses, 4 are the same failure: **counting distinct items across
-sessions**.
+The weak types are temporal reasoning and multi-session (12/20 each). The
+recurring cause in both is **counting or dating across sessions** -- from the
+60-question sample, where every case could be inspected:
 
 | question | truth | answered | quotes gathered |
 |---|---|---|---|
@@ -619,7 +621,8 @@ the answer step counts the list. Each call then does one job instead of
 identifying entities, merging duplicates, splitting co-mentions and phrasing a
 reply all at once.
 
-It moved the score from 46/60 to **48/60 (80%)**, and both gains were on
+On the 60-question sample it moved the score from 46/60 to **48/60**, and
+both gains were on
 *preference* questions. On counting questions it changed every answer and
 fixed none:
 
