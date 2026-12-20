@@ -152,7 +152,7 @@ list. That is the expected answer and is never penalised.
 Reply with JSON only: {{"quotes": ["...", "..."]}}"""
 
 _ANSWER = """Answer a question using evidence gathered from a long chat history.
-Each item below was quoted verbatim from a dated session.
+Each item below was quoted verbatim from a dated session with this user.
 
 QUESTION: {question}
 {asked}
@@ -160,13 +160,21 @@ EVIDENCE:
 {evidence}
 
 Rules:
-- Answer from the evidence only. Do not use outside knowledge.
 - If two items conflict, the one from the LATER date is current -- the user
-  changed their mind or updated the fact.
-- Dates are relative to when the question was asked.
-- If the evidence does not contain the answer, say so plainly. Do not guess.
+  changed their mind or updated the fact. Say the current one.
+- Dates are relative to when the question was asked. Compute intervals from
+  the dates shown.
+- If the question asks "how many", count the DISTINCT things the evidence
+  names. The same item mentioned in two sessions is one item, not two.
+- If the question asks for a suggestion, recommendation or advice, give one,
+  and make it fit what the evidence says this user likes, owns, or has
+  already tried. Do not reply that the history lacks the answer -- the
+  evidence is about the user, not about the suggestion.
+- Otherwise answer the fact from the evidence only, with no outside
+  knowledge, and say plainly when the evidence does not contain it. Do not
+  guess a fact.
 
-Reply with JSON only: {{"answer": "<short answer>", "basis": "<the date(s) you used>"}}"""
+Reply with JSON only: {{"answer": "<answer>", "basis": "<the date(s) you used>"}}"""
 
 
 class LongMemDomain(BaseDomain):

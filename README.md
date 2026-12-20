@@ -27,20 +27,21 @@ inside that envelope.
              +-----> reduce <--------+
 ```
 
-- **Status:** alpha, and honest about it. The kernel, two domain packs,
-  baselines, an MCP server and a benchmark runner work, with 140 tests.
-- **What is measured on live models:** **4.29x faster** (concurrency, caching,
-  batching) at identical accuracy; **zero-call** reuse across processes; and
-  offline, a per-call prompt that stays **flat (1.06x) while the task grows
-  239x**.
-- **What is not:** the accuracy claim. Recursion beats flat execution 100% vs
-  33% -- but only against a *scripted* model built to fail the way recursion
-  fixes. Three sweeps against real `qwen3.6-flash` found **no setting where
-  flat execution breaks**: it composes 81 arithmetic leaves, shrugs off 32
-  near-miss distractors, and answers a 64-leaf expression over 6.6KB in one
-  call. That is a negative result about the *benchmark*, not evidence the
-  mechanism is wrong -- but it means the accuracy claim is unproven on real
-  models, and [`docs/findings.md` §9](docs/findings.md) says exactly why.
+- **Status:** alpha, and honest about it. The kernel, three domain packs,
+  baselines, an MCP server and benchmark runners work, with 164 tests.
+- **On LongMemEval** (ICLR 2025, 490,000-character chat histories):
+  **77% vs 8%** for the same model reading what fits in its window.
+  60 stratified questions, official grading. [§11](docs/findings.md)
+- **On speed:** **4.29x faster** live (concurrency, caching, batching) at
+  identical accuracy, and **zero-call** reuse across processes.
+- **On context:** the per-call prompt stays **flat (1.06x) while the task
+  grows 239x**. Recursion replaces compression -- nothing is summarised away,
+  because the oversized prompt is never built.
+- **Where it does not help:** when the flat model can already do the task.
+  Three sweeps on synthetic composition found **no setting where flat
+  breaks** -- it composes 81 arithmetic leaves and answers a 64-leaf
+  expression in one call. Recursion buys *coverage*, not reasoning, and
+  [§9](docs/findings.md) records that in full.
 - **No required dependencies.** Pure standard library; `pytest` only for tests.
 
 ## Install
@@ -305,6 +306,46 @@ Constraint, stated plainly: parallel siblings cannot see each other's results.
 A domain whose children depend on one another must keep `max_workers=1` or
 express the dependency as depth.
 
+## LongMemEval: 77% vs 8%
+
+[LongMemEval](https://arxiv.org/abs/2410.10813) (ICLR 2025) asks 500 questions
+against chat histories of ~50 sessions and **~490,000 characters** -- about
+122K tokens of real conversation. It is the task this harness was built for,
+because a flat harness has only two options and both lose information:
+truncate, or retrieve and inherit the retriever's recall.
+
+```bash
+python examples/longmemeval.py --model qwen3.6-flash -n 60 --stratified \
+    --baseline truncate --data /path/to/longmemeval_s
+```
+
+60 stratified questions (10 per type), `qwen3.6-flash` solving and judging,
+official grading prompts from the benchmark repo:
+
+| question type | ReReAct | flat (truncate) |
+|---|---|---|
+| knowledge-update | **10/10** | 2/10 |
+| single-session-assistant | **9/10** | 1/10 |
+| single-session-user | **9/10** | 1/10 |
+| temporal-reasoning | **7/10** | 0/10 |
+| single-session-preference | **6/10** | 1/10 |
+| multi-session | **5/10** | 0/10 |
+| **total** | **46/60 = 77%** | **5/60 = 8%** |
+
+189 calls and 15.4s per question, reading **100%** of the history against the
+baseline's 5%. Same model, same judge, same questions.
+
+**The ceiling this is really against is retrieval.** BM25 session-level recall
+on this benchmark is 60% @1, 76% @5, 86% @50. A retrieval system cannot exceed
+its recall -- at top-5 the gold session is simply absent from the reader's
+input a quarter of the time. Recursion reads every session, so recall is 100%
+by construction. That is the structural argument for the approach.
+
+**Where it still fails:** 4 of the 14 misses are the same thing -- counting
+distinct items across sessions. The evidence arrives; the answering call
+under-counts it. Decomposition buys *coverage*, not *aggregation*, and
+[§11](docs/findings.md) says so with the failing cases.
+
 ## What decomposition actually buys
 
 [He 2026](https://arxiv.org/abs/2609.17464) models a decomposition as a tree
@@ -434,13 +475,16 @@ rereact/
   harness.py      the recursive kernel
   trace.py        budgets, traces, RunReport
   providers/      OpenAI-compatible client; scripted fakes for tests
-  domains/        textops.py (extraction), ledger.py (arithmetic composition)
+  domains/        textops.py (extraction), ledger.py (arithmetic composition),
+                  longmem.py (QA over very long chat histories)
   baselines/      flat and fixed-depth controls
   bench/          A/B runner over seeded tasks, with difficulty knobs
 examples/
   live_experiment.py     accuracy vs. baselines on real models
   latency_experiment.py  what concurrency, caching and batching are worth
   context_experiment.py  does per-node context stay bounded as tasks grow?
+  retention_experiment.py  per-level retention C, with verification on and off
+  longmemeval.py         LongMemEval (ICLR 2025), vs a truncating baseline
 ```
 
 ## Running against real models

@@ -520,3 +520,114 @@ affordable exactly to the extent the verifier is good.
 The practical form of the claim: *do not decompose without a completeness
 check*. Decomposition without one is the configuration He measured, and it
 costs what he says it costs.
+
+---
+
+## 11. LongMemEval: the accuracy claim, finally measured
+
+§9 recorded three negative results and named what was missing: *genuinely long
+context, real documents, a task the flat model cannot already do*.
+[LongMemEval](https://arxiv.org/abs/2410.10813) (ICLR 2025) supplies all three.
+500 questions over chat histories of ~50 sessions and **~490,000 characters** --
+about 122K tokens of real, human-written conversation.
+
+Stratified sample of 60 questions (10 per type), `qwen3.6-flash` as both
+solver and judge, official grading prompts from the benchmark repo:
+
+| question type | ReReAct | flat (truncate) |
+|---|---|---|
+| knowledge-update | **10/10** | 2/10 |
+| single-session-assistant | **9/10** | 1/10 |
+| single-session-user | **9/10** | 1/10 |
+| temporal-reasoning | **7/10** | 0/10 |
+| single-session-preference | **6/10** | 1/10 |
+| multi-session | **5/10** | 0/10 |
+| **total** | **46/60 = 77%** | **5/60 = 8%** |
+
+189 calls and 15.4s per question, reading **100%** of the history against the
+baseline's 5%.
+
+### Why this is a fair comparison and not a rigged one
+
+The flat baseline gets the same model, the same judge and the same questions.
+Its disadvantage is not a handicap imposed on it -- it is the actual constraint:
+490,000 characters do not fit in the window, so something must be dropped. The
+baseline keeps the **most recent** 24,000 characters, which is the strongest
+ordering available for a benchmark where later information overrides earlier.
+It still sees 5% of the history.
+
+That is what makes this different from §9's negative results. There the flat
+model could already do the task, so recursion had nothing to add. Here it
+structurally cannot, and the gap is 69 points.
+
+### The retrieval ceiling
+
+The real competition on this benchmark is retrieval, not truncation. The data
+file carries BM25 session-level recall, measured over all 500 questions:
+
+| top-k | recall |
+|---|---|
+| @1 | 60.4% |
+| @5 | 76.0% |
+| @10 | 79.2% |
+| @50 | 85.6% |
+
+**A retrieval system cannot exceed its recall.** At top-5 -- a typical setting
+-- the gold session is absent from the reader's input 24% of the time, and no
+amount of reader quality recovers it. Recursion has no such ceiling: every
+session is read, so recall is 100% by construction. That is the structural
+argument for the approach, and it is the one that survives He 2026 -- it is a
+claim about *what the model can see*, not about retention.
+
+### Where it still fails, and why
+
+Of 14 misses, 4 are the same failure: **counting distinct items across
+sessions**.
+
+| question | truth | answered | quotes gathered |
+|---|---|---|---|
+| how many items of clothing to pick up? | 3 | 2 | 4 |
+| how many projects have I led? | 2 | 1 | 5 |
+| how many model kits? | 5 | 4 | 6 |
+| total driving hours? | 15 | 7 | 3 |
+
+The evidence arrives. The single answering call under-counts it. This is the
+same failure as §1 -- correct leaves, wrong reduction -- and it is **not** a
+prompt problem: deduplicating and counting entities across quotes is a
+different operation from answering a question, and nothing in the tree performs
+it. A domain that answered counting questions properly would need an
+aggregation node between the gathering and the answer.
+
+That bounds the claim honestly: this architecture buys **coverage**, and
+coverage is what the retrieval-ceiling result says is scarce. It does not buy
+aggregation, and on questions where aggregation is the hard part it performs
+like a flat model handed the right evidence.
+
+### A kernel bug the benchmark exposed
+
+Two of sixty questions died outright with HTTP 400: the provider's content
+filter rejected a single session out of fifty, on topics (an asylum
+application, a change of religious belief) that are ordinary chat history. The
+exception unwound through forty-nine finished siblings and out of the harness.
+
+`domain.execute()` was the one call in the leaf path with no guard around it.
+A refusal is now a failed leaf -- retried, escalated, routed around, and
+recorded against the model's capability like any other failure. Same lesson as
+`siblings_are_independent`, one layer down: **a local failure must stay
+local**. After the fix, zero harness errors in 60 questions.
+
+### The bug that nearly buried the result
+
+The first version scored **0/3**, and the cause was mine. Sessions reach 43,000
+characters, so the renderer clipped them to the leaf's 6,000-character budget.
+The first question's answer sat 34% of the way into a 17,929-character session
+-- in the part that was dropped.
+
+Truncating inside a leaf reintroduces the exact failure recursion exists to
+prevent, one level below where any check can see it: the leaf reads what it was
+given, finds nothing, and correctly reports nothing. Every verifier above it
+passes. The evidence simply never existed.
+
+Sessions now split by turns, like everything else. **0/3 → 4/5.** The rule the
+harness already applied to documents had to be applied to its own renderer:
+*when it does not fit, split it -- never clip it.*
