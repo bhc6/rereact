@@ -395,11 +395,15 @@ with a model whose per-finding loss rate is known and tunable.
 
 | per-hop loss | no verification | shape + grounding | **+ completeness** |
 |---|---|---|---|
-| 25% | 88% (C=0.956) | 87% (C=0.954) | **100% (C=1.000)** |
-| 50% | 69% (C=0.883) | 67% (C=0.876) | **100% (C=1.000)** |
-| 70% | 45% (C=0.768) | 45% (C=0.768) | **95% (C=0.988)** |
+| 25% | 75% (C=0.909) | 75% (C=0.909) | **100% (C=1.000)** |
+| 50% | 48% (C=0.785) | 48% (C=0.785) | **98% (C=0.994)** |
+| 70% | 30% (C=0.667) | 30% (C=0.667) | **88% (C=0.969)** |
 
-At 70% per-hop loss, yield goes **45% → 95%** for 32% more calls (136 → 180).
+At 70% per-hop loss, yield goes **30% → 88%** for 20% more calls (136 → 163).
+
+(16 findings, 8 trials, identical tasks and identical per-trial losses across
+all three columns — the provider is reseeded from the trial index, so row *i*
+drops exactly the same findings in every configuration.)
 
 ### Why ordinary verification does nothing here
 
@@ -432,6 +436,25 @@ check moves the same quantity to ~1.0. The price of buying context integrity
 with depth is therefore set by verifier design, and it can be driven close to
 zero.
 
+### Two generator bugs this exposed
+
+Both measured the experiment rather than the harness, and both inflated the
+difficulty:
+
+1. **Shared values.** Two findings with the same value cannot be told apart in
+   the result, so a correct answer scores as a miss for one of them. Every
+   finding now gets a distinct value.
+2. **Colliding field names.** With 8 field kinds and 16 findings, the second
+   half reused the first half's names (`headcount` / `headcount_site1`) under
+   near-identical descriptions. The model's "wrong" answers were almost all the
+   *other site's* value — a genuine ambiguity in the question. The pool is now
+   24 distinct fields, so a 16-finding task repeats nothing.
+
+The second one is the more instructive: it did not show up as an error. It
+showed up as the reducer flagging conflicts, because two sections legitimately
+disagreed about what `headcount` meant. The harness was behaving correctly on a
+malformed question.
+
 ### A harness bug this exposed
 
 The first completeness run made yield *worse* — 88% → 23%. The check was
@@ -445,3 +468,55 @@ now says, defaulting to the conservative `False`; `TextOpsDomain` returns
 `True`. Visible in the offline bench as fixed-depth-1 going from 3.5 to 10.5
 calls at unchanged accuracy — it was previously "saving" calls by discarding
 work it had already paid for.
+
+### Live validation
+
+The table above uses a scripted model whose loss is silent and uniform. Against
+live `qwen3.6-flash` (16 findings, 3 trials, same generator):
+
+| configuration | yield | calls | C/level |
+|---|---|---|---|
+| no verification | 88% | 136.0 | 0.956 |
+| shape + grounding | **98%** | 140.7 | **0.995** |
+| + completeness | 98% | 140.3 | 0.995 |
+
+Verification is worth **+10 points** live, and the ordering differs from the
+scripted run in an informative way. Offline, shape-and-grounding moved C by
+exactly 0.000 and only completeness helped. Live, shape-and-grounding captures
+nearly all of the gain and completeness adds nothing measurable.
+
+Both results are consistent once you ask *what the model does when it fails*.
+The scripted model fails in exactly one way, by returning a well-formed `null`
+-- invisible to any check that does not know what should have been there.
+A real model's failures are mixed: malformed JSON, wrong types, values quoted
+from the neighbouring section. Shape-and-grounding catches those, and on this
+model they are most of the loss. The silent-null case that completeness exists
+for is rare enough at 3.3% residual loss that it cannot be resolved in 3 trials.
+
+So **which verifier pays depends on how the model fails**, and the two
+measurements bracket the cases rather than contradicting each other:
+
+| failure mode | caught by | measured |
+|---|---|---|
+| malformed, mistyped, misquoted | shape + grounding | live: 88% → 98% |
+| silent omission | completeness | scripted: 30% → 88% |
+
+A harness that wants C near 1 on an unknown model needs both, which is what
+this one ships.
+
+### What this changes
+
+**C is a property of the verifier, not of decomposition.** Confirmed on both
+scripted (0.667 → 0.969 at 70% loss) and live (0.956 → 0.995) models. He's
+0.571 measures *unverified* hops; verification is the lever, and it moves the
+quantity his model treats as a constant.
+
+This does not overturn his result. C ≤ 1 still holds — a level cannot return
+more than it was given — so flat remains yield-optimal and depth still only
+buys bounded context. What changes is the **price**: at C = 0.571 a 4-level
+tree keeps 11% of what flat would; at C = 0.995 it keeps 98%. Depth is
+affordable exactly to the extent the verifier is good.
+
+The practical form of the claim: *do not decompose without a completeness
+check*. Decomposition without one is the configuration He measured, and it
+costs what he says it costs.

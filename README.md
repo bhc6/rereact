@@ -322,11 +322,11 @@ whose per-finding loss rate is known:
 
 | per-hop loss | no verification | shape + grounding | **+ completeness** |
 |---|---|---|---|
-| 25% | 88% (C=0.956) | 87% (C=0.954) | **100% (C=1.000)** |
-| 50% | 69% (C=0.883) | 67% (C=0.876) | **100% (C=1.000)** |
-| 70% | 45% (C=0.768) | 45% (C=0.768) | **95% (C=0.988)** |
+| 25% | 75% (C=0.909) | 75% (C=0.909) | **100% (C=1.000)** |
+| 50% | 48% (C=0.785) | 48% (C=0.785) | **98% (C=0.994)** |
+| 70% | 30% (C=0.667) | 30% (C=0.667) | **88% (C=0.969)** |
 
-At 70% per-hop loss, yield goes **45% → 95%** for 32% more calls.
+At 70% per-hop loss, yield goes **30% → 88%** for 20% more calls.
 
 Note the middle column: ordinary shape-and-grounding verification moves C by
 **zero**. The reason is structural. A leaf verifier cannot tell a *dropped*
@@ -336,9 +336,19 @@ normally built catches **wrong** answers; it does not catch **missing** ones,
 and that asymmetry is precisely what `C < 1` encodes.
 
 The fix is a *completeness* check — "was something stated here that I failed to
-return?" — asked at the node that can still see the text. C ≤ 1 still holds and
-flat remains yield-optimal, but **C is a property of the verifier, not of
-decomposition**, and it can be driven to ~1.0.
+return?" — asked at the node that can still see the text.
+
+Live on `qwen3.6-flash` the split lands differently: shape-and-grounding is
+worth +10 points (88% → 98%, C 0.956 → 0.995) and completeness adds nothing
+measurable. That is not a contradiction. The scripted model fails in exactly
+one way — a well-formed `null` — while a real model also produces malformed
+JSON, wrong types and values quoted from the wrong section, which the ordinary
+checks catch. **Which verifier pays depends on how the model fails**, so the
+harness ships both.
+
+C ≤ 1 still holds and flat remains yield-optimal. What changes is the price of
+depth: at C = 0.571 a 4-level tree keeps 11% of what flat would; at C = 0.995
+it keeps 98%. **C is a property of the verifier, not of decomposition.**
 
 ## Batching: fewer calls is the only real latency lever
 

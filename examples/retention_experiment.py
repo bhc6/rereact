@@ -64,28 +64,87 @@ _FIELDS = [
     ("churn", "customer churn rate", "Customer churn was {v}."),
     ("arr", "annual recurring revenue", "ARR reached {v}."),
     ("nps", "net promoter score", "The net promoter score was {v}."),
+    ("rnd", "research and development spend", "R&D spend totalled {v}."),
+    ("contractors", "number of contractors", "The firm engaged {v} contractors."),
+    ("warehouse", "location of the main warehouse", "The main warehouse sits in {v}."),
+    ("marketing", "marketing budget", "The marketing budget was {v}."),
+    ("uptime", "service uptime", "Service uptime measured {v}."),
+    ("refunds", "refund rate", "The refund rate was {v}."),
+    ("deferred", "deferred revenue", "Deferred revenue stood at {v}."),
+    ("tickets", "number of support tickets", "Support handled {v} tickets."),
+    ("datacentre", "location of the primary data centre", "The primary data centre is in {v}."),
+    ("capex", "capital expenditure", "Capital expenditure reached {v}."),
+    ("latency", "median request latency", "Median request latency was {v}."),
+    ("attrition", "staff attrition rate", "Staff attrition ran at {v}."),
+    ("pipeline", "sales pipeline value", "The sales pipeline was valued at {v}."),
+    ("patents", "number of granted patents", "The company holds {v} granted patents."),
+    ("lab", "location of the research lab", "The research lab operates from {v}."),
+    ("training", "training budget", "The training budget came to {v}."),
 ]
-_VALUES = [
-    "4.2 million dollars", "312", "Oslo", "1.8 million dollars",
-    "61 percent", "3.4 percent", "18.9 million dollars", "47",
+_CITIES = [
+    "Oslo", "Lisbon", "Taipei", "Montreal", "Nairobi", "Perth",
+    "Reykjavik", "Valencia", "Dunedin", "Kigali", "Tallinn", "Bergen",
 ]
+
+
+_MONEY = {"revenue", "costs", "arr", "rnd", "marketing", "deferred", "capex",
+          "pipeline", "training"}
+_COUNT = {"headcount", "nps", "contractors", "tickets", "patents"}
+_PLACE = {"city", "warehouse", "datacentre", "lab"}
+
+
+def _value_for(i: int, rng: random.Random) -> str:
+    """A distinct, verbatim-quotable value for finding ``i``.
+
+    Distinct is the requirement: two findings that share a value cannot be
+    told apart in the result, so a correct answer would score as a miss for
+    one of them. The shapes mirror the field kinds (money, count, place,
+    percentage) so the document still reads like a report.
+    """
+    name = _FIELDS[i % len(_FIELDS)][0]
+    if name in _MONEY:
+        return f"{(i + 11) * 1.3:.1f} million dollars"
+    if name in _COUNT:
+        return str(100 + i * 37)
+    if name in _PLACE:
+        return _CITIES[i % len(_CITIES)]
+    if name == "latency":
+        return f"{40 + i * 3} milliseconds"
+    return f"{(i * 7) % 90 + 3}.{i % 10} percent"
 
 
 def make_task(n: int, rng: random.Random) -> tuple[str, str, list, dict]:
     """``n`` findings, one per section. Each is independently retrievable, so
-    anything missing from the root was *lost in transit*, not unanswerable."""
-    lines, fields, truth = ["# Report\n"], [], {}
+    anything missing from the root was *lost in transit*, not unanswerable.
+
+    Getting this generator right took three attempts, and the failures are
+    worth recording because each one measured the script rather than the
+    harness:
+
+    1. Suffixing only the *key* left "312" and "312 (unit 9)" under
+       descriptions that read identically. The model returned a plausible
+       wrong match and lost 50 points to the generator's ambiguity.
+    2. Suffixing the stated *value* ("312 at site 1") made the model strip the
+       decoration and answer "312" -- correct reading, scored as a miss.
+    3. What works: every field gets a genuinely **distinct value**. Nothing to
+       disambiguate, nothing to strip, exactly one defensible answer.
+    """
+    body, fields, truth = [], [], {}
     for i in range(n):
         name, desc, template = _FIELDS[i % len(_FIELDS)]
-        key = name if i < len(_FIELDS) else f"{name}_{i // len(_FIELDS)}"
-        value = _VALUES[i % len(_VALUES)]
-        if i >= len(_VALUES):
-            value = f"{value} (unit {i})"
-        lines.append(f"## Section {i + 1}\n{template.format(v=value)}\n")
-        fields.append(FieldSpec(key, desc))
+        cycle = i // len(_FIELDS)
+        key = name if cycle == 0 else f"{name}_site{cycle}"
+        label = desc if cycle == 0 else f"{desc} at site {cycle}"
+        value = _value_for(i, rng)
+        body.append(f"## Section {i + 1} (site {cycle})\n{template.format(v=value)}\n")
+        fields.append(FieldSpec(key, label))
         truth[key] = value
-    rng.shuffle(lines[1:])
-    document = "\n".join(lines)
+
+    # Shuffle in place: shuffling ``body[1:]`` would shuffle a *copy* and leave
+    # the document in generation order, handing the model the answers in
+    # exactly the order the question asks for them.
+    rng.shuffle(body)
+    document = "\n".join(["# Report\n", *body])
     task = f"Extract {', '.join(truth)} from the report."
     # Returns the *ingredients*, not a state object. ``TextOpsState`` is
     # mutable -- the harness writes ``extracted`` and the section list is
