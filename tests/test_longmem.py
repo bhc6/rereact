@@ -1,0 +1,289 @@
+"""LongMemEval domain pack: splitting, grounding, and gathering.
+
+The central test is `test_a_long_session_is_split_not_truncated`. An earlier
+version of this pack clipped oversized sessions to fit the leaf prompt, which
+silently lost a benchmark answer sitting 34% of the way into a 17,929-character
+session. Truncating inside a leaf reintroduces exactly the failure the
+recursion exists to prevent, one level down where no check above can see it.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from rereact.domains.longmem import (
+    NODE_CHUNK,
+    NODE_HISTORY,
+    NODE_SESSION,
+    NODE_SPAN,
+    LongMemDomain,
+    LongMemState,
+    Session,
+)
+from rereact.types import NodeResult, Status, TaskNode
+
+
+@pytest.fixture
+def domain() -> LongMemDomain:
+    return LongMemDomain()
+
+
+def sessions(n: int, turns: int = 2, size: int = 40) -> list[Session]:
+    return [
+        Session(
+            date=f"2023/01/{i + 1:02d}",
+            turns=tuple(
+                ("user" if t % 2 == 0 else "assistant", f"s{i}t{t} " + "x" * size)
+                for t in range(turns)
+            ),
+            session_id=f"sess_{i}",
+        )
+        for i in range(n)
+    ]
+
+
+def state(n: int = 50, **kw) -> LongMemState:
+    return LongMemState(question="what did I say?", sessions=sessions(n, **kw))
+
+
+def node(kind: str, **inputs) -> TaskNode:
+    return TaskNode(node_type=kind, goal="g", inputs=inputs)
+
+
+# -- structure ----------------------------------------------------------
+
+
+def test_a_full_history_does_not_fit(domain):
+    st = state(50)
+    assert domain.fits(domain.root("q", st), st) is False
+
+
+def test_a_single_session_history_fits(domain):
+    st = state(1)
+    assert domain.fits(domain.root("q", st), st) is True
+
+
+def test_fifty_sessions_become_two_levels(domain):
+    st = state(50)
+    spans = domain.decompose(domain.root("q", st), st, None)
+    assert len(spans) == 8
+    assert {s.node_type for s in spans} == {NODE_SPAN}
+
+    leaves = [
+        leaf for span in spans for leaf in domain.decompose(span, st, None)
+    ]
+    assert len(leaves) == 50
+    assert {leaf.node_type for leaf in leaves} == {NODE_SESSION}
+    # Every session is reached exactly once, in order.
+    assert [leaf.inputs["index"] for leaf in leaves] == list(range(50))
+
+
+def test_fan_out_never_exceeds_the_cap(domain):
+    st = state(500)
+    spans = domain.decompose(domain.root("q", st), st, None)
+    assert len(spans) <= domain.max_fan_out
+    for span in spans:
+        assert len(domain.decompose(span, st, None)) <= 64
+
+
+def test_a_session_is_a_leaf(domain):
+    st = state(4)
+    leaf = node(NODE_SESSION, index=0, date=st.sessions[0].date)
+    assert domain.signature(leaf, st) is None
+    assert domain.fits(leaf, st) is True
+
+
+# -- the truncation regression -----------------------------------------
+
+
+def test_a_long_session_is_split_not_truncated(domain):
+    """The bug that cost a benchmark answer: clipping a leaf's input.
+
+    A 20,000-character session cannot be read in one call. The wrong fix is to
+    keep the first 6,000 characters; the right one is to split by turns, so
+    every character still reaches some leaf.
+    """
+    st = state(1, turns=40, size=500)
+    session = st.sessions[0]
+    assert session.size() > st.session_chars
+
+    leaf = node(NODE_SESSION, index=0, date=session.date)
+    assert domain.fits(leaf, st) is False, "an oversized session must not 'fit'"
+
+    chunks = domain.decompose(leaf, st, None)
+    assert {c.node_type for c in chunks} == {NODE_CHUNK}
+    covered = [c.inputs["turns"] for c in chunks]
+    assert covered[0][0] == 0
+    assert covered[-1][1] == len(session.turns)
+    for (_, prev_end), (next_start, _) in zip(covered, covered[1:], strict=False):
+        assert prev_end == next_start, "chunks must be contiguous, leaving no gap"
+
+
+def test_render_never_drops_content(domain):
+    """Whatever the size, render() returns every character of the turns asked
+    for. A renderer that elides is a silent loss no verifier can see."""
+    session = sessions(1, turns=40, size=500)[0]
+    whole = session.render()
+    assert "..." not in whole
+    for _role, content in session.turns:
+        assert content in whole, "a turn went missing from the rendered session"
+
+
+def test_chunks_reassemble_into_the_whole_session(domain):
+    st = state(1, turns=40, size=500)
+    session = st.sessions[0]
+    leaf = node(NODE_SESSION, index=0, date=session.date)
+    chunks = domain.decompose(leaf, st, None)
+    seen = "".join(session.render(c.inputs["turns"]) for c in chunks)
+    for _, content in session.turns:
+        assert content in seen, "a turn reached no leaf at all"
+
+
+def test_a_single_turn_is_read_however_large(domain):
+    """There is nothing below a turn, so a huge one is read rather than lost."""
+    st = LongMemState(
+        question="q",
+        sessions=[Session("2023/01/01", (("user", "x" * 50_000),))],
+    )
+    leaf = node(NODE_SESSION, index=0, date="2023/01/01")
+    assert domain.fits(leaf, st) is True
+    assert domain.signature(leaf, st) is None
+
+
+# -- verification -------------------------------------------------------
+
+
+def result(kind: str, payload, status: Status = Status.SUCCESS) -> NodeResult:
+    return NodeResult(
+        status=status, node_id=f"n-{kind}", node_type=kind, result=payload
+    )
+
+
+def test_a_quote_must_appear_in_the_session(domain):
+    st = state(3)
+    leaf = node(NODE_SESSION, index=1, date=st.sessions[1].date)
+    good = [{"date": st.sessions[1].date, "quote": "s1t0"}]
+    assert domain.verify(leaf, result(NODE_SESSION, good), st).ok
+
+    bad = [{"date": st.sessions[1].date, "quote": "I never said this"}]
+    assert not domain.verify(leaf, result(NODE_SESSION, bad), st).ok
+
+
+def test_an_empty_result_passes(domain):
+    """Most sessions are irrelevant. Penalising the honest empty answer is how
+    a harness teaches its leaves to invent quotes."""
+    st = state(3)
+    leaf = node(NODE_SESSION, index=0, date=st.sessions[0].date)
+    assert domain.verify(leaf, result(NODE_SESSION, []), st).ok
+
+
+def test_a_chunk_may_quote_from_elsewhere_in_its_session(domain):
+    """Grounding is checked against the whole session, not the chunk.
+
+    A leaf given turns 5-10 that quotes a line from turn 2 has still quoted
+    something real; failing it would punish the model for where the split
+    happened to land.
+    """
+    st = state(1, turns=40, size=500)
+    chunk = node(NODE_CHUNK, index=0, date=st.sessions[0].date, turns=(20, 25))
+    elsewhere = [{"date": st.sessions[0].date, "quote": "s0t0"}]
+    assert domain.verify(chunk, result(NODE_CHUNK, elsewhere), st).ok
+
+
+def test_a_span_does_not_require_evidence(domain):
+    """30 of the 500 questions are unanswerable, and on every question most
+    spans are irrelevant. Requiring a non-empty result would fail them all."""
+    st = state(16)
+    span = node(NODE_SPAN, span=(0, 8))
+    assert domain.verify(span, result(NODE_SPAN, []), st).ok
+
+
+# -- reduction ----------------------------------------------------------
+
+
+def test_reduce_gathers_quotes_without_a_model(domain):
+    st = state(4)
+    children = [
+        result(NODE_SESSION, [{"date": "2023/01/01", "quote": "a"}]),
+        result(NODE_SESSION, []),
+        result(NODE_SESSION, [{"date": "2023/01/03", "quote": "b"}]),
+    ]
+    merged = domain.reduce(node(NODE_SPAN, span=(0, 3)), children, st)
+    assert [q["quote"] for q in merged.result] == ["a", "b"]
+    assert merged.status is Status.SUCCESS
+
+
+def test_the_root_publishes_evidence_to_the_state(domain):
+    st = state(4)
+    children = [result(NODE_SPAN, [{"date": "2023/01/01", "quote": "a"}])]
+    domain.reduce(domain.root("q", st), children, st)
+    assert st.evidence == [{"date": "2023/01/01", "quote": "a"}]
+
+
+def test_a_failed_child_leaves_the_others_intact(domain):
+    """Sessions are independent, so one unreadable session must not discard
+    the evidence found in the other forty-nine."""
+    st = state(4)
+    assert domain.siblings_are_independent(domain.root("q", st), st) is True
+    children = [
+        result(NODE_SESSION, [{"date": "2023/01/01", "quote": "kept"}]),
+        result(NODE_SESSION, None, Status.FAILURE),
+    ]
+    merged = domain.reduce(node(NODE_SPAN, span=(0, 2)), children, st)
+    assert [q["quote"] for q in merged.result] == ["kept"]
+    assert merged.status is Status.PARTIAL
+
+
+def test_answering_with_no_evidence_abstains(domain):
+    """The abstention questions depend on this: no evidence must produce a
+    plain "not here", not a guess."""
+    st = state(4)
+    st.evidence = []
+    answer = domain.answer(st, executor=None)
+    assert "does not contain" in answer.lower()
+
+
+def test_duplicate_quotes_are_collapsed(domain):
+    st = state(4)
+    st.evidence = [
+        {"date": "2023/01/01", "quote": "the same fact"},
+        {"date": "2023/01/02", "quote": "The  same   fact"},
+        {"date": "2023/01/03", "quote": "a different fact"},
+    ]
+    seen: list[str] = []
+
+    class Recorder:
+        def complete(self, prompt, **kw):
+            seen.append(prompt)
+
+            class R:
+                text = '{"answer": "ok"}'
+
+            return R()
+
+    domain.answer(st, Recorder())
+    assert seen and seen[0].count("same fact") == 1
+
+
+# -- the whole pack -----------------------------------------------------
+
+
+def test_satisfies_the_domain_protocol(domain):
+    from rereact.domain import DomainPack
+
+    assert isinstance(domain, DomainPack)
+
+
+def test_every_emitted_node_type_is_declared(domain):
+    """A type the kernel can reach but node_types() omits has no capability
+    prior, so the policy prices it from nothing."""
+    st = state(50, turns=40, size=500)
+    declared = set(domain.node_types())
+    seen = {NODE_HISTORY}
+    frontier = [domain.root("q", st)]
+    while frontier:
+        n = frontier.pop()
+        seen.add(n.node_type)
+        if domain.signature(n, st) is not None:
+            frontier.extend(domain.decompose(n, st, None)[:2])
+    assert seen <= declared, f"undeclared node types: {seen - declared}"

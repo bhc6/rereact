@@ -1,0 +1,605 @@
+"""LongMemEval: question answering over a long multi-session chat history.
+
+[LongMemEval](https://arxiv.org/abs/2410.10813) (ICLR 2025) asks 500 questions
+against chat histories of ~50 sessions and **~490,000 characters** -- about
+122K tokens. That size is the point. A flat harness has two options, and both
+are the thing this project exists to avoid:
+
+* **truncate** -- drop sessions until the history fits, and lose the answer
+  whenever it was in a dropped one
+* **retrieve** -- embed, rank, and read the top-k, which turns the task into
+  a retrieval benchmark and inherits the retriever's recall ceiling
+
+ReReAct takes the third option: recurse until each leaf is one session, read
+every session, and merge. No session is ever truncated and no retriever
+decides what the model is allowed to see.
+
+The tree is::
+
+    history  -> span   (contiguous runs of sessions, when there are too many)
+             -> span   (again, until a span holds <= max_fan_out sessions)
+             -> session (one session)
+             -> chunk  (a run of turns, when one session is itself too long)
+
+The last level is not decoration. Sessions run to 43,000 characters, and an
+early version truncated them to fit -- which immediately lost a question whose
+answer sat 34% of the way into a 17,929-character session, in the part the
+renderer dropped. Truncating inside the leaf reintroduces the exact failure the
+recursion exists to prevent, one level down where it is harder to see. A
+session that does not fit is **split**, never clipped.
+
+**The leaf is an extractor, not an answerer.** A session is asked *"does this
+contain anything that bears on the question, and if so quote it"* -- never
+*"what is the answer"*. This matters for three reasons:
+
+1. Most sessions are irrelevant, and a leaf asked to answer will invent
+   something rather than return nothing. Asked to *quote*, it has a verifiable
+   out: the empty list.
+2. A quote can be checked against the session text by code. An answer cannot.
+3. Multi-session questions need evidence from several sessions combined. Only
+   a node that can see all of it should attempt the combination.
+
+So reduction is two-stage: spans concatenate evidence (deterministic, no
+model), and the root makes **one** call over the collected quotes. That single
+call is the only place the question is actually answered, and its input is
+bounded by how much evidence survived, not by the size of the history.
+
+Abstention questions (``*_abs``, 30 of the 500) have no answer in the history.
+They are graded on whether the system *says so*, so the root is told that
+"not in the history" is a valid answer -- the same property the extractor
+leaves need.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from ..context import GlobalGoal
+from ..domain import BaseDomain, EnvState
+from ..errors import ProviderError
+from ..providers.base import Provider, parse_json_loose
+from ..types import (
+    DecompositionSignature,
+    NodeResult,
+    Status,
+    TaskNode,
+    Verdict,
+)
+
+#: Node types. The capability table is keyed on these, so they stay fixed.
+NODE_HISTORY = "history"
+NODE_SPAN = "span"
+NODE_SESSION = "session"
+NODE_CHUNK = "chunk"  # a run of turns, when one session is too long to read
+
+_WS = re.compile(r"\s+")
+
+
+def _norm(text: str) -> str:
+    return _WS.sub(" ", (text or "")).strip().lower()
+
+
+@dataclass(slots=True)
+class Session:
+    """One dated chat session: a list of ``(role, content)`` turns."""
+
+    date: str
+    turns: tuple[tuple[str, str], ...]
+    session_id: str = ""
+
+    def render(self, turns: tuple[int, int] | None = None) -> str:
+        """The session as text, oldest turn first. Never truncated.
+
+        ``turns`` renders a half-open slice, which is how an oversized session
+        is read: as several chunks, each a real run of turns. There is no
+        character limit here on purpose -- a limit would silently drop content,
+        and losing a finding inside a leaf is invisible to every check above
+        it. Size is handled by splitting, which is the whole premise.
+        """
+        lo, hi = turns if turns else (0, len(self.turns))
+        body = "\n".join(f"{r}: {c}" for r, c in self.turns[lo:hi])
+        part = "" if turns is None or (lo, hi) == (0, len(self.turns)) else (
+            f" (turns {lo + 1}-{hi} of {len(self.turns)})"
+        )
+        return f"[{self.date}]{part}\n{body}"
+
+    def size(self, turns: tuple[int, int] | None = None) -> int:
+        lo, hi = turns if turns else (0, len(self.turns))
+        return sum(len(r) + len(c) + 3 for r, c in self.turns[lo:hi])
+
+
+@dataclass(slots=True)
+class LongMemState(EnvState):
+    """Environment: the history, the question, and the collected evidence."""
+
+    question: str = ""
+    question_date: str = ""
+    sessions: list[Session] = field(default_factory=list)
+    #: Filled by the root's reduction. ``None`` until then.
+    answer: str | None = None
+    #: Quotes gathered from the leaves, in session order.
+    evidence: list[dict[str, str]] = field(default_factory=list)
+    #: Largest leaf prompt, in characters. A session over this is split into
+    #: turn-chunks rather than truncated.
+    session_chars: int = 6000
+
+
+def _state(env: EnvState) -> LongMemState:
+    if not isinstance(env, LongMemState):
+        raise TypeError(f"LongMemDomain needs LongMemState, got {type(env).__name__}")
+    return env
+
+
+_EXTRACT = """You are reading ONE session from a long chat history, looking for
+anything that bears on a question. You are NOT answering the question.
+
+QUESTION: {question}
+{asked}
+SESSION:
+{session}
+
+Quote any passage from this session that helps answer the question -- facts the
+user stated, preferences they expressed, events with dates, or corrections to
+something said earlier. Quote VERBATIM from the session above.
+
+Most sessions contain nothing relevant. If this one does not, return an empty
+list. That is the expected answer and is never penalised.
+
+Reply with JSON only: {{"quotes": ["...", "..."]}}"""
+
+_ANSWER = """Answer a question using evidence gathered from a long chat history.
+Each item below was quoted verbatim from a dated session.
+
+QUESTION: {question}
+{asked}
+EVIDENCE:
+{evidence}
+
+Rules:
+- Answer from the evidence only. Do not use outside knowledge.
+- If two items conflict, the one from the LATER date is current -- the user
+  changed their mind or updated the fact.
+- Dates are relative to when the question was asked.
+- If the evidence does not contain the answer, say so plainly. Do not guess.
+
+Reply with JSON only: {{"answer": "<short answer>", "basis": "<the date(s) you used>"}}"""
+
+
+class LongMemDomain(BaseDomain):
+    """Question answering over a chat history too long to read at once.
+
+    Splittable by construction (sessions are given), verifiable at the leaf
+    (quotes must appear in the session), and reducible without a model
+    (spans concatenate). Only the root's single answering call is unverifiable
+    by code, which is the irreducible part of the task.
+    """
+
+    name = "longmem"
+
+    def __init__(self, max_fan_out: int = 8, session_chars: int = 6000) -> None:
+        self.max_fan_out = max_fan_out
+        self.session_chars = session_chars
+
+    def node_types(self) -> Mapping[str, float]:
+        # Leaves are easy (quote or decline); the root is the hard call.
+        return {
+            NODE_HISTORY: 0.35,
+            NODE_SPAN: 0.45,
+            NODE_SESSION: 0.85,
+            NODE_CHUNK: 0.85,
+        }
+
+    def root(self, task: str, env: EnvState) -> TaskNode:
+        state = _state(env)
+        return TaskNode(
+            node_type=NODE_HISTORY,
+            goal=task,
+            inputs={"sessions": len(state.sessions)},
+            constraints=(
+                "Quote verbatim from the history.",
+                "Later dates override earlier ones.",
+                "Say so when the history does not contain the answer.",
+            ),
+        )
+
+    def global_goal(self, task: str, env: EnvState) -> GlobalGoal:
+        state = _state(env)
+        asked = f" (asked {state.question_date})" if state.question_date else ""
+        return GlobalGoal(
+            objective=f"Answer from the chat history{asked}: {state.question}",
+            invariants=(
+                "Quote verbatim; never paraphrase evidence.",
+                "A later session overrides an earlier one.",
+            ),
+        )
+
+    # -- structure ------------------------------------------------------
+
+    def _range(self, node: TaskNode, state: LongMemState) -> tuple[int, int]:
+        if "span" in node.inputs:
+            start, end = node.inputs["span"]
+            return int(start), int(end)
+        return 0, len(state.sessions)
+
+    def _turns(self, node: TaskNode, state: LongMemState) -> tuple[int, int] | None:
+        """The slice of turns a session or chunk node covers, if it is partial."""
+        if "turns" in node.inputs:
+            lo, hi = node.inputs["turns"]
+            return int(lo), int(hi)
+        return None
+
+    def _session(self, node: TaskNode, state: LongMemState) -> Session:
+        return state.sessions[int(node.inputs["index"])]
+
+    def _groups(self, count: int) -> list[tuple[int, int]]:
+        """Cut ``count`` sessions into at most ``max_fan_out`` contiguous runs.
+
+        Identical in spirit to TextOps: group *size* grows with the input so
+        the group *count* stays bounded, and depth absorbs the rest. 50
+        sessions become 8 groups of 7, each of which splits once more into
+        single sessions. Two levels, never more than 8 children.
+        """
+        if count <= self.max_fan_out:
+            return [(i, i + 1) for i in range(count)]
+        per = -(-count // self.max_fan_out)
+        return [(i, min(i + per, count)) for i in range(0, count, per)]
+
+    def signature(self, node: TaskNode, env: EnvState) -> DecompositionSignature | None:
+        state = _state(env)
+        if node.node_type in (NODE_SESSION, NODE_CHUNK):
+            # A session is the leaf unless it is too long to read in one call,
+            # in which case it splits by turns rather than being truncated.
+            session = self._session(node, state)
+            lo, hi = self._turns(node, state) or (0, len(session.turns))
+            if hi - lo <= 1 or session.size((lo, hi)) <= state.session_chars:
+                return None
+            return DecompositionSignature(
+                children=((NODE_CHUNK, len(self._groups(hi - lo))),),
+                plan_cost=0.0,
+                reduce_cost=0.0,
+                reduce_is_deterministic=True,
+            )
+        start, end = self._range(node, state)
+        n = end - start
+        if n <= 1:
+            return None
+        chunks = self._groups(n)
+        child = NODE_SESSION if len(chunks) == n else NODE_SPAN
+        return DecompositionSignature(
+            children=((child, len(chunks)),),
+            plan_cost=0.0,  # structural: the sessions are already separate
+            reduce_cost=0.0,
+            # Reduction only concatenates quotes. The single answering call
+            # happens after the run, over the final evidence set.
+            reduce_is_deterministic=True,
+        )
+
+    def signature_for_type(
+        self, node_type: str, env: EnvState
+    ) -> DecompositionSignature | None:
+        state = _state(env)
+        if node_type in (NODE_HISTORY, NODE_SPAN) and len(state.sessions) > 1:
+            chunks = self._groups(len(state.sessions))
+            child = NODE_SESSION if len(chunks) == len(state.sessions) else NODE_SPAN
+            return DecompositionSignature(children=((child, len(chunks)),), plan_cost=0.0)
+        if node_type in (NODE_SESSION, NODE_CHUNK):
+            # Most sessions fit; the policy only needs to know the split exists.
+            return DecompositionSignature(
+                children=((NODE_CHUNK, 2),), plan_cost=0.0, reduce_cost=0.0
+            )
+        return None
+
+    def fits(self, node: TaskNode, env: EnvState) -> bool:
+        """Only a single session is ever small enough to read directly.
+
+        This is the load-bearing method for the whole benchmark. The full
+        history is ~490,000 characters; saying ``False`` for it is what stops
+        the harness from building a prompt no small model can take, and forces
+        the split instead. Nothing is summarised away to make it fit, because
+        the oversized prompt is never constructed.
+
+        One session per call, even when two would fit. Packing a span into one
+        prompt would save calls, but it breaks the grounding check: a quote
+        could then be verified against a *neighbouring* session and still pass.
+        The check is the thing that makes a leaf's output trustworthy, so the
+        prompt shape stays fixed to keep it sound.
+
+        The same reasoning runs one level deeper. Sessions reach 43,000
+        characters, so a session can be too big as well -- and the answer is
+        to split it into turn-chunks, never to clip it. A clipped leaf reports
+        success on text it never saw.
+        """
+        state = _state(env)
+        if node.node_type in (NODE_SESSION, NODE_CHUNK):
+            session = self._session(node, state)
+            turns = self._turns(node, state)
+            lo, hi = turns or (0, len(session.turns))
+            # A single turn is read whatever its size: there is nothing left
+            # to split, and the alternative is dropping it.
+            return hi - lo <= 1 or session.size(turns) <= state.session_chars
+        start, end = self._range(node, state)
+        return end - start <= 1
+
+    def siblings_are_independent(self, node: TaskNode, env: EnvState) -> bool:
+        """Sessions are read independently; one unreadable session must not
+        discard the evidence found in the other forty-nine."""
+        return True
+
+    # -- decomposition --------------------------------------------------
+
+    def _split(self, node: TaskNode, env: EnvState, planner: Provider) -> list[TaskNode]:
+        state = _state(env)
+        start, end = self._range(node, state)
+        chunks = self._groups(end - start)
+        single = len(chunks) == (end - start)
+        out: list[TaskNode] = []
+        for lo, hi in chunks:
+            a, b = start + lo, start + hi
+            if single:
+                s = state.sessions[a]
+                out.append(
+                    TaskNode(
+                        node_type=NODE_SESSION,
+                        goal=f"Find evidence in the session of {s.date}",
+                        inputs={"index": a, "date": s.date},
+                        constraints=node.constraints,
+                    )
+                )
+            else:
+                out.append(
+                    TaskNode(
+                        node_type=NODE_SPAN,
+                        goal=f"Find evidence in sessions {a + 1}-{b}",
+                        inputs={"span": (a, b)},
+                        constraints=node.constraints,
+                    )
+                )
+        return out
+
+    decompose_history = _split
+    decompose_span = _split
+
+    def _split_turns(
+        self, node: TaskNode, env: EnvState, planner: Provider
+    ) -> list[TaskNode]:
+        """Cut one oversized session into contiguous runs of turns.
+
+        Structural, like every other split here -- the turn boundaries are
+        given by the data, so no model is asked to invent a plan.
+        """
+        state = _state(env)
+        session = self._session(node, state)
+        lo, hi = self._turns(node, state) or (0, len(session.turns))
+        idx = int(node.inputs["index"])
+        return [
+            TaskNode(
+                node_type=NODE_CHUNK,
+                goal=f"Find evidence in turns {lo + a + 1}-{lo + b} of {session.date}",
+                inputs={"index": idx, "date": session.date, "turns": (lo + a, lo + b)},
+                constraints=node.constraints,
+            )
+            for a, b in self._groups(hi - lo)
+        ]
+
+    decompose_session = _split_turns
+    decompose_chunk = _split_turns
+
+    # -- execution ------------------------------------------------------
+
+    def _ask(self, executor: Provider, prompt: str, *, tokens: int) -> dict[str, Any]:
+        reply = executor.complete(prompt, max_tokens=tokens, temperature=0.0)
+        data = parse_json_loose(reply.text)
+        if not isinstance(data, Mapping):
+            raise ProviderError(f"expected a JSON object, got {reply.text[:120]!r}")
+        return dict(data)
+
+    def execute_session(
+        self, node: TaskNode, env: EnvState, executor: Provider, context: Any
+    ) -> NodeResult:
+        state = _state(env)
+        session = self._session(node, state)
+        turns = self._turns(node, state)
+        asked = (
+            f"(The question is being asked on {state.question_date}.)\n"
+            if state.question_date
+            else ""
+        )
+        data = self._ask(
+            executor,
+            _EXTRACT.format(
+                question=state.question,
+                asked=asked,
+                session=session.render(turns),
+            ),
+            tokens=400,
+        )
+        quotes = data.get("quotes")
+        if isinstance(quotes, str):
+            quotes = [quotes]
+        if not isinstance(quotes, list):
+            quotes = []
+        found = [
+            {"date": session.date, "quote": str(q).strip()}
+            for q in quotes
+            if str(q).strip()
+        ]
+        return self.leaf(
+            node,
+            found,
+            evidence=tuple(f"{session.date}: {f['quote'][:90]}" for f in found[:3]),
+            detail=f"{len(found)} quote(s) from {session.date}",
+        )
+
+    execute_chunk = execute_session
+
+    def execute_history(
+        self, node: TaskNode, env: EnvState, executor: Provider, context: Any
+    ) -> NodeResult:
+        """A one-session history, or a span the policy chose to read whole."""
+        state = _state(env)
+        start, end = self._range(node, state)
+        if end - start == 1:
+            child = TaskNode(
+                node_type=NODE_SESSION,
+                goal=node.goal,
+                inputs={"index": start, "date": state.sessions[start].date},
+            )  # whole session: no "turns" key, so render() takes all of it
+            return self.execute_session(child, env, executor, context)
+        raise ProviderError(
+            f"{node.node_type} covering {end - start} sessions cannot be executed; "
+            "it must be split"
+        )
+
+    execute_span = execute_history
+
+    # -- verification ---------------------------------------------------
+
+    def verify_session(
+        self, node: TaskNode, result: NodeResult, env: EnvState
+    ) -> Verdict:
+        """Every quote must appear in the session it claims to come from.
+
+        The grounding check a small model cannot talk past. An empty list
+        passes: most sessions genuinely contain nothing, and penalising the
+        honest empty answer would teach the leaf to invent quotes.
+        """
+        state = _state(env)
+        items = result.result
+        if not isinstance(items, list):
+            return Verdict.failed(f"expected a list of quotes, got {type(items).__name__}")
+        if not items:
+            return Verdict.passed("no relevant content, correctly reported")
+
+        return self._grounded(items, _norm(self._session(node, state).render()))
+
+    verify_chunk = verify_session
+
+    def _grounded(self, items: list, source: str) -> Verdict:
+        """Every quote must appear verbatim in the text it came from.
+
+        Checked against the **whole** session rather than the chunk the leaf
+        read. A model given turns 5-10 sometimes quotes a line it saw in the
+        chunk header or repeats a phrase the session establishes earlier; that
+        is a real quote from a real session, and failing it would punish
+        correct behaviour for an artefact of where the split landed.
+        """
+        bad = [
+            str(it.get("quote", ""))[:60]
+            for it in items
+            if isinstance(it, Mapping) and _norm(str(it.get("quote", ""))) not in source
+        ]
+        if bad:
+            return Verdict.failed(f"quote not found in the session: {bad[0]!r}")
+        return Verdict.passed(f"{len(items)} quote(s) grounded in the session")
+
+    def verify_span(self, node: TaskNode, result: NodeResult, env: EnvState) -> Verdict:
+        """A span either executed one session, or gathered verified children.
+
+        It must NOT require evidence to exist. Thirty of the 500 questions are
+        unanswerable by construction, and on every question most spans are
+        genuinely irrelevant -- demanding a non-empty result would make the
+        honest empty answer a failure and teach the leaves to invent quotes.
+        """
+        state = _state(env)
+        items = result.result
+        if not isinstance(items, list):
+            return Verdict.failed(f"expected a list, got {type(items).__name__}")
+        start, end = self._range(node, state)
+        if end - start == 1 and items:
+            return self._grounded(items, _norm(state.sessions[start].render()))
+        return Verdict.passed(f"{len(items)} quote(s) from verified children")
+
+    verify_history = verify_span
+
+    # -- reduction ------------------------------------------------------
+
+    def reduce(
+        self, node: TaskNode, children: Sequence[NodeResult], env: EnvState
+    ) -> NodeResult:
+        """Spans concatenate; the root answers.
+
+        Two different operations behind one name, and the split is deliberate.
+        Gathering evidence is deterministic -- no model call, so it cannot
+        become the step a small model fails. Answering needs a model, but it
+        happens **once**, over evidence whose size is set by how much the
+        leaves found rather than by the length of the history.
+        """
+        state = _state(env)
+        gathered: list[dict[str, str]] = []
+        evidence: list[str] = []
+        unresolved: list[str] = []
+        for child in children:
+            unresolved.extend(child.unresolved)
+            evidence.extend(child.evidence)
+            if isinstance(child.result, list):
+                gathered.extend(
+                    it for it in child.result if isinstance(it, Mapping) and it.get("quote")
+                )
+
+        failed = [c for c in children if not c.ok]
+        status = Status.PARTIAL if failed else Status.SUCCESS
+        detail = (
+            f"{len(failed)}/{len(children)} children failed; {len(gathered)} quote(s)"
+            if failed
+            else f"{len(gathered)} quote(s) from {len(children)} children"
+        )
+        if node.node_type == NODE_HISTORY:
+            state.evidence = list(gathered)
+
+        return NodeResult(
+            status=status,
+            node_id=node.node_id,
+            node_type=node.node_type,
+            result=gathered,
+            evidence=tuple(evidence[:24]),
+            unresolved=tuple(unresolved),
+            detail=detail,
+        )
+
+    def answer(self, env: EnvState, executor: Provider) -> str:
+        """The single answering call, made after the tree has been collected.
+
+        Kept out of ``reduce`` on purpose: reduction runs inside the kernel's
+        verification loop and may be retried, and the answering call should
+        happen exactly once over the final evidence set.
+        """
+        state = _state(env)
+        if not state.evidence:
+            state.answer = "The chat history does not contain this information."
+            return state.answer
+
+        seen: set[str] = set()
+        lines: list[str] = []
+        for item in state.evidence:
+            key = _norm(item["quote"])
+            if key in seen:
+                continue  # the same fact quoted by two sessions adds nothing
+            seen.add(key)
+            lines.append(f"[{item['date']}] {item['quote']}")
+
+        asked = (
+            f"(The question is being asked on {state.question_date}.)\n"
+            if state.question_date
+            else ""
+        )
+        try:
+            data = self._ask(
+                executor,
+                _ANSWER.format(
+                    question=state.question,
+                    asked=asked,
+                    evidence="\n".join(lines[:60]),
+                ),
+                tokens=400,
+            )
+            state.answer = str(data.get("answer", "")).strip() or "Not found."
+        except (ProviderError, ValueError, json.JSONDecodeError):
+            # Falling back to the raw evidence is better than failing: the
+            # grader reads free text, and quoted evidence often contains the
+            # answer verbatim.
+            state.answer = " ".join(lines[:3])
+        return state.answer

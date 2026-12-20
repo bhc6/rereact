@@ -34,3 +34,5 @@ capability.json
 .rereact-cache.db
 .rereact-cache.db-*
 .rereact-capability.json
+.rereact-longmem.db
+.rereact-longmem.db-*
