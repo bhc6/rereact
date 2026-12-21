@@ -4,8 +4,10 @@ import { mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createInterface } from 'node:readline'
-import { integer, save } from './policy.mjs'
+import { integer, save, version } from './policy.mjs'
+import { composeAnswer } from './compose.mjs'
 import { prepare, finalize } from './workspace.mjs'
+import { agentModels, modelPatch, modelPlan } from './models.mjs'
 
 export const dsh = fileURLToPath(import.meta.resolve('@deepseek-ai/dsh/lib/bin.js'))
 
@@ -24,41 +26,21 @@ export function setup(root, home) {
   if (!isAbsolute(path) && path.split(sep)[0] !== '..') throw Error('Set REREACT_HOME outside the target workspace')
 }
 
-function modelPatch(model, env) {
-  const patch = []
-  if (model) {
-    const endpoint = env.REREACT_BASE_URL ?? env.QWEN_TOKEN_PLAN_BASE_URL
-    if (!endpoint) throw Error('Set REREACT_BASE_URL or QWEN_TOKEN_PLAN_BASE_URL for --model')
-    const url = new URL(endpoint)
-    if (url.username || url.password || url.search || url.hash || (url.protocol !== 'https:' &&
-      !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))))
-      throw Error('Use an HTTPS endpoint or local HTTP server without inline credentials')
-    const provider = 'rereact-gateway'
-    const apiKeyEnv = env.REREACT_BASE_URL ? 'REREACT_API_KEY' : 'QWEN_TOKEN_PLAN_API_KEY'
-    if (!env[apiKeyEnv]) throw Error('Missing ' + apiKeyEnv)
-    patch.push({ id: 'llm-pi-ai', config: { providers: { [provider]: {
-      apiKeyEnv, baseURL: url.href, api: 'openai-completions',
-      models: [{ id: model, contextWindow: 65536, maxTokens: 4096 }],
-      retryPolicy: { mode: 'normal', maxRetries: 0 },
-    } } } }, { id: 'agent-default-model', config: { provider, model } })
-  }
-  return patch
-}
-
-export function agentProfile(values, env) {
+export function agentProfile(values, env, plan = agentModels(values, env)) {
   const strategy = values.strategy ?? 'auto'
   if (!['auto', 'atomic', 'native'].includes(strategy)) throw Error('Choose auto, atomic or native')
-  const patch = modelPatch(values.model, env)
+  const patch = modelPatch(plan, values.web)
   if (strategy !== 'native') patch.push({ insert: [{
-    id: 'rereact-agent', name: fileURLToPath(new URL('./agent.mjs', import.meta.url)), config: { strategy },
+    id: 'rereact-agent', name: fileURLToPath(new URL('./agent.mjs', import.meta.url)),
+    config: { strategy, ...(values.web && { trace: true }) },
   }] })
   return patch
 }
 
-export function profile(settings, model, env) {
+export function profile(settings, model, env, local = false, plan = modelPlan({ model, local }, env)) {
   return [
     ...['session-title-llm', 'skill-filesystem'].map(id => ({ id, disabled: true })),
-    ...modelPatch(model, env),
+    ...modelPatch(plan),
     { insert: [{ id: 'rereact', name: fileURLToPath(new URL('./plugin.mjs', import.meta.url)), config: settings }] },
   ]
 }
@@ -101,6 +83,26 @@ export function settings(values) {
   }
 }
 
+export function reviewAnswer(root, report) {
+  if (!report?.tasks.some(task => task.answer)) return
+  const owners = new Map(report.tasks.filter(task => task.owner).map(task => [task.owner, task.id]))
+  const versions = new Map()
+  const parts = report.tasks.map(task => ({
+    id: task.id, parent: task.requester === report.sessionId ? null : owners.get(task.requester) ?? task.id,
+    title: task.key, text: task.answer, sources: task.sources?.map(({ path, version, offset, count }) =>
+      ({ path, version, offset, count })),
+    admitted: task.status === 'completed' && !task.expired && report.receipts.some(receipt =>
+      receipt.task === task.id && receipt.recipient === task.requester && receipt.status === 'admitted'),
+  }))
+  return composeAnswer(parts, source => {
+    if (!versions.has(source.path)) {
+      try { versions.set(source.path, version(root, source.path)) }
+      catch { versions.set(source.path, null) }
+    }
+    return versions.get(source.path) === source.version
+  })
+}
+
 export async function execute({ root, home, task, values, env, signal, id = randomUUID(), onStart }) {
   const config = settings(values)
   const writing = config.editable.length > 0
@@ -110,7 +112,7 @@ export async function execute({ root, home, task, values, env, signal, id = rand
   setup(root, home)
   const dir = join(home, id)
   const report = join(dir, 'report.json')
-  const overlay = profile({ ...config, report }, values.model, env)
+  const overlay = profile({ ...config, report }, values.model, env, values.local, values.plan)
   const childEnv = { ...env, DSH_HOME: join(home, 'profile'), DSH_TELEMETRY_DISABLED: '1',
     DSH_PERMISSION_MODE: writing ? 'workspace-write' : 'read-only' }
   mkdirSync(dir, { mode: 0o700 })
@@ -125,5 +127,6 @@ export async function execute({ root, home, task, values, env, signal, id = rand
   const result = { run: id, session: final.sessionId, text: final.text, status: writing ? 'verified' : 'read-only',
     calls: state.calls, peak: state.peak, tokens: state.tokens, cached: state.cached, checks: state.checks,
     tasks: state.tasks.length, deliveries: state.deliveries, patch: changes && join(dir, 'changes.patch') }
+  if (!writing && values.compose) result.composition = reviewAnswer(root, state)
   return { result, changes }
 }

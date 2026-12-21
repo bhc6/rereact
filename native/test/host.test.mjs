@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { stop } from '../run.mjs'
+import { checkpoint, summaryRequest } from '../window.mjs'
 
 const cli = process.env.REREACT_TEST_CLI ?? fileURLToPath(new URL('../cli.mjs', import.meta.url))
 const call = (name, args) => ({ name, arguments: JSON.stringify(args) })
@@ -28,7 +29,7 @@ async function fixture(context, respond) {
     let data = ''
     for await (const chunk of req) data += chunk
     const body = JSON.parse(data)
-    const index = body.tools ? requests.push(body) : 0
+    const index = body.tools || summaryRequest(body.messages) ? requests.push(body) : 0
     const result = index ? await respond(body.messages, index, body) : 'Fixture session'
     const tool = typeof result !== 'string'
     res.writeHead(200, { 'Content-Type': 'text/event-stream' })
@@ -49,10 +50,12 @@ async function fixture(context, respond) {
   })
   async function run(...args) {
     const action = ['--apply', '--undo'].includes(args[0])
-    const options = action ? args : ['--model', 'fixture', '--json', ...args, 'solve this fixture']
+    const task = typeof args.at(-1) === 'object' ? args.pop().task : 'solve this fixture'
+    const modelArgs = args.includes('--gguf') || args.includes('--model') ? [] : ['--model', 'fixture']
+    const options = action ? args : [...modelArgs, '--json', ...args, task]
     const child = spawn(process.execPath, [cli, ...options], {
       cwd, windowsHide: true, timeout: 90000,
-      env: { ...process.env, REREACT_HOME: home, REREACT_API_KEY: 'offline',
+      env: { ...process.env, REREACT_HOME: home, REREACT_API_KEY: 'offline', REREACT_MODEL: 'fixture',
         REREACT_BASE_URL: 'http://127.0.0.1:' + server.address().port + '/v1' },
     })
     let stdout = ''
@@ -77,6 +80,48 @@ const edit = call('edit', { file_path: 'answer.cjs', old_string: '41', new_strin
 const split = (...tools) => call('rereact_split', { steps: tools.map(tool => ({ goal: 'Use ' + tool, tool })) })
 const names = request => request.tools.map(tool => tool.function.name).sort()
 
+test('rereact resolves a real adapter and preserves native tool results and ordinary chat', async context => {
+  const { requests, run } = await fixture(context, (_, index) => index === 1 ? read : 'confirmed')
+  const first = await run('--agent', '--model', 'rereact')
+  assert.equal(first.code, 0, first.stderr)
+  assert.equal(first.result.text, 'confirmed')
+  assert.deepEqual(requests.map(item => item.model), ['fixture', 'fixture'])
+  assert.ok(names(requests[0]).includes('rereact_split'))
+  assert.match(requests[1].messages.at(-1).content, /module.exports/)
+})
+
+test('rereact matches native long reads unless the launcher explicitly enables excerpts', async context => {
+  const { requests, run, path } = await fixture(context, (_, index) => index % 2 ? read : 'done')
+  const task = 'What is the inventory identifier for the Belgian warehouse?'
+  const answer = 'Antwerp code QX-7731-ZLP'
+  writeFileSync(path, Array.from({ length: 620 }, (_, index) =>
+    index === 307 ? answer : 'Belgian warehouse inventory identifier pending').join('\n'))
+  const outputs = []
+  for (const args of [['--strategy', 'native'], ['--model', 'rereact'], ['--model', 'rereact', '--select-evidence']]) {
+    const result = await run('--agent', ...args, { task })
+    assert.equal(result.code, 0, result.stderr)
+    outputs.push(requests.at(-1).messages.findLast(message => message.role === 'tool').content)
+  }
+  const [baseline, ordinary, excerpts] = outputs
+  assert.ok(baseline.length > 24000 && baseline.includes(answer))
+  assert.equal(ordinary, baseline)
+  assert.match(excerpts, /Partial tool evidence.*excerpt gap/s)
+  assert.ok(excerpts.length < baseline.length)
+})
+
+test('rereact assesses identical observations without overwriting the durable DSH transcript', async context => {
+  const { requests, run } = await fixture(context, (_, index) => index <= 3 ? read : 'done')
+  const args = ['--agent', '--model', 'rereact']
+  const first = await run(...args)
+  assert.equal(first.code, 0, first.stderr)
+  assert.equal(first.events.filter(row => row.type === 'tool_result').length, 3)
+  assert.equal(requests.length, 3)
+  const resumed = await run(...args, '--resume', first.result.sessionId, { task: 'New request. Explain only.' })
+  assert.equal(resumed.code, 0, resumed.stderr)
+  assert.equal(requests.at(-1).messages.filter(item => item.role === 'tool').length, 3)
+  assert.doesNotMatch(JSON.stringify(requests.at(-1).messages), /Repeated tool calls made no progress/)
+})
+
 test('standard loop subdivides a step, returns to its siblings and restores native tools', async context => {
   const script = [split('edit', shell), split('read', 'edit'), read, edit, check]
   const { requests, run, path } = await fixture(context, (_, index) => script[index - 1] ?? 'finished')
@@ -88,10 +133,58 @@ test('standard loop subdivides a step, returns to its siblings and restores nati
   for (const [index, tool] of ['edit', 'read', 'edit', shell].entries())
     assert.deepEqual(names(requests[index + 1]), ['rereact_split', tool].sort())
   assert.deepEqual(names(requests.at(-1)), names(requests[0]))
-  assert.match(JSON.stringify(requests[2].messages.at(-1)), /depth 2/)
-  assert.match(JSON.stringify(requests[4].messages.at(-1)), /depth 1/)
-  assert.match(JSON.stringify(requests[5].messages.at(-1)), /Plan actions exhausted/)
+  assert.match(requests[2].messages.findLast(item => item.role === 'tool').content, /Next proposed action.*Use read/)
+  assert.doesNotMatch(JSON.stringify(requests[2].messages), /depth [0-9]/)
+  for (const request of requests.slice(1)) {
+    assert.doesNotMatch(JSON.stringify(request.messages), /Focused step at depth|Plan actions exhausted|After a change,/)
+    assert.match(JSON.stringify(request.messages), /solve this fixture/)
+  }
   assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
+})
+
+test('DSH can keep planning after 48 completed actions and return to ordinary tools', async context => {
+  const { requests, run } = await fixture(context, (_, index) => {
+    if (index > 63) return 'long-turn-complete'
+    if (index % 9 === 1) return split(...Array(8).fill('read'))
+    return call('read', { file_path: index % 2 ? 'answer.cjs' : 'check.cjs' })
+  })
+  const result = await run('--agent', '--strategy', 'auto')
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(requests.length, 64)
+  assert.deepEqual(names(requests[62]), ['read', 'rereact_split'])
+  assert.deepEqual(names(requests[63]), names(requests[0]))
+  assert.equal(result.events.filter(event => event.type === 'tool_result' && event.status === 'completed').length, 63)
+  assert.equal(result.result.text, 'long-turn-complete')
+})
+
+test('DSH automatically checkpoints a long tool history and continues the same turn', async context => {
+  let steps = 0
+  let summaries = 0
+  let planned = -1
+  const { requests, run, path } = await fixture(context, messages => {
+    if (summaryRequest(messages)) {
+      summaries++
+      return 'Continue the fixture and keep the original requirement.'
+    }
+    if (messages.some(checkpoint)) return messages.some(message => message.role === 'tool' &&
+      message.content.includes('process.exit')) ? 'continued' : call('read', { file_path: 'check.cjs' })
+    if (steps % 8 === 0 && planned !== steps) {
+      planned = steps
+      return split(...Array(8).fill('read'))
+    }
+    if (++steps > 60) return 'no checkpoint'
+    return call('read', { file_path: 'answer.cjs', offset: steps, limit: 150 })
+  })
+  writeFileSync(path, Array.from({ length: 210 }, (_, index) => index + ' 0+1'.repeat(10)).join('\n'))
+  const result = await run('--agent')
+  assert.equal(result.code, 0, result.stderr)
+  assert.ok(summaries > 0, JSON.stringify({ steps, stderr: result.stderr,
+    size: JSON.stringify(requests.at(-1)).length, last: JSON.stringify(requests.at(-1).messages.at(-1)).slice(0, 200) }))
+  assert.equal(result.result.text, 'continued')
+  assert.ok(requests.at(-1).messages.some(checkpoint))
+  assert.ok(requests.at(-1).messages.some(item => checkpoint(item) && JSON.stringify(item).includes('original requirement')))
+  for (const request of requests)
+    assert.doesNotMatch(JSON.stringify(request.messages), /Active request after compaction|Focused step at depth/)
 })
 
 test('standard loop keeps ordinary multi-tool requests, native omits planning, atomic blocks extra writes', async context => {
@@ -115,10 +208,10 @@ test('standard loop keeps ordinary multi-tool requests, native omits planning, a
   assert.equal(readFileSync(path, 'utf8'), source)
 })
 
-test('standard loop recovers after failed tests without running dependent actions', async context => {
+test('atomic loop recovers after failed tests without running dependent actions', async context => {
   const script = [split(shell, 'edit'), check, check, call('glob', { pattern: '*.cjs' }), read, edit, check]
   const { requests, run, path } = await fixture(context, (_, index) => script[index - 1] ?? 'fixed')
-  const result = await run('--agent')
+  const result = await run('--agent', '--strategy', 'atomic')
   assert.equal(result.code, 0, result.stderr)
   assert.deepEqual(names(requests[2]), names(requests[0]))
   assert.match(JSON.stringify(requests[2].messages.at(-1)), /tool failed/)
@@ -137,10 +230,10 @@ test('standard loop respects read-only permission and never advances past a refu
   assert.doesNotMatch(JSON.stringify(requests[3].messages.at(-1)), /Plan actions exhausted/)
 })
 
-test('standard loop breaks identical read loops and restores full access on the following step', async context => {
+test('atomic loop breaks identical read loops and restores full access on the following step', async context => {
   const script = [read, read, read, call('glob', { pattern: '*.cjs' }), edit]
   const { run, requests } = await fixture(context, (_, index) => script[index - 1] ?? 'done')
-  const result = await run('--agent')
+  const result = await run('--agent', '--strategy', 'atomic')
   assert.equal(result.code, 0, result.stderr)
   assert.deepEqual(names(requests[3]), ['glob'])
   assert.deepEqual(names(requests[4]), names(requests[0]))
@@ -165,10 +258,10 @@ test('standard loop bounds bad subdivisions and returns to the parent', async co
   assert.deepEqual(names(requests[5]), names(requests[0]))
 })
 
-test('standard loop rejects unknown tools, handles early stop, clears a plan and resumes the original session', async context => {
+test('atomic loop rejects unknown tools, handles early stop, clears a plan and resumes the original session', async context => {
   const script = [split('missing'), split('read', shell), 'premature', split(), 'kept-context', 'resumed']
   const { run, requests } = await fixture(context, (_, index) => script[index - 1] ?? 'done')
-  const first = await run('--agent')
+  const first = await run('--agent', '--strategy', 'atomic')
   assert.equal(first.code, 0, first.stderr)
   assert.equal(first.result.text, 'kept-context')
   assert.match(JSON.stringify(requests[1].messages), /available native tool/)
@@ -180,6 +273,89 @@ test('standard loop rejects unknown tools, handles early stop, clears a plan and
   assert.equal(resumed.result.sessionId, first.result.sessionId)
   assert.deepEqual(names(requests[5]), names(requests[0]))
   assert.match(JSON.stringify(requests[5].messages), /kept-context/)
+})
+
+test('auto accepts a final answer during a split and releases all restrictions on resume', async context => {
+  const { run, requests } = await fixture(context, (_, index) => [split('read', 'edit'), 'blocked', 'new choice'][index - 1])
+  const first = await run('--agent')
+  assert.equal(first.code, 0, first.stderr)
+  assert.equal(first.result.text, 'blocked')
+  assert.equal(requests.length, 2)
+  const next = await run('--agent', '--resume', first.result.sessionId, { task: 'Cancel that. Explain only.' })
+  assert.equal(next.code, 0, next.stderr)
+  assert.equal(next.result.text, 'new choice')
+  assert.deepEqual(names(requests[2]), names(requests[0]))
+  assert.doesNotMatch(JSON.stringify(requests[2].messages), /unexecuted actions|Focused step/)
+})
+
+test('auto matches native messages across repeated reads, failures, correction and resume', async context => {
+  const missing = call('read', { file_path: 'missing.cjs' })
+  const script = [read, read, read, missing, missing, 'value is 41', 'changed to 17', '17']
+  const { run, requests } = await fixture(context, (_, index) => script[(index - 1) % script.length])
+  for (const strategy of ['native', 'auto']) {
+    const args = ['--agent', '--strategy', strategy]
+    const first = await run(...args, { task: 'Read answer.cjs and remember the value' })
+    assert.equal(first.code, 0, first.stderr)
+    const resume = [...args, '--resume', first.result.sessionId]
+    const second = await run(...resume, { task: 'Actually, remember 17. Leave files unchanged.' })
+    assert.equal(second.result.text, 'changed to 17')
+    const third = await run(...resume, { task: 'Which value now?' })
+    assert.equal(third.result.text, '17')
+    assert.equal(third.result.sessionId, first.result.sessionId)
+  }
+  const normalize = messages => JSON.stringify(messages)
+    .replace(/tool-\d+-\d+/g, 'tool-id')
+    .replace(/\b\d\d:\d\d:\d\d\b/g, 'time')
+  assert.equal(requests.length, script.length * 2)
+  for (const [index, request] of requests.slice(script.length).entries()) {
+    assert.deepEqual(names(request).filter(name => name !== 'rereact_split'), names(requests[index]))
+    assert.deepEqual(JSON.parse(normalize(request.messages)), JSON.parse(normalize(requests[index].messages)))
+  }
+  const last = requests.at(-1).messages
+  assert.ok(last.some(item => item.role === 'tool' && item.content.includes('module.exports')))
+  assert.match(JSON.stringify(last), /value is 41.*Actually, remember 17.*changed to 17.*Which value now/)
+})
+
+test('default GGUF loop carries tool responses through resume without rewriting the task or answer', async context => {
+  const { cwd, run } = await fixture(context, () => 'unexpected provider')
+  const runtime = join(cwd, '..', 'runtime')
+  const module = join(runtime, 'node_modules', 'node-llama-cpp')
+  mkdirSync(module, { recursive: true })
+  const weights = join(runtime, 'sample.gguf')
+  writeFileSync(weights, '')
+  writeFileSync(join(module, 'package.json'), '{"type":"module","main":"index.js"}')
+  writeFileSync(join(module, 'index.js'), `
+    export const LlamaLogLevel = {}
+    const sequence = { clearHistory() {}, tokenMeter: { getState() {}, diff: () => ({ usedInputTokens: 100, usedOutputTokens: 10 }) } }
+    const context = { getSequence: () => sequence, dispose() {} }
+    const model = { createContext: () => context, dispose() {} }
+    export const getLlama = ({ gpu }) => ({ gpu, loadModel: () => model, dispose() {} })
+    export class LlamaChat {
+      dispose() {}
+      generateResponse(history, { functions }) {
+        const reply = response => ({ response, metadata: { stopReason: 'eogToken' } })
+        if (!functions) return reply('title')
+        const first = history.find(item => item.type === 'user' && item.text === 'Inspect answer.cjs')
+        if (!first || !functions.read || !functions.rereact_split) throw Error('missing context')
+        const evidence = history.flatMap(item => item.response ?? []).find(item => item.type === 'functionCall')
+        if (!evidence) return {
+          response: 'Checking now', metadata: { stopReason: 'functionCalls' },
+          functionCalls: [{ functionName: 'read', params: { file_path: 'answer.cjs' } }],
+        }
+        if (evidence.name !== 'read' || !evidence.result.includes('module.exports = 41')) throw Error('missing read')
+        if (history.some(item => item.type === 'user' && item.text === 'Explain only, no edits'))
+          return reply(history.some(item => item.response?.includes('Saw 41')) ? 'Still 41' : 'lost')
+        return reply('Saw 41')
+      }
+    }
+  `)
+  const args = ['--agent', '--gguf', weights, '--runtime', runtime]
+  const first = await run(...args, { task: 'Inspect answer.cjs' })
+  assert.equal(first.code, 0, first.stderr)
+  assert.equal(first.result.text, 'Saw 41')
+  const next = await run(...args, '--resume', first.result.sessionId, { task: 'Explain only, no edits' })
+  assert.equal(next.code, 0, next.stderr)
+  assert.equal(next.result.text, 'Still 41')
 })
 
 test('stock DSH resumes the session, denies non-local reads and blocks excess calls', async context => {
@@ -215,6 +391,8 @@ test('stock DSH team claims a task and asynchronously returns versioned evidence
   assert.equal(result.report.tasks[0].status, 'completed')
   assert.equal(result.report.deliveries, 1)
   assert.equal(result.report.receipts[0].status, 'admitted')
+  const peer = requests.find(request => JSON.stringify(request.messages).includes('Your claimed read-only question'))
+  assert.match(JSON.stringify(peer.messages), /Relevant context.*solve this fixture/)
   assert.ok(requests.length >= 4)
 })
 
@@ -228,11 +406,11 @@ test('single-session comparison suppresses both scheduling tools', async context
 })
 
 test('a peer can split a second time and pass the underlying source to its requester', async context => {
-  const { run } = await fixture(context, (messages, index) => {
+  const { run, requests } = await fixture(context, (messages, index) => {
     if (index === 1) return call('rereact_investigate', { question: 'first-branch' })
     const prompt = JSON.stringify(messages)
     if (prompt.includes('Your claimed read-only question: second-branch'))
-      return messages.some(item => item.role === 'tool') ? 'leaf-report' : read
+      return messages.some(item => item.role === 'tool') ? 'leaf-report' + ' observation'.repeat(230) + ' end-of-section' : read
     if (prompt.includes('Your claimed read-only question: first-branch')) {
       if (!messages.some(item => item.role === 'tool'))
         return call('rereact_investigate', { question: 'second-branch' })
@@ -240,9 +418,15 @@ test('a peer can split a second time and pass the underlying source to its reque
     }
     return prompt.includes('intermediate-report') ? 'finished' : 'waiting'
   })
-  const result = await run('--parallel', '2')
+  const result = await run('--parallel', '2', '--compose')
   assert.equal(result.code, 0, result.stderr)
   assert.equal(result.result.text, 'finished', result.stderr + JSON.stringify(result.report))
+  assert.deepEqual(result.result.composition.issues, [])
+  assert.deepEqual(result.result.composition.sections.map(section => section.number), ['1', '1.1'])
+  assert.match(result.result.composition.sections[1].text, /end-of-section$/)
+  const leaf = requests.find(request => JSON.stringify(request.messages).includes('Your claimed read-only question: second-branch'))
+  assert.match(JSON.stringify(leaf.messages), /solve this fixture.*relatedQuestion.*first-branch/)
+  assert.ok(requests.every(request => !JSON.stringify(request.messages).includes('end-of-section')))
   assert.deepEqual(result.report.tasks.map(task => task.depth), [1, 2])
   assert.equal(result.report.tasks[0].sources[0].session, result.report.tasks[1].owner)
   assert.equal(result.report.deliveries, 2)
@@ -276,6 +460,60 @@ test('DSH edits a disposable copy, reruns a failed check, applies once and undoe
   assert.equal(readFileSync(path, 'utf8'), source)
 })
 
+test('comparison Web uses isolated stock and enhanced DSH with one backend', {
+  skip: !process.env.REREACT_BROWSER, timeout: 95000,
+}, async context => {
+  const { chromium } = await import('playwright-core')
+  const { cwd, home, url, requests } = await fixture(context, () => 'pair-ok')
+  const portServer = createServer()
+  await new Promise(resolve => portServer.listen(0, '127.0.0.1', resolve))
+  const port = String(portServer.address().port)
+  await new Promise(resolve => portServer.close(resolve))
+  const child = spawn(process.execPath, [cli, '--web', '--no-open', '--model', 'rereact', '--compare-port', port], {
+    cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
+    env: { ...process.env, REREACT_HOME: home, REREACT_API_KEY: 'offline', REREACT_BASE_URL: url,
+      REREACT_MODEL: 'fixture', REREACT_DEFAULT_PROVIDER: '', REREACT_DEFAULT_MODEL: '' },
+  })
+  let browser
+  try {
+    const addresses = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error('Missing paired DSH URLs')), 32000)
+      child.once('close', () => { clearTimeout(timer); reject(Error('DSH Web pair exited')) })
+      let output = ''
+      child.stdout.on('data', chunk => {
+        output += chunk
+        const urls = output.match(/http:\/\/127\.0\.0\.1:\d+\/\S+(?=\s)/g)
+        if (urls?.length === 2) { clearTimeout(timer); resolve(urls) }
+      })
+    })
+    browser = await chromium.launch({ channel: process.env.REREACT_BROWSER, headless: true })
+    for (const address of addresses) {
+      const native = new URL(address).port === port
+      const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1440, height: 900 } })
+      page.setDefaultTimeout(16000)
+      await page.goto(address).catch(() => { throw Error('Unable to access DSH') })
+      const button = name => page.getByRole('button', { name, exact: true })
+      await button('Continue').click()
+      await button(native ? 'Select model, current fixture' : /Select model, current rereact/).waitFor()
+      assert.match(await button('Choose workspace').innerText(), /repo/)
+      assert.equal(await button('Independent review').count(), native ? 0 : 1)
+      const panel = await page.evaluate(async () =>
+        (await fetch('/rereact/panel', { headers: { 'X-ReReAct': '1' } })).headers.get('content-type'))
+      assert.equal(Boolean(panel?.includes('application/json')), !native)
+      await page.locator('[contenteditable=true]').last().fill('Reply pair-ok')
+      await button('Send message').click()
+      await page.getByText('pair-ok', { exact: true }).first().waitFor()
+      assert.equal(requests.at(-1).model, 'fixture')
+      assert.equal(names(requests.at(-1)).includes('rereact_split'), !native)
+      await page.close()
+    }
+    assert.equal(requests.length, 2)
+  } finally {
+    await browser?.close()
+    stop(child)
+  }
+})
+
 test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
   skip: !process.env.REREACT_BROWSER, timeout: 150000,
 }, async context => {
@@ -287,8 +525,9 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
   let mode = 'investigate'
   let edits = 0
   const { cwd, home, url, path, requests } = await fixture(context, (messages, index) => {
-    if (mode === 'chat') return [split('read', 'edit', shell), read, edit, check][edits++] ?? 'chat-verified'
+    if (mode === 'chat') return [split('edit', shell), split('read', 'edit'), read, edit, check][edits++] ?? 'chat-verified'
     if (mode === 'followup') return JSON.stringify(messages).includes('chat-verified') ? 'chat-retained' : 'lost'
+    if (mode === 'switched') return 'chat-switched'
     if (mode === 'cancel-plan') {
       mode = 'wait-for-stop'
       return split('read', 'edit')
@@ -298,6 +537,13 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
       return nativePending.promise
     }
     if (mode === 'after-stop') return 'chat-reset'
+    if (mode === 'compact') {
+      if (summaryRequest(messages)) return 'Keep the original requirement and continue the fixture.'
+      if (messages.some(checkpoint)) return 'web-checkpoint-restored'
+      if (++edits > 60) return 'no checkpoint'
+      return call('read', { file_path: 'long.txt', offset: edits, limit: 150 })
+    }
+    if (mode === 'failure') return [split('read', shell), call('read', { file_path: 'missing.cjs' })][edits++] ?? 'chat-failed-step'
     if (mode === 'pause') {
       started.resolve()
       return pending.promise
@@ -315,10 +561,15 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     }
     return prompt.includes('peer-saw-41') ? '**confirmed**' : 'working'
   })
-  const child = spawn(process.execPath, [cli, '--web', '--no-open', '--model', 'fixture',
+  const envFile = join(cwd, '..', 'trusted.env')
+  writeFileSync(envFile, [
+    'REREACT_BASE_URL=' + url, 'REREACT_API_KEY=offline', 'REREACT_MODELS=fixture,secondary',
+    'QWEN_TOKEN_PLAN_BASE_URL=' + url, 'QWEN_TOKEN_PLAN_API_KEY=second-key',
+  ].join('\n'))
+  const child = spawn(process.execPath, [cli, '--web', '--no-open', '--env', envFile, '--model', 'fixture',
     '--edit', 'answer.cjs', '--check', 'node check.cjs'], {
     cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
-    env: { ...process.env, REREACT_HOME: home, REREACT_BASE_URL: url, REREACT_API_KEY: 'offline' },
+    env: { ...process.env, REREACT_HOME: home, REREACT_MODEL: '', REREACT_DEFAULT_PROVIDER: '', REREACT_DEFAULT_MODEL: '' },
   })
   let browser
   const done = new Promise(resolve => child.once('close', resolve))
@@ -343,23 +594,37 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     await button('Continue').click()
     await button('Select model, current fixture').waitFor()
     assert.match(await button('Choose workspace').innerText(), /repo/)
-    await button('ReReAct').click()
+    await button('Select model, current fixture').click()
+    await page.getByRole('menu').getByText('fixture', { exact: true }).click()
+    await page.getByRole('menuitemradio', { name: 'secondary', exact: true }).click()
+    await button('Select model, current secondary').waitFor()
+    const draft = page.locator('[contenteditable=true]').last()
+    await draft.fill('Keep this draft')
+    await button('Independent review').click()
     const panel = page.locator('[data-rereact]')
     const state = value => panel.getByRole('status').locator('[data-phase="' + value + '"]').waitFor()
     const task = panel.getByRole('textbox', { name: 'Task' })
+    const picker = panel.getByRole('combobox', { name: 'Review model' })
+    await picker.selectOption('qwen-token-plan/qwen3.6-flash')
     await button('Trace in parallel').click()
     assert.ok((await task.inputValue()).includes('rereact_investigate'))
     await task.press('Control+Enter')
     await state('read-only')
+    assert.ok(requests.length && requests.every(request => request.model === 'qwen3.6-flash'))
     await panel.getByText('confirmed', { exact: true }).waitFor()
     await panel.locator('summary').filter({ hasText: 'Sources' }).click()
-    await panel.getByText('peer-saw-41').waitFor()
+    await panel.getByText('peer-saw-41').last().waitFor()
+    await panel.getByText('Full response by section').click()
+    await panel.getByText('peer-saw-41').first().waitFor()
+    await panel.getByText('Full response by section').click()
     if (process.env.REREACT_SCREENSHOT) await page.screenshot({ path: process.env.REREACT_SCREENSHOT })
     await button('Resume').click()
+    assert.ok(await picker.isDisabled())
     mode = 'resume'
     await task.fill('recall')
     await button('Continue').click()
     await panel.getByText('retained').waitFor()
+    await picker.selectOption('rereact-gateway/fixture')
     mode = 'pause'
     await task.fill('pause')
     await button('Run').click()
@@ -388,39 +653,104 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     await state('reverted')
     assert.equal(readFileSync(path, 'utf8'), source)
     await page.setViewportSize({ width: 420, height: 800 })
-    await panel.getByRole('combobox').selectOption({ index: 3 })
+    await panel.getByRole('combobox', { name: 'Run history' }).selectOption({ index: 3 })
     await state('read-only')
     assert.ok(await panel.evaluate(node => node.scrollWidth <= node.clientWidth))
     await page.setViewportSize({ width: 1440, height: 900 })
-    await button('New session').first().click()
+    await page.keyboard.press('Escape')
+    await panel.waitFor({ state: 'hidden' })
+    assert.equal(await draft.innerText(), 'Keep this draft')
     mode = 'chat'
     edits = 0
-    const composer = page.getByRole('textbox', { name: /Describe what you want/ })
+    const composer = draft
     await composer.fill('Fix the failing check')
     await button('Send message').click()
     await page.getByText('chat-verified', { exact: true }).first().waitFor()
+    assert.equal(requests.at(-1).model, 'secondary')
     assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
     assert.deepEqual(names(requests.at(-4)).filter(tool => tool !== 'cua_run_code'), ['read', 'rereact_split'])
-    assert.match(JSON.stringify(requests.at(-1).messages.at(-1)), /Plan actions exhausted/)
+    assert.doesNotMatch(JSON.stringify(requests.at(-1).messages), /Plan actions exhausted|Focused step at depth/)
+    const idle = () => button('Stop generating').waitFor({ state: 'hidden' })
+    await idle()
+    const tree = page.locator('[data-rereact-turn]:not(.rr-tree-live)').first()
+    await tree.locator('summary').click({ timeout: 6000 })
+    assert.equal(await tree.locator('li li').count(), 2)
+    assert.equal(await tree.locator('[data-phase="completed"]').count(), 4)
+    assert.match(await tree.locator('summary').innerText(), /3 \/ 3/)
+    if (process.env.REREACT_TREE_SCREENSHOT) await page.screenshot({ path: process.env.REREACT_TREE_SCREENSHOT })
     await page.reload()
     mode = 'followup'
     await page.getByText('chat-verified', { exact: true }).first().waitFor()
+    await tree.locator('summary').click()
+    assert.equal(await tree.locator('li li').count(), 2)
     await page.getByRole('textbox').last().fill('Recall the result')
     await button('Send message').click()
     await page.getByText('chat-retained', { exact: true }).first().waitFor()
+    await idle()
+    await page.getByText('Fix the failing check', { exact: true }).first().waitFor()
+    await page.getByText('Recall the result', { exact: true }).first().waitFor()
+    assert.equal(await page.locator('[data-rereact-turn]').count(), 1)
+    if (process.env.REREACT_TREE_SCREENSHOT) await page.screenshot({ path: process.env.REREACT_TREE_SCREENSHOT + '.followup.png' })
+    assert.equal(requests.at(-1).model, 'secondary')
+    await button('Select model, current secondary').click()
+    await page.getByRole('menu').getByText('secondary', { exact: true }).click()
+    await page.getByRole('menuitemradio', { name: 'fixture', exact: true }).click()
+    await button('Select model, current fixture').waitFor()
+    mode = 'switched'
+    await page.getByRole('textbox').last().fill('Use the original value only, no edits')
+    await button('Send message').click()
+    await page.getByText('chat-switched', { exact: true }).first().waitFor()
+    await idle()
+    const switched = requests.at(-1)
+    assert.equal(switched.model, 'fixture')
+    assert.match(JSON.stringify(switched.messages), /Fix the failing check.*module.exports.*chat-verified.*Recall the result.*chat-retained.*Use the original value only/)
     mode = 'cancel-plan'
     const followup = page.getByRole('textbox').last()
     await followup.fill('Start another change')
     await button('Send message').click()
     await nativeStarted.promise
+    await page.locator('.rr-tree-live summary').click({ timeout: 6000 })
+    await page.locator('.rr-tree-live [data-phase="focused"]').waitFor()
     assert.ok(!names(requests.at(-1)).includes('edit'))
-    await page.getByRole('button', { name: /^Stop/i }).first().click()
+    await button('Stop generating').click()
     nativePending.resolve('late')
+    await idle()
+    await page.locator('.rr-tree-live').waitFor({ state: 'hidden' })
+    const stopped = page.locator('[data-rereact-turn]').last()
+    await stopped.locator('summary').filter({ hasText: 'Incomplete' }).click({ timeout: 5000 })
+    assert.equal(await stopped.locator('[data-phase="stopped"]').count(), 2)
     mode = 'after-stop'
     await followup.fill('Check the session after cancellation')
     await button('Send message').click()
     await page.getByText('chat-reset', { exact: true }).first().waitFor()
     assert.ok(names(requests.at(-1)).includes('edit'))
+    await idle()
+    mode = 'failure'
+    edits = 0
+    await followup.fill('Inspect the missing file')
+    await button('Send message').click()
+    await page.getByText('chat-failed-step', { exact: true }).first().waitFor()
+    await idle()
+    const failed = page.locator('[data-rereact-turn]').last()
+    await failed.locator('summary').filter({ hasText: 'Failed step' }).click({ timeout: 5000 })
+    assert.equal(await failed.locator('[data-phase="failed"]').count(), 1)
+    assert.equal(await failed.locator('[data-phase="skipped"]').count(), 1)
+    await page.setViewportSize({ width: 420, height: 800 })
+    assert.ok(await failed.evaluate(node => node.scrollWidth <= node.clientWidth))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await button('New session').first().click()
+    await page.locator('[data-rereact-turn]').first().waitFor({ state: 'hidden' })
+    await page.getByText('Fixture session', { exact: true }).first().click()
+    await page.getByText('chat-failed-step', { exact: true }).first().waitFor()
+    await page.locator('[data-rereact-turn] summary').filter({ hasText: 'Failed step' }).waitFor()
+    mode = 'compact'
+    edits = 0
+    writeFileSync(join(cwd, 'long.txt'), Array.from({ length: 210 }, (_, index) => index + ' 0+1'.repeat(10)).join('\n'))
+    await page.getByRole('textbox').last().fill('Continue across compaction')
+    await button('Send message').click()
+    await page.getByText('web-checkpoint-restored', { exact: true }).first().waitFor({ timeout: 45000 })
+    assert.ok(requests.at(-1).messages.some(checkpoint))
+    await idle()
     assert.deepEqual(errors, [])
   } finally {
     pending.resolve('late')
@@ -440,6 +770,7 @@ test('denied shell and edits cannot turn an unsuccessful check into a patch', as
   })
   const result = await run('--edit', 'answer.cjs', '--check', 'node check.cjs')
   assert.notEqual(result.code, 0)
+  assert.ok(result.report, result.stderr)
   assert.equal(result.report.status, 'failed', result.stderr)
   assert.equal(result.report.edits.length, 0)
   assert.ok(JSON.stringify(requests[1].messages).includes('Only approved ReReAct tools'))
