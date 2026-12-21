@@ -50,7 +50,8 @@ export function panel(config, run = execute) {
     const row = id ? history.find(entry => entry.id === id) : history[0]
     if (id && !row) throw Error('unknown')
     const state = {
-      workspace: basename(root), model: model ?? 'DSH', strategy: config.strategy ?? 'auto', limits, single: Boolean(config.single),
+      workspace: basename(root), model: model ?? 'DSH', strategy: config.strategy ?? 'auto',
+      guided: Boolean(config.guided), local: Boolean(config.local), limits, single: Boolean(config.single),
       editable, checkId, busy: active?.id, history: history.map(({ id, task, status, started }) =>
         ({ id, title: task.slice(0, 72), status, started })),
     }
@@ -97,7 +98,7 @@ export function panel(config, run = execute) {
       single: Boolean(config.single || input.single), write: Boolean(input.write),
       model: model ?? 'DSH', check: input.write ? check : undefined,
     }
-    const values = { calls: row.calls, parallel: row.parallel, single: row.single, model,
+    const values = { calls: row.calls, parallel: row.parallel, single: row.single, model, local: Boolean(config.local),
       check: row.check, edit: row.write ? editable : [], resume: previous?.session }
     const controller = new AbortController()
     history.unshift(row)

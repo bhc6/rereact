@@ -1,6 +1,6 @@
 {
   "name": "rereact-dsh-native",
-  "version": "0.2.0-rc.2",
+  "version": "0.2.0-rc.3",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/bhc6/rereact.git",
@@ -40,6 +40,8 @@
   "files": [
     "cli.mjs",
     "agent.mjs",
+    "choices.mjs",
+    "local.mjs",
     "web.mjs",
     "client.js",
     "plugin.mjs",

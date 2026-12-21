@@ -225,7 +225,9 @@ window.__ModuleLoader__.load({
         error && el('div', { role: 'alert' }, error),
         !state && !error && muted(label('Connecting…', '正在连接…')),
         state && el('div', { className: 'rr-stack' },
-          el('strong', null, label('Standard chat', '普通对话'), ' · ', state.strategy),
+          el('strong', null, label('Standard chat', '普通对话'), ' · ', state.strategy,
+            state.local && label(' · Local GPU', ' · 本地 GPU'),
+            state.guided && label(' · Guided (experimental)', ' · 引导模式（实验）')),
           muted(full ? label('Use New session to code with DSH workspace permissions. This form runs a separate review in the launcher workspace.',
             '新建会话即可按 DSH 工作区权限编程。下方表单用于单独复核启动目录中的任务。')
             : label('Chat uses DSH permissions. The review settings below only apply to this form.',

@@ -7,7 +7,7 @@ ReReAct extends the coding loop in DeepSeek Harness 0.3.0-rc.4. Use the standard
 Use Git, Chrome or another current browser, and Node 24.22.3 or a compatible release listed in `package.json`. To install from a locally packed release candidate in an empty directory, run the following commands with the actual path to the tarball.
 
 ```sh
-npm install --ignore-scripts /path/to/rereact-dsh-native-0.2.0-rc.2.tgz
+npm install --ignore-scripts /path/to/rereact-dsh-native-0.2.0-rc.3.tgz
 npx --no-install rereact-dsh --help
 npx --no-install rereact-dsh --web --cwd /path/to/project
 ```
@@ -24,6 +24,15 @@ node cli.mjs --cwd ../project --agent "Fix the failing tests and verify the chan
 
 Set `DEEPSEEK_API_KEY` for the default DSH route. For a compatible chat-completions endpoint supporting streaming and tool calls, supply `REREACT_BASE_URL` and `REREACT_API_KEY` with `--model ID`. The Qwen token-plan pair `QWEN_TOKEN_PLAN_BASE_URL` and `QWEN_TOKEN_PLAN_API_KEY` also works. `--env FILE` reads these variables from a trusted file. Choose a provider permitted to see the task, workspace content, check output and session history. One custom route is configured with a 65,536 token context and a 4,096 token output limit. Check your endpoint's capacity.
 
+For a local GGUF model, install a trusted node-llama-cpp runtime beside the model and use the loop through the same DSH launcher.
+
+    node cli.mjs --cwd ../project --gguf ../local-llm/Qwen3-0.6B-Q8_0.gguf \
+      --runtime ../local-llm --agent "Inspect this project"
+    node cli.mjs --cwd ../project --gguf ../local-llm/Qwen3-0.6B-Q8_0.gguf \
+      --runtime ../local-llm --agent --strategy native "Fix the failing tests"
+
+Local auto and atomic sessions enable the grounded action menu by default. It keeps ordinary questions direct, constrains paths to observed files, and can recursively focus one native tool at a time. The --guided flag makes that choice explicit. Native is the unmodified DSH model loop. Local inference is one GPU sequence with a bounded queue. Requests stay on IPv4 loopback and use a generated bearer token. The local result report never upgrades an edit or a command into a claim of correctness.
+
 ## Standard coding
 
 Start without a task to open DSH Web. In a fresh profile the launcher seeds the first workspace from the current directory or `--cwd`. Existing DSH workspaces and sessions retain their settings. Check the project, model and access mode in the composer before sending. The standard chat and `--agent` can **edit the real workspace**. Run them only in trusted projects. A stop cancels further work and leaves any completed edits in place.
@@ -38,6 +47,7 @@ node cli.mjs --cwd ../project --web --strategy native
 - `auto` keeps ordinary batches. The model can call `rereact_split` with ordered goals and tool names. Each next action can expand recursively. A completed branch returns to its siblings. A failed action discards dependent steps. Two consecutive failed calls or three repeated identical results can focus one diagnostic step, at most twice per turn. No diagnostic executes without a model call.
 - `atomic` allows one direct tool call per model step, even outside a plan. A shell command or composite tool can still do multiple things. `native` omits the extension from standard chat and the headless loop. The Web review panel stays available.
 - The planning tool accepts up to eight steps at once, six levels, and 48 planned actions per turn. Empty steps clear a plan. These bounds apply to planning. Normal coding relies on DSH limits. DSH retains approval decisions and sandboxing. A successful tool response does not establish correctness.
+- Grounded local mode accepts complete file snapshots only after a successful read. It rejects stale or unchanged replacements, refuses to invent paths, and reports failed commands and incomplete output. This improves tool discipline for small models but does not guarantee a correct patch.
 - Headless defaults to `workspace-write` and `ask`. Operations requiring an unavailable approval channel may fail. Use Web for interactive approval. With `--agent --json`, stdout is DSH JSON Lines, including a final event with a session ID. Resume within the same interface, directory and state home. Only the conversation persists across turns. In-memory plans expire on turn end or cancellation.
 
 ## Reviewed runs
