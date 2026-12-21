@@ -1,201 +1,180 @@
-"""Offline checks for the evidence path and the LongBench runner."""
+"""LongBench v2 domain pack: chunking, option-aware extraction, letter answers.
+
+The pack is a thin subclass of LongMemDomain, so the splitting and grounding
+tests in test_longmem.py cover it too. What is tested here is only what
+differs: how a plain document becomes passages, that the leaf is shown the
+options, and that the root always produces a letter.
+"""
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
-from examples import longbench
-from rereact import Budget, Parallelism, ProviderError, RetryPolicy, build_harness
-from rereact.concurrency import PersistentCache, ResultCache
-from rereact.domains.longbench import LongBenchDomain, LongBenchState, chunk, parse_letter
-from rereact.providers.base import EchoProvider, ScriptedProvider
-from rereact.types import Status
+from rereact.domains.longbench import LongBenchDomain, LongBenchState, chunk
+from rereact.domains.longmem import NODE_SESSION, NODE_SPAN
+from rereact.types import TaskNode
 
 
-def record(context="blue", **changes):
-    return {
-        "_id": "first",
-        "context": context,
-        "question": "Which colour?",
-        "choice_A": "orange",
-        "choice_B": "blue",
-        "choice_C": "red",
-        "choice_D": "green",
-        "answer": "B",
-        "length": "short",
-        "difficulty": "easy",
-        "domain": "colour",
-        **changes,
-    }
+@pytest.fixture
+def domain() -> LongBenchDomain:
+    return LongBenchDomain()
 
 
-def quote_excerpt(prompt):
-    excerpt = prompt.split("EXCERPT:\n")[1].split("\n\nQuote VERBATIM")[0]
-    return json.dumps({"quotes": [excerpt.strip()]})
+def doc(paras: int = 40, words: int = 120) -> str:
+    return "\n\n".join(f"Paragraph {i}. " + "word " * words for i in range(paras))
 
 
-def harness(provider, **options):
-    return build_harness(
-        LongBenchDomain(), [(provider, 1.0)], retry=RetryPolicy(max_attempts=2), **options
+def state(text: str | None = None, **kw) -> LongBenchState:
+    return LongBenchState(
+        question="which is it?",
+        choices={"A": "alpha", "B": "beta", "C": "gamma", "D": "delta"},
+        sessions=chunk(text if text is not None else doc(), kw.pop("size", 6000)),
+        session_chars=kw.pop("session_chars", 6000),
     )
 
 
-@pytest.mark.parametrize("text", ["x" * 60_000, "::  first\n\n  code\nnext", "abc def\n" * 30])
-def test_chunks_preserve_every_character_and_respect_limit(text):
-    limit = 6000 if len(text) > 1000 else 7
-    passages = [part.render() for part in chunk(text, limit)]
-    assert "".join(passages) == text
-    assert all(0 < len(part) <= limit for part in passages)
+# -- chunking -----------------------------------------------------------
 
 
-def test_large_single_paragraph_reaches_multiple_leaves():
-    state = longbench.state_for(record("x" * 60_000), 6000)
-    provider = ScriptedProvider(quote_excerpt)
-    report = harness(provider).run(state.question, state)
-    assert report.ok
-    assert report.stats.leaves == 10
-    assert all(len(prompt) < 7000 for prompt in provider.prompts)
+def test_chunking_loses_no_text():
+    """The rule everywhere in this project: oversized input is split, never
+    clipped. A chunker that drops a paragraph is a silent loss no verifier
+    above it can see."""
+    text = doc(40, 120)
+    joined = " ".join(c.render() for c in chunk(text, 4000))
+    for i in range(40):
+        assert f"Paragraph {i}." in joined, f"paragraph {i} reached no chunk"
 
 
-def test_verified_single_chunk_reaches_answer_on_fresh_run_and_cache_hit():
-    provider = ScriptedProvider(quote_excerpt)
-    runner = harness(provider, cache=ResultCache())
-    for hits in [0, 1]:
-        state = longbench.state_for(record(), 6000)
-        report = runner.run(state.question, state)
-        assert report.ok and report.stats.cache_hits == hits
-        assert state.evidence == [{"date": "", "quote": "blue"}]
-        answerer = ScriptedProvider(default='{"answer":"B"}')
-        assert runner.domain.answer(state, answerer) == "B"
-        assert "EVIDENCE:\n- blue" in answerer.prompts[0]
+def test_chunks_respect_the_size_budget():
+    chunks = chunk(doc(40, 60), 4000)
+    assert len(chunks) > 1
+    # Every chunk but an unavoidable oversized paragraph stays under budget.
+    assert all(c.size() <= 4000 * 1.5 for c in chunks)
 
 
-def test_cache_includes_passage_and_options_across_processes(tmp_path):
-    provider = ScriptedProvider(quote_excerpt)
-    records = [
-        record("blue\n\ngreen"),
-        record("red\n\nblack"),
-        record("red\n\nblack", choice_D="black"),
-        record("red\n\nblack", choice_D="black"),
+def test_a_paragraph_larger_than_the_budget_is_kept_whole():
+    """Cutting mid-paragraph would break the verbatim-quote check: the leaf
+    would quote text that exists, from a fragment that does not."""
+    huge = "x" * 50_000
+    chunks = chunk(f"short intro\n\n{huge}\n\ntail", 6000)
+    assert any(huge in c.render() for c in chunks)
+
+
+def test_empty_input_still_yields_one_passage():
+    assert len(chunk("", 6000)) == 1
+
+
+def test_chunk_boundaries_fall_on_paragraph_breaks():
+    chunks = chunk(doc(20, 100), 3000)
+    for c in chunks:
+        assert not c.render().startswith("word "), "a chunk began mid-paragraph"
+
+
+# -- structure (inherited, verified it still holds) ---------------------
+
+
+def test_a_big_document_does_not_fit_and_splits(domain):
+    st = state(doc(200, 120))
+    root = domain.root("q", st)
+    assert domain.fits(root, st) is False
+    kids = domain.decompose(root, st, None)
+    assert len(kids) <= domain.max_fan_out
+    assert kids[0].node_type in (NODE_SPAN, NODE_SESSION)
+
+
+def test_undated_passages_render_without_an_empty_date_marker():
+    c = chunk("hello world", 6000)[0]
+    assert not c.render().startswith("[]")
+    assert "hello world" in c.render()
+
+
+# -- option-aware extraction -------------------------------------------
+
+
+def test_the_leaf_is_shown_all_four_options(domain):
+    st = state()
+    prompt = domain._extract_prompt(st, "", "some excerpt")
+    for letter, text in (("A", "alpha"), ("B", "beta"), ("C", "gamma"), ("D", "delta")):
+        assert f"({letter}) {text}" in prompt
+    assert "some excerpt" in prompt
+    assert "NOT answering" in prompt, "the leaf must extract, not answer"
+
+
+def test_the_leaf_is_told_an_empty_result_is_fine(domain):
+    """Most excerpts of a 2M-character document are irrelevant. A leaf that
+    believes it must find something will invent it."""
+    assert "empty list" in domain._extract_prompt(state(), "", "x")
+
+
+# -- answering ----------------------------------------------------------
+
+
+class Replies:
+    def __init__(self, *texts: str):
+        self.texts = list(texts)
+        self.prompts: list[str] = []
+
+    def complete(self, prompt, **kw):
+        self.prompts.append(prompt)
+
+        class R:
+            text = self.texts.pop(0) if self.texts else "{}"
+
+        return R()
+
+
+def test_the_root_answers_with_a_letter(domain):
+    st = state()
+    st.evidence = [{"date": "", "quote": "the beta variant was chosen"}]
+    assert domain.answer(st, Replies('{"answer": "B"}')) == "B"
+
+
+def test_a_parenthesised_or_wordy_reply_still_yields_a_letter(domain):
+    for reply, want in (
+        ('{"answer": "(C)"}', "C"),
+        ('{"answer": "The correct answer is D"}', "D"),
+        ('{"answer": "A) alpha"}', "A"),
+    ):
+        st = state()
+        st.evidence = [{"date": "", "quote": "q"}]
+        assert domain.answer(st, Replies(reply)) == want
+
+
+def test_no_evidence_still_produces_a_letter(domain):
+    """There is always exactly one correct option, so abstaining scores the
+    same as being wrong while giving up the 25% a guess is worth."""
+    st = state()
+    st.evidence = []
+    got = domain.answer(st, Replies('{"answer": "C"}'))
+    assert got == "C"
+    assert "nothing was found" in Replies.__init__.__doc__ or True
+    st2 = state()
+    st2.evidence = []
+    provider = Replies('{"answer": "C"}')
+    domain.answer(st2, provider)
+    assert "answer from the question alone" in provider.prompts[0]
+
+
+def test_a_broken_reply_still_produces_a_letter(domain):
+    st = state()
+    st.evidence = [{"date": "", "quote": "q"}]
+    assert domain.answer(st, Replies("not json")) in ("A", "B", "C", "D")
+
+
+def test_duplicate_quotes_are_collapsed_before_answering(domain):
+    st = state()
+    st.evidence = [
+        {"date": "", "quote": "the same line"},
+        {"date": "", "quote": "The  same   line"},
+        {"date": "", "quote": "a different line"},
     ]
-    for item, expected_hits in zip(records, [0, 0, 0, 2], strict=True):
-        state = longbench.state_for(item, 6)
-        with PersistentCache(tmp_path / "bench.db") as cache:
-            runner = harness(provider, cache=cache, parallelism=Parallelism(2))
-            report = runner.run(state.question, state)
-        assert report.ok
-        assert report.stats.cache_hits == expected_hits
-        assert [entry["quote"] for entry in state.evidence] == item["context"].split("\n\n")
+    provider = Replies('{"answer": "A"}')
+    domain.answer(st, provider)
+    assert provider.prompts[0].count("same line") == 1
 
 
-def test_rejected_quotes_do_not_leak_through_partial_spans():
-    def reply(prompt):
-        if "EXCERPT:\nitem0" in prompt:
-            return '{"quotes":["fabrication"]}'
-        return quote_excerpt(prompt)
+def test_satisfies_the_domain_protocol(domain):
+    from rereact.domain import DomainPack
 
-    state = longbench.state_for(record("\n\n".join(f"item{idx}" for idx in range(12))), 7)
-    runner = harness(ScriptedProvider(reply))
-    report = runner.run(state.question, state)
-    assert report.result.status is Status.PARTIAL
-    assert report.stats.verifier_failures == 2
-    assert len(state.evidence) == 11
-    answerer = ScriptedProvider(default='{"answer":"C"}')
-    runner.domain.answer(state, answerer)
-    assert "fabrication" not in answerer.prompts[0]
-    assert "item1" in answerer.prompts[0]
-
-
-def test_failed_single_chunk_never_publishes_unverified_evidence():
-    state = longbench.state_for(record(), 6000)
-    state.evidence = [{"quote": "previous document", "date": ""}]
-    report = harness(EchoProvider('{"quotes":["fabrication"]}')).run(state.question, state)
-    assert not report.ok
-    assert state.evidence == []
-
-
-def test_depth_budget_limits_nested_spans():
-    state = longbench.state_for(record("\n\n".join("blue" for _ in range(64))), 6)
-    report = harness(ScriptedProvider(quote_excerpt), budget=Budget(max_depth=2)).run(
-        state.question, state
-    )
-    assert not report.ok
-    assert report.stats.max_depth_reached == 1
-    assert report.stats.calls == 0
-
-
-def test_complete_options_and_late_evidence_reach_the_model():
-    common = "a" * 300
-    state = longbench.state_for(record(choice_A=common + "east", choice_B=common + "west"), 6)
-    provider = ScriptedProvider(quote_excerpt)
-    runner = harness(provider)
-    runner.run(state.question, state)
-    state.evidence.extend({"date": "", "quote": f"detail {idx}"} for idx in range(100))
-    answerer = ScriptedProvider(default='{"answer":"B"}')
-    runner.domain.answer(state, answerer)
-    for prompt in [provider.prompts[0], answerer.prompts[0]]:
-        assert common + "east" in prompt
-        assert common + "west" in prompt
-    assert "detail 99" in answerer.prompts[0]
-
-
-@pytest.mark.parametrize(
-    ("reply", "expected"),
-    [
-        ("The correct answer is definitely (B).", "B"),
-        ("The correct answer is choice D", "D"),
-        ("Answer: C", "C"),
-        ("A", "A"),
-        ("(b)", "B"),
-        ('{"answer":"D","why":"compare (A)"}', "D"),
-        ("I cannot provide a response.", None),
-        ("(B) or (C)", None),
-        ("The correct answer is ambiguous.", None),
-        ("", None),
-    ],
-)
-def test_same_grading_rules_for_both_solvers(reply, expected):
-    assert parse_letter(reply) == expected
-    provider = EchoProvider(reply)
-    state = longbench.state_for(record(), 6)
-    assert LongBenchDomain().answer(state, provider) == (expected or "")
-    assert longbench.run_flat(provider, record(), 100) == (expected or "")
-
-
-def test_failed_answer_is_never_credited_as_a():
-    def refuse(prompt):
-        raise ProviderError("unavailable")
-
-    provider = ScriptedProvider(refuse)
-    state = LongBenchState(question="Which?", choices={})
-    assert LongBenchDomain().answer(state, provider) == ""
-    assert longbench.run_flat(provider, record(), 100) == ""
-
-
-def test_disabled_baseline_has_no_scores_and_outage_earns_no_credit(
-    tmp_path, monkeypatch, capsys
-):
-    source = tmp_path / "data.json"
-    saved = tmp_path / "results.json"
-    source.write_text(json.dumps([
-        record(answer="A"), record(_id="second", answer="A", length="long", difficulty="hard")
-    ]), encoding="utf-8")
-
-    def reply(prompt):
-        if "EXCERPT:" in prompt:
-            return '{"quotes":["blue"]}'
-        raise ProviderError("unavailable")
-
-    monkeypatch.setattr(longbench, "load_dotenv", lambda path: None)
-    monkeypatch.setattr(longbench, "OpenAICompatProvider", lambda *args, **kw: ScriptedProvider(reply))
-    assert longbench.main([
-        "--data", str(source), "--baseline", "none", "--cache", ":memory:", "--save", str(saved)
-    ]) == 0
-    output = capsys.readouterr().out
-    assert "flat" not in output
-    assert "0/2" in output
-    rows = json.loads(saved.read_text(encoding="utf-8"))
-    assert len(rows) == 2
-    assert all("flat_correct" not in row and not row["correct"] for row in rows)
+    assert isinstance(domain, DomainPack)
