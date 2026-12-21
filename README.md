@@ -51,12 +51,37 @@ pip install -e ".[dev]"
 
 ## Coding with DeepSeek Harness
 
+The [native headless preview](native/README.md) runs the official DSH loop
+with a ReReAct Cordis plugin. Investigators can claim and split read-only
+work on a shared board. The plugin delivers source references between steps
+and limits model requests across sessions. Edits run on a disposable copy
+of tracked files. Review a checked patch before applying it.
+
+```sh
+cd native
+npm ci --ignore-scripts
+node cli.mjs --help
+node cli.mjs --cwd ../project "Explain the entry points"
+```
+
+Use Node 24.22.3 and set `DEEPSEEK_API_KEY` or configure a compatible
+provider as described in the [CLI guide](native/README.md). See the
+[integration notes](docs/dsh-integration.zh.md) for verification boundaries
+and [local GPU results](docs/local-gpu.zh.md) for a separate 0.6B experiment
+using the Python research harness. The preview targets trusted repositories
+and one headless root per process. Cross-platform production qualification
+is still pending.
+
+### Experimental Python adapter
+
 The experimental `rereact code` command runs one task from a checkout. ReReAct
 owns model turns, parallel reads, ordered edits, budgets and the final check.
-It composes DeepSeek Harness's Cordis plugins for the tool runtime, local
-filesystem and string replacement editor, leaving out the stock agent loop.
-This entry point runs independently of the DSH terminal UI. It does not
-install a replacement factory into an existing DSH session.
+Each invocation starts one Node process and registers ReReAct's agent factory
+with DeepSeek Harness (DSH). The DSH session records the task, model replies,
+paired tool calls and results, delayed views and checks. The agent uses the
+native DSH inbox, tool runtime, local filesystem and string replacement editor.
+The session lives in memory and ends with the process. It runs independently
+of the DSH terminal UI.
 
 Use Python 3.10+ and Node.js 22+. From the repository root after the editable
 install, run the following commands. The Node dependencies are optional for
@@ -79,10 +104,18 @@ output. Use a provider and checkout you trust.
 - Editor access starts read-only. `--write` allows direct creates and exact
   replacements without further prompts. Edits remain on disk after failure.
   Review the diff and untracked files before committing.
-- Independent views can overlap up to `--workers` (default 4). Each action
-  runs in a fresh Node process. Writes wait for previous reads and run in order.
-  A failed action stops dependent actions in that batch. Existing files need
-  a current view before replacement.
+- Independent views can overlap up to `--workers` (default 4). In a read-only
+  batch the scheduler waits up to 50 ms after the first result for the rest.
+  If at least three model calls remain, the model can use early results to
+  start another read while slower views finish. Delayed results enter the
+  next step through the inbox. Edits and final answers proposed during that
+  overlap are skipped until the model has seen the remaining results.
+  Use `--workers 1` for sequential execution.
+- Writes run in order. A failed action stops dependent actions in that batch.
+  Existing files need a current view before replacement. Each prompt includes
+  the task and up to 32,000 characters of observations and feedback. After
+  an edit, the scheduler removes older views of that file. Older observations
+  may be reduced to metadata or omitted. A new view can request a line range.
 - `--check` takes the rest of the command line as a fixed argument vector.
   It executes with the user's permissions in the workspace, including in
   read-only mode. The check may execute edited code. There is no OS sandbox.
@@ -90,8 +123,10 @@ output. Use a provider and checkout you trust.
   arbitrary shell command.
 - A failing check is fed back for correction within `--steps` (default 16
   model calls). Without a check the CLI labels the result unverified.
-  Context is limited to the task and recent observations. This first version
-  has no persistent sessions or cross-branch evidence delivery.
+  The check's exit status determines verification. The model summary may be
+  inaccurate. Inspect the workspace diff before accepting changes.
+- The current scheduler overlaps file reads with a single model conversation.
+  It does not yet coordinate independent model peers or resume across runs.
 
 ## Run the offline demo
 

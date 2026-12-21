@@ -139,10 +139,18 @@ class CodingAgent {
     this.active.add(work)
     try {
       entry.result = await work
+      if (this.deferred.has(id)) this.relay(entry)
       return entry.result
     } finally {
       this.active.delete(work)
     }
+  }
+
+  relay({ callId, args, result }) {
+    this.inject(createUserMessage({
+      source: { kind: 'plugin', plugin: 'rereact', form: 'relay' },
+      content: content(JSON.stringify({ callId, path: args.path, ...result })),
+    }))
   }
 
   closeStep(pending = []) {
@@ -169,16 +177,17 @@ class CodingAgent {
     for (const callId of delivered) {
       const entry = this.deferred.get(callId)
       if (!entry?.result) throw new Error('Missing deferred view')
-      this.inject(createUserMessage({
-        source: { kind: 'plugin', plugin: 'rereact', form: 'relay' },
-        content: content(JSON.stringify({ callId, path: entry.args.path, ...entry.result })),
-      }))
       this.deferred.delete(callId)
     }
     if (feedback) this.inject(createUserMessage({
       source: { kind: 'plugin', plugin: 'rereact', form: 'instructions' }, content: content(feedback),
     }))
-    return this.openStep()
+    const messages = this.openStep()
+    for (const callId of pending) {
+      const entry = this.deferred.get(callId)
+      if (entry?.result) this.relay(entry)
+    }
+    return messages
   }
 
   finish(reason, check) {

@@ -174,12 +174,22 @@ class DshEditor:
 
     def advance(
         self, pending: list[str], delivered: list[str], feedback: str, *, check_failed=False
-    ) -> str:
+    ) -> tuple[str, dict[str, Verdict]]:
         messages = self._host.request(
-            "advance", pending=pending, delivered=delivered, feedback=feedback,
+            "advance",
+            pending=pending,
+            delivered=delivered,
+            feedback=feedback,
             check={"ok": False} if check_failed else None,
         )
-        return messages[-1] if feedback else ""
+        notice = messages.pop() if feedback else ""
+        relays = {}
+        for message in messages:
+            result = json.loads(message)
+            relays[result["callId"]] = self._verdict(result)
+        if set(relays) != set(delivered):
+            raise RuntimeError("DSH delivered an unexpected set of views")
+        return notice, relays
 
     def finish(self, verified: bool) -> None:
         self._host.request("finish", check={"ok": True} if verified else None)
@@ -196,6 +206,10 @@ class DshEditor:
             reply = self._host.request("edit", args=dict(call.arguments), name=call.name)
         else:
             reply = self._host.request("execute", callId=call_id)
+        return self._verdict(reply)
+
+    @staticmethod
+    def _verdict(reply: dict) -> Verdict:
         if not reply["ok"]:
             return Verdict.failed(reply["text"])
         version = reply.get("version")

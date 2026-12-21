@@ -184,6 +184,16 @@ def cmd_bench(args: argparse.Namespace) -> int:
 
 
 def _write_code_output(text: str, stream: TextIO) -> None:
+    if (
+        os.name == "nt"
+        and not stream.isatty()
+        and not os.getenv("PYTHONIOENCODING")
+        and hasattr(stream, "buffer")
+    ):
+        stream.flush()
+        stream.buffer.write((text + "\n").encode("utf-8", "backslashreplace"))
+        stream.buffer.flush()
+        return
     try:
         print(text, file=stream, flush=True)
     except UnicodeEncodeError as error:
@@ -239,7 +249,7 @@ def cmd_code(args: argparse.Namespace) -> int:
         return 1
     _write_code_output(result.summary, sys.stdout)
     verification = "check passed" if result.verified else "unverified (no --check)"
-    notify(f"{result.calls} model calls, {len(result.edited)} edited files, {verification}")
+    notify(f"{result.calls} model calls, files edited {len(result.edited)}, {verification}")
     return 0
 
 

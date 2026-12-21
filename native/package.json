@@ -1,0 +1,29 @@
+{
+  "name": "rereact-dsh-native",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ReReAct scheduling for the official DeepSeek Harness loop",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": "^24.22.3 || >=26.13.1"
+  },
+  "bin": {
+    "rereact-dsh": "./cli.mjs"
+  },
+  "files": [
+    "*.mjs",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.4"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.2.1"
+  }
+}

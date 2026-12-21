@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import shutil
 import sys
 import threading
@@ -45,8 +46,13 @@ class Editor:
     tool = ToolSpec(EDITOR, "demo")
 
     def __init__(self, execute):
-        self.execute = lambda call, ticket: execute(call)
+        self._execute = execute
+        self.results = {}
         self.tickets = 0
+
+    def execute(self, call, ticket):
+        self.results[ticket] = self._execute(call)
+        return self.results[ticket]
 
     def start(self, task):
         return task
@@ -57,7 +63,7 @@ class Editor:
         return [str(index) for index in range(offset, self.tickets)]
 
     def advance(self, pending, delivered, feedback, *, check_failed):
-        return feedback
+        return feedback, {ticket: self.results[ticket] for ticket in delivered}
 
     def finish(self, verified):
         pass
@@ -218,6 +224,32 @@ def test_async_read_can_trigger_a_followup_while_another_read_is_blocked():
     assert all(f"body of {path}" in model.prompts[2] for path in ("fast", "slow", "next"))
 
 
+def test_late_failed_view_cannot_be_hidden_by_an_early_summary():
+    release = threading.Event()
+
+    def execute(call):
+        if call.arguments["path"] == "slow":
+            assert release.wait(timeout=5)
+            return Verdict.failed("delayed failure")
+        return Verdict.passed("early")
+
+    class Observer(Model):
+        def complete(self, prompt, **kwargs):
+            if "Pending views" in prompt:
+                release.set()
+            return super().complete(prompt, **kwargs)
+
+    model = Observer(
+        batch(action("view", "fast"), action("view", "slow")),
+        Completion("early answer"),
+        Completion("ignore error"),
+        Completion("done"),
+    )
+    with pytest.raises(BudgetExhausted, match="delayed failure"):
+        scheduler(model, Editor(execute), steps=4).run("task")
+    assert "delayed failure" in model.prompts[2]
+
+
 def test_evidence_drops_stale_ranges_and_keeps_bounded_records():
     def execute(call):
         if call.arguments["command"] == "view":
@@ -279,10 +311,20 @@ def test_native_session_pairs_calls_and_gates_edit_after_deferred_result(tmp_pat
             assert source["type"] == "tool/call"
             assert source["data"]["callId"] == event["data"]["message"]["source"]["callId"]
         relays = [
-            event["data"] for event in events
-            if event["type"] == "user/message" and event["data"]["source"].get("form") == "relay"
+            event["data"]
+            for event in events
+            if event["type"] == "user/message"
+            and event["data"]["source"].get("form") == "relay"
         ]
         assert len(relays) == 1 and "important evidence" in relays[0]["content"][0]["text"]
+        delivery = next(
+            event["seq"]
+            for event in events
+            if event["type"] == "agent/inbox/spliced"
+            and relays[0] in event["data"]["inserted"]
+        )
+        boundaries = [event["seq"] for event in events if event["type"] == "step/end"]
+        assert boundaries[0] < delivery < boundaries[1]
         assert events[-1]["data"]["reason"]["kind"] == "completed"
     assert process.returncode == 0
 
@@ -336,3 +378,36 @@ def test_unexpected_host_exit_reports_failure(tmp_path):
         editor._host.process.wait()
         with pytest.raises((RuntimeError, OSError)):
             editor.start("demo")
+
+
+def test_text_command_is_not_an_action_or_a_summary():
+    model = Model(Completion('I will run\n{"command":"run","path":"."}'), Completion("done"))
+    assert scheduler(model, Editor(pytest.fail)).run("task").summary == "done"
+    assert "No tool was run" in model.prompts[1]
+
+
+def test_repeated_reads_after_an_edit_request_summary_without_tools():
+    class RepeatModel(Model):
+        def complete(self, prompt, **kwargs):
+            if not kwargs["tools"]:
+                assert "Edits already applied" in prompt
+                return Completion("created")
+            return super().complete(prompt, **kwargs)
+
+    model = RepeatModel(batch(action("create")), *[batch(action("view"))] * 3)
+    result = scheduler(model, Editor(lambda call: Verdict.passed("new"))).run("task")
+    assert result.calls == 5 and result.summary == "created"
+
+
+def test_code_output_supports_a_legacy_console(monkeypatch):
+    monkeypatch.setenv("PYTHONIOENCODING", "gbk")
+    data = io.BytesIO()
+    stream = io.TextIOWrapper(data, encoding="gbk")
+    cli._write_code_output("通过 ✓", stream)
+    assert data.getvalue().decode("gbk").strip() == "通过 \\u2713"
+
+
+def test_malformed_model_arguments_do_not_dispatch():
+    model = Model(batch(ToolCall(EDITOR, ["view"])))
+    with pytest.raises(ValueError, match="JSON object"):
+        scheduler(model, Editor(pytest.fail)).run("task")

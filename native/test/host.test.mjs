@@ -1,0 +1,176 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { execFileSync, spawn } from 'node:child_process'
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync, realpathSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+
+const cli = process.env.REREACT_TEST_CLI ?? fileURLToPath(new URL('../cli.mjs', import.meta.url))
+const call = (name, args) => ({ name, arguments: JSON.stringify(args) })
+const read = call('read', { file_path: 'answer.cjs' })
+const source = 'module.exports = 41\n'
+
+async function fixture(context, respond) {
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'rereact-')))
+  const cwd = join(dir, 'repo')
+  const home = join(dir, 'state')
+  mkdirSync(cwd)
+  const path = join(cwd, 'answer.cjs')
+  writeFileSync(path, source)
+  writeFileSync(join(cwd, 'check.cjs'), 'process.exit(require("./answer.cjs") === 42 ? 0 : 1)\n')
+  execFileSync('git', ['init', '--quiet'], { cwd })
+  execFileSync('git', ['-c', 'core.autocrlf=false', 'add', '.'], { cwd })
+  const requests = []
+  const server = createServer(async (req, res) => {
+    let data = ''
+    for await (const chunk of req) data += chunk
+    const body = JSON.parse(data)
+    const index = requests.push(body)
+    const result = await respond(body.messages, index)
+    const tool = typeof result !== 'string'
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+    const send = choice => res.write('data: ' + JSON.stringify({
+      id: 'chatcmpl-' + index, model: 'fixture', object: 'chat.completion.chunk',
+      created: 1, choices: [{ index: 0, ...choice }],
+    }) + '\n\n')
+    send({ delta: { role: 'assistant', ...(tool ? { tool_calls: [{
+      index: 0, id: 'tool-' + index, type: 'function', function: result,
+    }] } : { content: result }) }, finish_reason: null })
+    send({ delta: {}, finish_reason: tool ? 'tool_calls' : 'stop' })
+    res.end('data: [DONE]\n\n')
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  context.after(() => {
+    server.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
+  })
+  async function run(...args) {
+    const action = ['--apply', '--undo'].includes(args[0])
+    const options = action ? args : ['--model', 'fixture', '--json', ...args, 'solve this fixture']
+    const child = spawn(process.execPath, [cli, ...options], {
+      cwd, windowsHide: true, timeout: 90000,
+      env: { ...process.env, REREACT_HOME: home, REREACT_API_KEY: 'offline',
+        REREACT_BASE_URL: 'http://127.0.0.1:' + server.address().port + '/v1' },
+    })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.on('data', data => { stdout += data })
+    child.stderr.on('data', data => { stderr += data })
+    const code = await new Promise(resolve => child.once('close', resolve))
+    const id = /ReReAct run ([a-f0-9-]+)/.exec(stderr)?.[1]
+    const report = id ? JSON.parse(readFileSync(join(home, id, 'report.json'), 'utf8')) : undefined
+    return { code, stderr, report, result: !code && !action ? JSON.parse(stdout) : undefined }
+  }
+  return { requests, run, path, cwd }
+}
+
+test('stock DSH resumes the session, denies non-local reads and blocks excess calls', async context => {
+  const { requests, run } = await fixture(context, (messages, index) => {
+    if (index === 1) return call('read', { file_path: '../secret' })
+    if (index === 2) return 'retained-identity'
+    return read
+  })
+  const first = await run()
+  assert.equal(first.code, 0, first.stderr + JSON.stringify(first.report))
+  assert.match(JSON.stringify(requests[1].messages.at(-1)), /Only existing local workspace/)
+  assert.equal(first.result.calls, 2)
+  const next = await run('--resume', first.result.session, '--calls', '1')
+  assert.notEqual(next.code, 0)
+  assert.match(JSON.stringify(requests[2].messages), /retained-identity/)
+  assert.equal(requests.length, 3)
+  assert.equal(next.report.rejected, 1)
+})
+
+test('stock DSH team claims a task and asynchronously returns versioned evidence', async context => {
+  const { requests, run } = await fixture(context, (messages, index) => {
+    if (index === 1) return call('rereact_investigate', { question: 'Inspect answer.cjs' })
+    const prompt = JSON.stringify(messages)
+    if (prompt.includes('Your claimed read-only question')) {
+      if (!messages.some(item => item.role === 'tool')) return read
+      return 'peer-saw-41'
+    }
+    return prompt.includes('peer-saw-41') ? 'confirmed' : 'waiting'
+  })
+  const result = await run()
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(result.result.text, 'confirmed', result.stderr + JSON.stringify(result.report))
+  assert.equal(result.report.tasks[0].status, 'completed')
+  assert.equal(result.report.deliveries, 1)
+  assert.equal(result.report.receipts[0].status, 'admitted')
+  assert.ok(requests.length >= 4)
+})
+
+test('single-session comparison suppresses both scheduling tools', async context => {
+  const { run, requests } = await fixture(context, () => 'done')
+  const result = await run('--single')
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(result.result.tasks, 0)
+  assert.equal(result.result.calls, 1)
+  assert.ok(!JSON.stringify(requests[0].tools).includes('rereact_'))
+})
+
+test('a peer can split a second time and pass the underlying source to its requester', async context => {
+  const { run } = await fixture(context, (messages, index) => {
+    if (index === 1) return call('rereact_investigate', { question: 'first-branch' })
+    const prompt = JSON.stringify(messages)
+    if (prompt.includes('Your claimed read-only question: second-branch'))
+      return messages.some(item => item.role === 'tool') ? 'leaf-report' : read
+    if (prompt.includes('Your claimed read-only question: first-branch')) {
+      if (!messages.some(item => item.role === 'tool'))
+        return call('rereact_investigate', { question: 'second-branch' })
+      return prompt.includes('leaf-report') ? 'intermediate-report' : 'working'
+    }
+    return prompt.includes('intermediate-report') ? 'finished' : 'waiting'
+  })
+  const result = await run('--parallel', '2')
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(result.result.text, 'finished', result.stderr + JSON.stringify(result.report))
+  assert.deepEqual(result.report.tasks.map(task => task.depth), [1, 2])
+  assert.equal(result.report.tasks[0].sources[0].session, result.report.tasks[1].owner)
+  assert.equal(result.report.deliveries, 2)
+  assert.ok(result.report.peak <= 2)
+})
+
+test('DSH edits a disposable copy, reruns a failed check, applies once and undoes', async context => {
+  const { run, path, requests, cwd } = await fixture(context, (messages, index) => {
+    if (index === 1) return read
+    if (index === 2) return 'check first'
+    if (index === 3) return call('edit', { file_path: 'answer.cjs', old_string: '41', new_string: '42' })
+    return 'done'
+  })
+  const fixed = await run('--edit', 'answer.cjs', '--check', 'node check.cjs')
+  assert.equal(fixed.code, 0, fixed.stderr + JSON.stringify(fixed.report))
+  assert.ok(JSON.stringify(requests[2].messages).includes('Approved check failed'))
+  assert.deepEqual(fixed.result.checks.map(item => item.status), ['failed', 'failed', 'passed'])
+  assert.equal(readFileSync(path, 'utf8'), source)
+  const testFile = join(cwd, 'check.cjs')
+  const original = readFileSync(testFile)
+  writeFileSync(testFile, 'process.exit(0)')
+  assert.notEqual((await run('--apply', fixed.result.run)).code, 0)
+  assert.equal(readFileSync(path, 'utf8'), source)
+  writeFileSync(testFile, original)
+  const applied = await run('--apply', fixed.result.run)
+  assert.equal(applied.code, 0, applied.stderr)
+  assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
+  assert.notEqual((await run('--apply', fixed.result.run)).code, 0)
+  const undone = await run('--undo', fixed.result.run)
+  assert.equal(undone.code, 0, undone.stderr)
+  assert.equal(readFileSync(path, 'utf8'), source)
+})
+
+test('denied shell and edits cannot turn an unsuccessful check into a patch', async context => {
+  const { run, path, requests } = await fixture(context, (messages, index) => {
+    if (index === 1) return call(process.platform === 'win32' ? 'pwsh' : 'bash',
+      { command: 'echo forbidden', description: 'Model requested command' })
+    if (index === 2) return call('edit', { file_path: 'check.cjs', old_string: '42', new_string: '41' })
+    return 'success'
+  })
+  const result = await run('--edit', 'answer.cjs', '--check', 'node check.cjs')
+  assert.notEqual(result.code, 0)
+  assert.equal(result.report.status, 'failed', result.stderr)
+  assert.equal(result.report.edits.length, 0)
+  assert.ok(JSON.stringify(requests[1].messages).includes('Only approved ReReAct tools'))
+  assert.equal(readFileSync(path, 'utf8'), source)
+})
