@@ -11,6 +11,7 @@ import json
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -20,6 +21,28 @@ from ..types import ToolSpec
 from .base import Completion, ToolCall, Usage
 
 _RETRYABLE_STATUS = frozenset({408, 409, 425, 429, 500, 502, 503, 504})
+
+
+def _without_credentials(url: str) -> str:
+    """The URL with any ``user:password@`` part removed, for display.
+
+    Every error raised below quotes a URL, and those messages are logged,
+    printed, and written into saved benchmark rows. A base URL carrying
+    credentials in its authority would put them in all of them.
+
+    Parsing can itself fail on a malformed URL, and that failure message
+    quotes the offending text -- which is exactly what needs guarding. So a
+    parse failure falls back to the scheme alone rather than to the input.
+    """
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host = parts.hostname or ""
+        if parts.port:
+            host = f"{host}:{parts.port}"
+        return urllib.parse.urlunsplit((parts.scheme, host, parts.path, "", ""))
+    except ValueError:
+        scheme = url.split("://", 1)[0] if "://" in url else "?"
+        return f"{scheme}://<unparseable url>"
 
 
 class OpenAICompatProvider:
@@ -55,6 +78,8 @@ class OpenAICompatProvider:
         self.max_retries = max_retries
         self.default_max_tokens = default_max_tokens
         self.extra_body = dict(extra_body or {})
+        # Computed once: the only form of the URL that error text may show.
+        self._safe_url = _without_credentials(self.base_url)
         self.calls = 0
         self.usage = Usage()
 
@@ -95,6 +120,7 @@ class OpenAICompatProvider:
 
     def _post(self, path: str, payload: Mapping[str, Any]) -> dict[str, Any]:
         url = f"{self.base_url}{path}"
+        shown = f"{self._safe_url}{path}"
         body = json.dumps(payload).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.api_key:
@@ -109,18 +135,18 @@ class OpenAICompatProvider:
                     return json.loads(resp.read().decode("utf-8"))
             except urllib.error.HTTPError as exc:
                 detail = exc.read().decode("utf-8", "replace")[:400]
-                last = ProviderError(f"HTTP {exc.code} from {url}: {detail}")
+                last = ProviderError(f"HTTP {exc.code} from {shown}: {detail}")
                 if exc.code not in _RETRYABLE_STATUS:
                     raise last from exc
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                last = ProviderError(f"request to {url} failed: {exc}")
+                last = ProviderError(f"request to {shown} failed: {exc}")
             except json.JSONDecodeError as exc:
-                raise ProviderError(f"invalid JSON from {url}: {exc}") from exc
+                raise ProviderError(f"invalid JSON from {shown}: {exc}") from exc
 
             if attempt < self.max_retries:
                 time.sleep(min(2.0**attempt, 8.0))
 
-        raise last or ProviderError(f"request to {url} failed")
+        raise last or ProviderError(f"request to {shown} failed")
 
     def _parse(self, data: Mapping[str, Any]) -> Completion:
         choices = data.get("choices") or []
