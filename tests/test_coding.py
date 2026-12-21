@@ -411,3 +411,68 @@ def test_malformed_model_arguments_do_not_dispatch():
     model = Model(batch(ToolCall(EDITOR, ["view"])))
     with pytest.raises(ValueError, match="JSON object"):
         scheduler(model, Editor(pytest.fail)).run("task")
+
+
+@requires_dsh
+@pytest.mark.parametrize(
+    ("path", "reason"),
+    [
+        ("sub/../../etc/passwd", "traversal out of the workspace"),
+        ("sub/../demo.py", "a '..' component, even when it stays inside"),
+        ("sub\\..\\demo.py", "backslash traversal"),
+        ("secret.key", "a key file"),
+        (".env", "an environment file"),
+        (".git/config", "the git directory"),
+        ("node_modules/x", "a dependency directory"),
+        ("demo.py.", "a Windows trailing dot, which resolves to demo.py"),
+        ("demo.py ", "a Windows trailing space, which also resolves"),
+        ("demo.py::$DATA", "an NTFS alternate data stream"),
+        ("demo.py\x00.txt", "a NUL byte truncating the name"),
+    ],
+)
+def test_the_editor_refuses_paths_that_leave_or_hide(tmp_path, request, path, reason):
+    """Each of these reaches a file the operator did not offer, or reaches an
+    offered one by a name the guard would not recognise. Checked per path
+    component rather than on the joined string, so a later component cannot
+    undo an earlier check."""
+    (tmp_path / "demo.py").write_text("hello", encoding="utf-8")
+    (tmp_path / "secret.key").write_text("k", encoding="utf-8")
+    (tmp_path / "sub").mkdir()
+    editor = DshEditor(tmp_path)
+    request.addfinalizer(editor.close)
+
+    assert not editor.execute(action("view", path)).ok, f"allowed {reason}"
+
+
+@requires_dsh
+def test_the_editor_refuses_a_symbolic_link_out_of_the_workspace(tmp_path, request):
+    """A symlink is the classic way past a containment check: the name is
+    inside, the target is not. Rejected per component, before resolution."""
+    outside = tmp_path.parent / "outside-target.txt"
+    outside.write_text("secret", encoding="utf-8")
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "demo.py").write_text("hello", encoding="utf-8")
+    try:
+        (workspace / "link.txt").symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("this platform does not permit creating symlinks here")
+
+    editor = DshEditor(workspace)
+    request.addfinalizer(editor.close)
+    verdict = editor.execute(action("view", "link.txt"))
+    assert not verdict.ok
+    assert "secret" not in verdict.detail
+
+
+@requires_dsh
+def test_ordinary_workspace_paths_still_work(tmp_path, request):
+    """The guard must not be so strict it blocks real use."""
+    (tmp_path / "demo.py").write_text("hello", encoding="utf-8")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "deep.txt").write_text("x", encoding="utf-8")
+    editor = DshEditor(tmp_path)
+    request.addfinalizer(editor.close)
+
+    for path in ("demo.py", "./demo.py", "sub/deep.txt"):
+        assert editor.execute(action("view", path)).ok, path
