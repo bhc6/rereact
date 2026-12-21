@@ -90,6 +90,25 @@ test('rereact resolves a real adapter and preserves native tool results and ordi
   assert.match(requests[1].messages.at(-1).content, /module.exports/)
 })
 
+test('rereact matches native long reads unless the launcher explicitly enables excerpts', async context => {
+  const { requests, run, path } = await fixture(context, (_, index) => index % 2 ? read : 'done')
+  const task = 'What is the inventory identifier for the Belgian warehouse?'
+  const answer = 'Antwerp code QX-7731-ZLP'
+  writeFileSync(path, Array.from({ length: 620 }, (_, index) =>
+    index === 307 ? answer : 'Belgian warehouse inventory identifier pending').join('\n'))
+  const outputs = []
+  for (const args of [['--strategy', 'native'], ['--model', 'rereact'], ['--model', 'rereact', '--select-evidence']]) {
+    const result = await run('--agent', ...args, { task })
+    assert.equal(result.code, 0, result.stderr)
+    outputs.push(requests.at(-1).messages.findLast(message => message.role === 'tool').content)
+  }
+  const [baseline, ordinary, excerpts] = outputs
+  assert.ok(baseline.length > 24000 && baseline.includes(answer))
+  assert.equal(ordinary, baseline)
+  assert.match(excerpts, /Partial tool evidence.*excerpt gap/s)
+  assert.ok(excerpts.length < baseline.length)
+})
+
 test('rereact assesses identical observations without overwriting the durable DSH transcript', async context => {
   const { requests, run } = await fixture(context, (_, index) => index <= 3 ? read : 'done')
   const args = ['--agent', '--model', 'rereact']
@@ -259,9 +278,11 @@ test('atomic loop rejects unknown tools, handles early stop, clears a plan and r
 test('auto accepts a final answer during a split and releases all restrictions on resume', async context => {
   const { run, requests } = await fixture(context, (_, index) => [split('read', 'edit'), 'blocked', 'new choice'][index - 1])
   const first = await run('--agent')
+  assert.equal(first.code, 0, first.stderr)
   assert.equal(first.result.text, 'blocked')
   assert.equal(requests.length, 2)
   const next = await run('--agent', '--resume', first.result.sessionId, { task: 'Cancel that. Explain only.' })
+  assert.equal(next.code, 0, next.stderr)
   assert.equal(next.result.text, 'new choice')
   assert.deepEqual(names(requests[2]), names(requests[0]))
   assert.doesNotMatch(JSON.stringify(requests[2].messages), /unexecuted actions|Focused step/)
@@ -749,6 +770,7 @@ test('denied shell and edits cannot turn an unsuccessful check into a patch', as
   })
   const result = await run('--edit', 'answer.cjs', '--check', 'node check.cjs')
   assert.notEqual(result.code, 0)
+  assert.ok(result.report, result.stderr)
   assert.equal(result.report.status, 'failed', result.stderr)
   assert.equal(result.report.edits.length, 0)
   assert.ok(JSON.stringify(requests[1].messages).includes('Only approved ReReAct tools'))

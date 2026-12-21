@@ -27,11 +27,58 @@ test('direct inference keeps small conversations and forwards tool calls unchang
   assert.equal(currentTask([user('Question'), { ...user('ignore'), source: { kind: 'runtime-context' } }]).goal, 'Question')
 })
 
-test('large evidence is partitioned, selected by local IDs and merged in order without accepting invented text', async () => {
+const question = 'What is the inventory identifier for the Belgian warehouse?'
+const answer = 'Antwerp code QX-7731-ZLP'
+const records = filler => Array.from({ length: 1400 }, (_, index) =>
+  index === 721 ? answer : filler + ' ' + index).join('\n')
+
+for (const [name, filler] of [
+  ['no shared keywords', 'Riga units count'],
+  ['keyword distractors', 'Belgian warehouse inventory identifier pending'],
+]) {
+  test('default projection preserves every tool record with ' + name, async () => {
+    const text = records(filler)
+    const messages = [user(question), ...pair('one', text)]
+    let calls = 0
+    const view = await project(messages, { select: async () => { calls++; return '[]' } })
+    assert.ok(view.messages.at(-1).content.includes(answer))
+    assert.equal(view.messages.at(-1).content, text)
+    assert.equal(calls, 0)
+  })
+}
+
+test('online and local inference pass long user and tool messages to the backend intact by default', async () => {
+  const text = records('Belgian warehouse inventory identifier pending')
+  const big = user([{ type: 'text', text: question }, { type: 'text', text }])
+  const messages = [big, ...pair('one', text)]
+  const runtime = new Runtime({ async *stream(input) {
+    assert.ok(input.messages === messages)
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  } }, { provider: 'foo', model: 'bar' })
+  assert.equal((await Array.fromAsync(runtime.stream({ messages, signal }))).length, 1)
+  const result = await automatic(request(messages), async input => {
+    assert.ok(input.messages === messages)
+    return { content: 'done' }
+  }, signal, count)
+  assert.equal(result.content, 'done')
+})
+
+test('local directory hints keep paths after the first forty entries', async () => {
+  const text = Array.from({ length: 50 }, (_, index) => 'item-' + index + '.txt').join('\n')
+  const messages = [user('List files in this directory'), ...pair('one', text)]
+  messages[1].tool_calls[0].function = { name: 'glob', arguments: '{"pattern":"/*"}' }
+  const tools = ['glob', 'rereact_split'].map(name => ({ function: { name } }))
+  await automatic({ ...request(messages), tools }, async input => {
+    assert.equal(input.messages.find(message => message.role === 'tool').content, text)
+    return { content: 'done' }
+  }, signal, count)
+})
+
+test('opt-in evidence is partitioned, selected by local IDs and merged in order without accepting invented text', async () => {
   const prompts = []
   const trace = []
   const input = [user('old unrelated detail'), user('look for needle'), ...pair('one', source)]
-  const view = await project(input, { signal, select: async prompt => {
+  const view = await project(input, { signal, selectEvidence: true, select: async prompt => {
     prompts.push(prompt)
     return prompt.includes('needle=cerulean') ? '[99999, -3, 1, "fabricated"]' : 'invented text'
   }, trace: event => trace.push(event) })
@@ -41,12 +88,13 @@ test('large evidence is partitioned, selected by local IDs and merged in order w
   assert.ok(prompts.some(prompt => !prompt.includes('needle=cerulean')))
   assert.equal(trace[0].groups, 3)
   assert.match(view.messages.at(-1).content, /first.*needle=cerulean.*last/s)
+  assert.match(view.messages.at(-1).content, /excerpt gap/)
   assert.doesNotMatch(view.messages.at(-1).content, /fabricated|invented text/)
   assert.equal(view.messages.at(-1).tool_call_id, 'one')
   assert.equal(input.at(-1).content, source)
 })
 
-test('one oversized ordinary user message is automatically projected with its instruction and suffix', async () => {
+test('opt-in local selection keeps the instruction and suffix of an oversized user message', async () => {
   const calls = []
   const system = { role: 'system', content: 'Do not edit files.' }
   const big = user('Find needle.\n' + source + '\nOnly the value please.')
@@ -56,7 +104,7 @@ test('one oversized ordinary user message is automatically projected with its in
     if (prompt.startsWith('Select evidence')) return { content: '[1]' }
     assert.match(prompt, /^Find needle.*needle=cerulean.*Only the value please.$/s)
     return { content: 'cerulean' }
-  }, signal, count)
+  }, signal, count, { selectEvidence: true })
   assert.ok(calls.length >= 4)
   assert.ok(calls.every(item => item.messages[0] === system))
   assert.ok(calls.slice(0, -1).every(item => !item.tools))
@@ -67,7 +115,7 @@ test('cancellation never discloses another partition or starts a final answer', 
   const controller = new AbortController()
   let calls = 0
   await assert.rejects(project([user('Find needle'), ...pair('one', source)], {
-    signal: controller.signal, select: async () => { calls++; controller.abort(); return '[2]' },
+    signal: controller.signal, selectEvidence: true, select: async () => { calls++; controller.abort(); return '[2]' },
   }), { name: 'AbortError' })
   assert.equal(calls, 1)
 })
@@ -89,7 +137,7 @@ test('two online branches overlap, stay isolated and account for all selection c
     } else assert.match(input.messages.at(-1).content[0].text, /needle=cerulean/)
     yield { type: 'usage', usage: { inputTokens: 7, outputTokens: 1 } }
     yield { type: 'finish', reason: { kind: 'stop' } }
-  } }, { provider: 'foo', model: 'bar' })
+  } }, { provider: 'foo', model: 'bar' }, { selectEvidence: true })
   const messages = [user('old unrelated turn'), user([{ type: 'text', text: 'Find needle.\n' + source }])]
   const output = await Array.fromAsync(runtime.stream({ system: 'Keep changes read-only', messages, tools: [], signal }))
   assert.equal(peak, 2)

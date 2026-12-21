@@ -71,7 +71,7 @@ function focusTool(tool, keys, fields = {}) {
     properties: { ...properties, ...fields } } } }
 }
 
-export async function automatic(request, infer, signal, count) {
+export async function automatic(request, infer, signal, count, { selectEvidence } = {}) {
   const { messages, tools } = request
   if (summaryRequest(messages)) return infer(request, signal)
   const task = currentTask(messages)
@@ -82,7 +82,7 @@ export async function automatic(request, infer, signal, count) {
       messages: [...policyMessages(messages), { role: 'user', content: prompt }] }, signal)
     return result.truncated ? '' : result.content ?? ''
   }
-  const view = await project(messages, { select, signal, capacity: 9000, threshold: 16000 })
+  const view = await project(messages, { selectEvidence, select, signal, capacity: 9000, threshold: 16000 })
   const step = { ...request, messages: view.messages }
   const available = name => tools?.some(tool => tool.function.name === name)
   const last = task.history.at(-1)
@@ -110,11 +110,8 @@ export async function automatic(request, infer, signal, count) {
       const paths = lines.filter(line => !/^(?:\(|rg:|Error:)/.test(line))
       const projectFiles = paths.filter(path => !/(?:^|[\\/])(?:\.venv[^\\/]*|node_modules|\.git|__pycache__|site-packages)[\\/]/i.test(path))
       if (projectFiles.length && !/\.venv|node_modules|\.git|site-packages/i.test(goal)) {
-        const excerpt = projectFiles.slice(0, 40)
-        const partial = excerpt.length !== lines.length
-        step.messages = [...step.messages.slice(0, -1), { ...last, content: excerpt.join('\n') },
-          { role: 'user', content: goal + '\nList the observed root files only. Do not infer file contents.'
-            + (partial ? ' The listing is partial.' : '') }]
+        step.messages = [...step.messages, { role: 'user', content: goal
+          + '\nList only the observed root files. Ignore dependency trees. Do not infer file contents.' }]
         step.tools = []
       }
     } else if ((fresh || !task.history.length) && available('read') && available('read_image') &&
@@ -243,7 +240,7 @@ export async function localChat(runtime, weights, options = {}) {
     else if (settings.sections) result = await generateSections(request, native, signal,
       text => model.tokenize(text).length, digest)
     else if (request.model === 'rereact') result = await automatic(request, native, signal,
-      text => model.tokenize(text).length)
+      text => model.tokenize(text).length, options)
     else result = await native(request, signal)
     signal.throwIfAborted()
     const { usedInputTokens, usedOutputTokens } = sequence.tokenMeter.diff(before)

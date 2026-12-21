@@ -116,10 +116,11 @@ export function agentModels(values, env) {
     models.push({ ...models[0], id: alias.model, name: 'rereact (' + models[0].id + ')', maxTokens: 3072 })
   }
   const active = requested || (!named && !env.REREACT_DEFAULT_PROVIDER?.trim())
-  return { ...base, alias, backing: base.selection, selection: active ? alias : base.selection }
+  return { ...base, alias, backing: base.selection, selection: active ? alias : base.selection,
+    selectEvidence: values['select-evidence'] === true }
 }
 
-export function modelPatch({ providers, selection, alias, backing }, web = false) {
+export function modelPatch({ providers, selection, alias, backing, selectEvidence }, web = false) {
   const patch = []
   if (Object.keys(providers).length) patch.push({ id: 'llm-pi-ai', config: { providers } })
   if (selection) patch.push({ id: 'agent-default-model', config: selection })
@@ -128,7 +129,7 @@ export function modelPatch({ providers, selection, alias, backing }, web = false
     const policy = modelPolicies.find(item => item.provider === backing.provider && item.model === backing.model)
     if (policy) modelPolicies.push({ ...policy, ...alias })
     patch.push({ insert: [{ id: 'rereact-runtime', name: fileURLToPath(new URL('./runtime.mjs', import.meta.url)),
-      config: { backing } }] })
+      config: { backing, selectEvidence } }] })
   }
   if (modelPolicies.length) patch.push(web
     ? { insert: [{ id: 'dsh-model-headroom', name: fileURLToPath(new URL('./host/compaction.mjs', import.meta.url)),

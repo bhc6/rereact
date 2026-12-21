@@ -139,7 +139,9 @@ async function extract(text, goal, select, signal, capacity, trace, parallel) {
   return pieces.join('')
 }
 
-export async function project(messages, { select, signal, capacity = 12000, trace, threshold = capacity * 2, parallel = false }) {
+export async function project(messages, {
+  selectEvidence = false, select, signal, capacity = 12000, trace, threshold = capacity * 2, parallel = false,
+} = {}) {
   signal?.throwIfAborted()
   const task = currentTask(messages)
   if (!task) return { messages }
@@ -150,6 +152,7 @@ export async function project(messages, { select, signal, capacity = 12000, trac
     trace?.({ action: 'verify', repeats: repeats.length })
     return { messages: view, stalled: true }
   }
+  if (selectEvidence !== true) return { messages }
   const candidates = messages.map((message, index) => ({ message, index })).filter(({ message, index }) =>
     ((message.role === 'tool' && index > task.index) || index === task.index) && plain(message))
   const size = candidates.reduce((sum, row) => sum + textOf(row.message).length, 0)

@@ -24,6 +24,7 @@ const help = [
   '  --resume SESSION --json   continue a DSH session or stream DSH events with --agent',
   '  --env FILE                load trusted provider settings for the DSH model picker',
   '  --model ID                rereact selects the automatic runtime over the configured default model',
+  '  --select-evidence         opt into lossy excerpts of long prompts and tool results for rereact',
   'Reviewed runs: rereact-dsh [--cwd DIR] [--calls 16] [--parallel 2] [--json] "task"',
   '  --resume SESSION           continue a read-only DSH session in this directory',
   '  --print-patch              print the read-only DSH headless profile overlay',
@@ -116,7 +117,7 @@ async function main() {
     check: string, edit: { ...string, multiple: true }, apply: string, undo: string,
     single: { type: 'boolean' }, json: { type: 'boolean' }, compose: { type: 'boolean' },
     agent: { type: 'boolean' }, strategy: string, 'permission-mode': string, gguf: string, runtime: string,
-    guided: { type: 'boolean' }, serve: { type: 'boolean' },
+    guided: { type: 'boolean' }, serve: { type: 'boolean' }, 'select-evidence': { type: 'boolean' },
     web: { type: 'boolean' }, port: string, 'compare-port': string, 'no-open': { type: 'boolean' },
     'print-patch': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
   } })
@@ -140,7 +141,7 @@ async function main() {
   const task = positionals.join(' ').trim()
   if (values.serve) {
     if (positionals.length || !values.gguf || Object.keys(values).some(key =>
-      !['serve', 'port', 'gguf', 'runtime'].includes(key))) throw Error(help)
+      !['serve', 'port', 'gguf', 'runtime', 'select-evidence'].includes(key))) throw Error(help)
     if (!/^[!-~]{16,}$/.test(process.env.REREACT_SERVE_KEY ?? ''))
       throw Error('Set a private REREACT_SERVE_KEY of at least 16 characters')
     values.port = integer(values.port, 18850, 65535)
@@ -162,6 +163,9 @@ async function main() {
   } else if (!values.serve && (!task || writing !== Boolean(values.check?.trim()) || (writing && values.resume))) throw Error(help)
   if (values.resume && !/^session-[a-f0-9-]{36}$/.test(values.resume)) throw Error('Invalid session ID')
   if (values.guided && (!values.gguf || values.strategy === 'native')) throw Error(help)
+  if (values['select-evidence'] && (values.guided || (values.strategy ?? 'auto') !== 'auto' ||
+      !(values.web || values.agent || values.serve)))
+    throw Error('--select-evidence requires the automatic rereact model in Web, --agent or --serve')
   if (values.web && values.strategy === 'native' && (writing || values.check || values.calls || values.parallel || values.single))
     throw Error('Native Web has no independent review panel')
   if (values['compare-port'] !== undefined) {
@@ -189,7 +193,7 @@ async function main() {
   if (values.gguf) {
     const { localChat, localServer } = await import('./local.mjs')
     const engine = await localChat(realpathSync.native(values.runtime), realpathSync.native(values.gguf),
-      { ground: Boolean(values.guided),
+      { ground: Boolean(values.guided), selectEvidence: values['select-evidence'],
         readOnly: values['permission-mode'] === 'read-only' })
     let server
     try {

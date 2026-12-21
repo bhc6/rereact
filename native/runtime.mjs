@@ -15,11 +15,12 @@ function addUsage(previous, usage) {
 }
 
 export class Runtime extends LlmAdapter {
-  constructor(llm, backing) {
+  constructor(llm, backing, { selectEvidence } = {}) {
     super()
     if (!backing?.model || !backing.provider || backing.provider === 'rereact') throw Error('Invalid backing model')
     this.llm = llm
     this.backing = backing
+    this.selectEvidence = selectEvidence
   }
 
   providerInfo() {
@@ -65,7 +66,7 @@ export class Runtime extends LlmAdapter {
       }
       return text
     }
-    const view = await project(messages, { select, signal, parallel: true })
+    const view = await project(messages, { selectEvidence: this.selectEvidence, select, signal, parallel: true })
     signal?.throwIfAborted()
     const request = { ...direct, messages: view.messages }
     if (view.stalled) {
@@ -87,8 +88,8 @@ export class Runtime extends LlmAdapter {
   }
 }
 
-export function apply(ctx, { backing }) {
-  const runtime = new Runtime(ctx.llm, backing)
+export function apply(ctx, { backing, selectEvidence }) {
+  const runtime = new Runtime(ctx.llm, backing, { selectEvidence })
   let registered = false
   function register() {
     if (registered || !ctx.llm.listProviders().some(item => item.id === backing.provider)) return
