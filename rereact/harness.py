@@ -247,7 +247,12 @@ class Harness:
                 node,
                 r,
                 model_id=self.ladder.base.model_id,
-                parent_result=parent_result,
+                # The failed attempt is a finished result *about this node*,
+                # and it is the most informative thing the children can be
+                # given: it says what was tried here and how it went wrong.
+                # Passing the grandparent's result instead would discard the
+                # one piece of evidence this level actually produced.
+                parent_result=result,
             )
             if fallback.ok or not result.children:
                 return fallback
@@ -667,6 +672,18 @@ class Harness:
         child_run = replace(r, workers=r.workers // width)
         completed: list[NodeResult] = []
 
+        # What a child is told its parent established. The node being split
+        # has not produced a result yet -- that is what its children are for --
+        # so the honest value is what *this* node was handed, carrying the
+        # nearest completed ancestor down the tree.
+        #
+        # This was the hole in the downward residual: ``_decompose`` passed its
+        # caller's ``parent_result`` through unchanged, so a child could never
+        # learn anything a level above had worked out. Where an executed node
+        # later decomposes as a fallback, that failed attempt IS a finished
+        # result about this node, and it is the useful thing to hand down.
+        handed_down = parent_result
+
         def solve_child(child: TaskNode) -> NodeResult:
             # In parallel mode a child cannot see its siblings' results --
             # they have not finished yet. That is a real constraint, not an
@@ -676,7 +693,7 @@ class Harness:
             return self._solve(
                 child,
                 child_run,
-                parent_result=parent_result,
+                parent_result=handed_down,
                 siblings=seen,
             )
 

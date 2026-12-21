@@ -359,3 +359,44 @@ def test_a_provider_refusal_fails_one_leaf_not_the_run():
     # The run completed rather than raising, and the good leaf survived.
     assert report.stats.calls > 0
     assert report.result is not None
+
+
+def test_a_child_is_told_what_its_parent_established():
+    """The downward half of the residual connection.
+
+    `DomainPack.project(node, env, parent)` takes a parent result so a child
+    can be given what the level above established. For the whole life of the
+    project that argument was `None` at every node and every depth -- the
+    kernel threaded its own caller's `parent_result` straight through
+    `_decompose` without ever substituting the result it had just reduced.
+
+    The effect is confined to reasoning, which is why benchmarks never caught
+    it. Coverage was unaffected, because every bundled pack splits
+    structurally and reads evidence from `env`. But a pack whose children
+    depend on what the parent worked out had no way to receive it, and
+    silently got `None` instead of a diagnosable error.
+    """
+    seen: list[tuple[str, str | None]] = []
+
+    class Watching(TextOpsDomain):
+        def project(self, node, env, parent):
+            seen.append((node.node_type, parent.node_type if parent else None))
+            return super().project(node, env, parent)
+
+    # A model that can only answer one field at a time, so the task must
+    # decompose before project() is called on anything below the root.
+    harness = build_harness(
+        Watching(),
+        [(weak_above(1, "narrow"), 1.0)],
+        budget=Budget(max_depth=4, max_nodes=200, max_calls=200),
+    )
+    report = harness.run(TASK, make_state())
+    assert report.stats.max_depth_reached >= 2
+
+    assert seen, "project() was never called"
+    non_root = [(kind, parent) for kind, parent in seen if kind != NODE_DOCUMENT]
+    assert non_root, "the task did not decompose, so there is nothing to assert"
+    assert any(parent is not None for _, parent in non_root), (
+        "every node below the root received parent=None; the downward "
+        "residual is declared but never populated"
+    )
