@@ -42,9 +42,6 @@ inside that envelope.
 - **On context:** the per-call prompt stays **flat (1.06x) while the task
   grows 239x**. Recursion replaces compression -- nothing is summarised away,
   because the oversized prompt is never built.
-- **On LongBench v2** (objective 4-way multiple choice, baseline reads every
-  word): **no accuracy gain** (22 vs 23, p = 1) but **citable quotes 36 vs
-  17** (p = 0.000066). Coverage and auditability, not reasoning.
 - **Where it does not help:** when the flat model can already do the task.
   Three sweeps on synthetic composition found **no setting where flat
   breaks** -- it composes 81 arithmetic leaves and answers a 64-leaf
@@ -459,14 +456,15 @@ answers and fixed none of them, because the items are scattered through
 buys *coverage*, not *aggregation*, and [§11](docs/findings.md) records the
 attempt and the failing cases.
 
-## LongBench v2: no accuracy gain, large groundedness gain
+## LongBench v2 accuracy and citation matches
 
-[LongBench v2](https://arxiv.org/abs/2412.15204) (ACL 2025) is the harder test
-and the more honest one: four options and one correct letter, so the solver is
-not also the judge, and the floor is 25% rather than 0%. 48 held-out questions,
-blind prepare/run/score stages, contexts capped at 220,000 characters **so the
-direct baseline reads every word**. Full method and caveats:
-[LongBench v2 report](docs/longbench-paired.zh.md).
+[LongBench v2](https://arxiv.org/abs/2412.15204) uses four options and a
+reference letter for each question. We separated input preparation, inference
+and offline scoring on 48 held-out questions. We selected documents up to
+220,000 characters so both online baselines could read the entire document.
+The [paired report](docs/longbench-paired.zh.md) covers sample selection,
+prompt design, validation and limitations. Only one item in this sample is
+medium length and none belongs to the long split.
 
 | method | correct | citable quote | correct *and* citable | P50 |
 |---|---:|---:|---:|---:|
@@ -474,34 +472,31 @@ direct baseline reads every word**. Full method and caveats:
 | Flash + ReReAct | 22/48 | **36** | **20** | 2.87 s |
 | Pro direct | 24/48 | 17 | 9 | 1.42 s |
 
-**Recursion did not improve the answer.** 22 vs 23, paired McNemar **p = 1**.
-It is also slower on every one of the 48.
+Flash with ReReAct was slower on all 48 questions. It answered seven
+questions correctly that direct Flash missed and missed eight that direct
+Flash got right (paired exact McNemar p = 1).
 
-**It roughly doubled verifiable grounding.** Citable quotes 36 vs 17
-(p = 0.000066), and answers that are both correct *and* carry a quote locatable
-verbatim in the source went 10 → 20 (p = 0.0309, exploratory, unadjusted).
-
-That is the honest shape of the contribution, and it lines up with
-LongMemEval rather than contradicting it. At 220,000 characters the model's
-attention copes, so decomposition has nothing to add and costs latency. At
-490,000 it does not cope, and decomposition is worth +37 points. **Recursion
-buys coverage and auditability, not reasoning.**
+Citation matches rose from 17 to 36 (p = 0.000066). Correct answers with
+matching citations rose from 10 to 20 (p = 0.0309, exploratory, unadjusted).
+Sixteen of the 36 matching quotes accompanied wrong answers. Matching a
+source span establishes where the text came from. Whether the passage
+supports the conclusion still requires review. The LongMemEval and
+LongBench runs differ in tasks and grading, so they cannot establish a
+length threshold for switching strategies.
 
 ### The 0.6B question, measured
 
-On an RTX 5070 Laptop (8,151 MiB) with Qwen3-0.6B Q8_0, peak measured usage
-**4,555 MiB** — concurrency does not blow the budget, because every leaf
-prompt is bounded by construction. The flat arrangement is what does not fit:
-only **34 of 48** questions fit the 32K window at all, against 48 under
-recursion.
+On an RTX 5070 Laptop (8,151 MiB) with Qwen3-0.6B Q8_0 we measured a peak
+of **4,555 MiB**. All branches shared one GPU sequence. A safe memory limit
+for parallel GPU sequences remains unknown. The direct prompt fit the 32K
+window on 34 questions. Splitting the document let ReReAct process all 48.
 
-But reachability is not capability. With JSON-constrained decoding the model
-answers 13/48 where uniform guessing expects 12. On the 34 questions both
-arrangements can run, recursion loses 2–5 (p = 0.453). **A 0.6B model is at
-chance on this task**, and no scheduling fixes that. It does win on a
-[synthetic ledger task](docs/local-gpu.zh.md) (2/32 → 32/32) — where a
-deterministic reducer and a numeric check carry the weight, which real
-long-document tasks do not supply.
+With JSON-constrained decoding, the recursive system answered 13/48
+correctly. Uniform guessing would yield 12 in expectation. On the 34 shared
+questions, direct inference scored 12 and recursion scored 9 (paired wins
+2, losses 5, p = 0.453). In a separate [synthetic ledger task](docs/local-gpu.zh.md),
+deterministic reduction and numeric checks helped this model improve from
+2/32 to 32/32. The scope of that result is the structured task.
 
 ## What decomposition actually buys
 
