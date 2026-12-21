@@ -273,7 +273,7 @@ window.__ModuleLoader__.load({
         if (!Array.isArray(event.data.changes)) return state
         const nodes = state.nodes.slice()
         for (const change of event.data.changes) {
-          if (!Number.isSafeInteger(change?.id) || change.id < 1 || change.id > 48 ||
+          if (!Number.isSafeInteger(change?.id) || change.id < 1 ||
               !Object.hasOwn(phases, change.phase)) return state
           const { id, parent, tool, goal, phase } = change
           if (nodes[id - 1]) nodes[id - 1] = { ...nodes[id - 1], phase }

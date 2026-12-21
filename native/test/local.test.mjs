@@ -97,7 +97,7 @@ test('guided mode can answer directly and never suggests editing an investigatio
   const inquiryPlan = append(turn, inquiry.name, inquiry.arguments, 'Planned')
   const paths = append(inquiryPlan, 'glob', { pattern: '**/*' }, 'main.py')
   const loaded = append(paths, 'read', { file_path: 'main.py' }, text('import sys'))
-  assert.ok(menu(loaded).stop)
+  assert.equal(pick(menu(loaded), 'finish', { text: 'Entry point found' }).name, 'finish')
   const limited = menu([...turn, user('<system-reminder>\nCurrent DSH file policy: read-only')])
   assert.throws(() => pick(limited, 'modify'), /Unknown action/)
   assert.throws(() => pick(limited, 'fix_and_test'), /Unknown action/)
@@ -121,6 +121,70 @@ test('multi-file selection binds the generated edit to one fresh snapshot', () =
   assert.equal(sourceOf(text('hello... (line truncated to 5 chars)')), undefined)
 })
 
+test('a short continuation retains the request but starts without stale edit snapshots', () => {
+  const continued = [...inspected, user('继续')]
+  assert.equal(observe(continued).files.size, 0)
+  assert.equal(pick(menu(continued), 'fix_and_test').name, 'rereact_split')
+  assert.match(menu([...inspected, user('A tool could not run.'), user('continue')]).stop, /refused/)
+})
+
+test('an active request after compaction restores intent without restoring obsolete edits or overriding a refusal', () => {
+  const summary = user('This is an automatically generated checkpoint condensing the session.\n<compacted-summary>Fix file</compacted-summary>')
+  const restore = user('Active request after compaction (do not replay actions):\nFix the issue and run tests.')
+  const earlier = [...inspected, summary]
+  assert.equal(observe(earlier).task, '')
+  assert.equal(observe([...earlier, restore]).files.size, 0)
+  assert.equal(pick(menu([...earlier, restore]), 'fix_and_test').name, 'rereact_split')
+  assert.match(menu([...earlier, user('A tool could not run.'), restore]).stop, /refused/)
+})
+
+test('the guided editor preserves a single exported function and binds it to a fresh read', () => {
+  const original = 'module.exports = word => word'
+  const input = append(inspected, 'read', { file_path: 'src/core.js' }, text(original))
+  const focus = append(input, 'rereact_split', { steps: [{ tool: 'edit', goal: 'Consider an edge case' }] }, 'Planned')
+  const program = menu(focus, ['edit', 'rereact_split']).program
+  assert.match(program.prompt, /module.exports = word => \{/)
+  assert.equal(program.select('```js\nexports.other = word => word.trim()\n```').name, 'finish')
+  assert.equal(program.select('```js\nmodule.exports = word => word.trim()\n```').arguments.old_string, original)
+})
+
+test('test selection can cite a known script without treating arbitrary project text as a command', () => {
+  const hinted = append(inspected, 'read', { file_path: 'notes.md' },
+    text('Use node tests/api.js. Never run node invented.js.'))
+  const edited = append(hinted, 'edit', { file_path: 'src/core.js' }, 'Updated')
+  const check = menu(edited, ['pwsh', 'rereact_split'])
+  assert.equal(pick(check, 'run_project_check', { command: 'node tests/api.js' }).arguments.command, 'node tests/api.js')
+  assert.throws(() => pick(check, 'run_project_check', { command: 'node invented.js' }), /Unknown command/)
+  assert.equal(pick(check, 'blocked', { text: 'Unclear' }).name, 'finish')
+})
+
+test('the full tool picker follows the current DSH declarations and keeps permission boundaries', () => {
+  const offered = [...tools, 'write', 'grep', 'project_lookup']
+  const lookup = menu([user('Use project_lookup to inspect the project')], offered)
+  assert.equal(pick(lookup, 'project_lookup', { query: 'entry' }).name, 'project_lookup')
+  const create = menu([user('Create docs.md')], offered)
+  assert.equal(pick(create, 'write', { file_path: 'docs.md', content: 'example' }).name, 'write')
+  const inspect = pick(menu([user('Read-only review of this project')], offered), 'other_tool')
+  assert.equal(pick(inspect, 'grep').name, 'grep')
+  for (const tool of ['write', 'pwsh', 'edit', 'fake']) assert.throws(() => pick(inspect, tool), /Unknown/)
+  assert.throws(() => pick(menu([user('Use grep to inspect the project')], ['grep']), 'write'), /Unknown/)
+})
+
+test('successful commands can lead to further calls and a third edit uses a fresh read', () => {
+  const path = 'src/core.js'
+  let messages = inspected
+  for (let index = 0; index < 3; index++) {
+    messages = append(messages, 'edit', { file_path: path }, 'Updated')
+    messages = append(messages, 'pwsh', { command: 'node check.js' }, 'done')
+    const next = pick(menu(messages), 'other_tool')
+    assert.equal(pick(next, 'read', { file_path: path }).name, 'read')
+    messages = append(messages, 'read', { file_path: path }, text('revision' + index))
+  }
+  const correction = menu(messages, ['edit', 'rereact_split']).program
+  assert.match(correction.prompt, /revision2/)
+  assert.doesNotMatch(correction.prompt, /revision0/)
+})
+
 test('inference queue serializes work, honors cancellation and recovers after a failure', async () => {
   const pending = Promise.withResolvers()
   const calls = []
@@ -141,6 +205,47 @@ test('inference queue serializes work, honors cancellation and recovers after a 
   pending.resolve()
   await Promise.all([first, second, third, last, queue.drain()])
   assert.deepEqual(calls, [1, 3, 4])
+})
+
+test('a failed check keeps reference material for diagnosis and still needs a new read before editing', () => {
+  const docs = append(inspected, 'read', { file_path: 'notes.md' }, text('requirements. Run node tests/api.js'))
+  const changed = append(docs, 'edit', { file_path: 'src/core.js' }, 'Updated')
+  const failed = append(changed, 'pwsh', { command: 'node tests/api.js' }, '[exit code: 1]')
+  const state = observe(failed)
+  assert.equal(state.files.size, 0)
+  assert.equal(state.previousCommand, 'node tests/api.js')
+  const fresh = append(failed, 'read', { file_path: 'src/core.js' }, text('latest'))
+  const program = menu(fresh, ['edit', 'rereact_split']).program
+  assert.match(program.prompt, /requirements/)
+  assert.match(program.prompt, /latest/)
+  assert.doesNotMatch(program.prompt, /oldValue/)
+})
+
+test('repeating the same cycle stops local work, a new user turn resets it and distinct steps keep running', () => {
+  let messages = turn
+  for (let index = 0; index < 55; index++)
+    messages = append(messages, 'read', { file_path: index + '.js' }, text('new ' + index))
+  assert.equal(menu(messages).stop, undefined)
+  for (let index = 0; index < 3; index++) {
+    messages = append(messages, 'glob', { pattern: '**/*' }, list)
+    messages = append(messages, 'read', { file_path: 'src/core.js' }, text('oldValue'))
+  }
+  assert.match(menu(messages).stop, /repeated/)
+  assert.match(report(messages, 'Complete'), /incomplete/)
+  assert.equal(menu([...messages, user('Inspect this project')]).stop, undefined)
+})
+
+test('manual native tool selection survives large schemas, validates arguments and preserves answers to inquiries', () => {
+  const lookup = choices({ messages: [user('Use lookup to inspect the project')], tools: [
+    { function: { name: 'lookup', description: 'x'.repeat(60000),
+      parameters: { required: ['query'], properties: { query: { type: 'string', description: 'x'.repeat(60000) } } } } },
+  ] }).compact()
+  assert.ok(JSON.stringify(lookup).length < 1000)
+  assert.throws(() => pick(lookup, 'lookup'), /Missing/)
+  assert.equal(pick(lookup, 'lookup', { query: 'source' }).name, 'lookup')
+  assert.match(selectAction(lookup, '{"name":"lookup","arguments":{}}').arguments.text, /Incomplete/)
+  const inquiry = append([user('Explain the project')], 'read', { file_path: 'src/core.js' }, text('x'))
+  assert.equal(report(inquiry, 'It exports x.'), 'It exports x.')
 })
 
 test('local completion reports follow observations through edits, failed tests and new turns', () => {
@@ -173,4 +278,7 @@ test('local endpoint requires the generated key and keeps it out of the DSH over
   const profile = agentProfile({ model: 'fixture', gguf: 'fixture' }, server.env)
   assert.ok(!JSON.stringify(profile).includes(server.env.REREACT_API_KEY))
   assert.equal(profile[0].config.providers['rereact-gateway'].models[0].contextWindow, 32768)
+  assert.deepEqual(profile.find(row => row.id === 'compaction-basic').config.modelPolicies, [
+    { provider: 'rereact-gateway', model: 'fixture', headroomTokens: 4096, maxTokens: 768 },
+  ])
 })

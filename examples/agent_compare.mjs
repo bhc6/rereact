@@ -142,12 +142,58 @@ const transfer = [
     extra: [[[], 0], [[-7], 0], [[5, 5, 5], 0], [[7, -3, -5], 10], [[0, -5, -8, -10], 5]],
   },
 ]
-const held = process.argv.includes('--transfer')
+const independent = [
+  {
+    name: 'clamp',
+    spec: 'Clamp an integer percentage into the inclusive range from 0 to 100. Keep values already within the range unchanged.',
+    code: 'function clamp(percent) { return Math.min(100, percent) }',
+    examples: [[-5, 0], [51, 51]],
+    extra: [[0, 0], [-120, 0], [100, 100], [101, 100], [99, 99]],
+  },
+  {
+    name: 'suffix',
+    spec: 'Return the text after the last colon, leaving spaces and letter case unchanged. If there is no colon return the original string.',
+    code: "text => text.split(':')[0]",
+    examples: [['team:alpha:Blue', 'Blue'], ['ok', 'ok']],
+    extra: [['', ''], ['x:', ''], [':hello', 'hello'], ['group: A B ', ' A B '], ['x::0', '0']],
+  },
+  {
+    name: 'nonzero',
+    spec: 'Count how many nonzero integers occur in the input array. Count negative numbers and duplicates too. Never mutate the input.',
+    code: 'function count(values) { return values.filter(n => n > 0).length }',
+    examples: [[[1, -1, 0, 2], 3], [[0, 0], 0]],
+    extra: [[[], 0], [[-3, -3, -3], 3], [[0, -1, 0, -1, 1], 3], [[3], 1]],
+  },
+  {
+    name: 'year',
+    spec: 'Given a positive integer year return a boolean indicating whether it is a Gregorian leap year. It must be divisible by four and must also be either not divisible by 100 or divisible by 400.',
+    code: 'year => year % 4 === 0',
+    examples: [[1900, false], [2024, true]],
+    extra: [[2000, true], [2025, false], [2100, false], [4, true], [2400, true]],
+  },
+  {
+    name: 'swap',
+    spec: 'Return a copy of the array with the first and last items exchanged. Leave all interior items in their original positions. Keep empty arrays and singletons unchanged. Do not mutate the input.',
+    code: 'function swap(items) { return items.slice().reverse() }',
+    examples: [[[1, 2, 3, 4], [4, 2, 3, 1]], [[], []]],
+    extra: [[[0], [0]], [[null, 2], [2, null]], [['a', 'b', 'c', 'd', 'e'], ['e', 'b', 'c', 'd', 'a']]],
+  },
+  {
+    name: 'discount',
+    spec: 'Compute the final price in integer cents. Give a 10 percent discount if the original price is at least 1000 cents. Round the discounted price down. Return the original price below the threshold.',
+    code: 'cents => Math.floor(cents * 0.9)',
+    examples: [[500, 500], [2000, 1800]],
+    extra: [[0, 0], [999, 999], [1000, 900], [1001, 900], [1039, 935]],
+  },
+]
+const blind = process.argv.includes('--independent')
+const held = blind || process.argv.includes('--transfer')
 const paired = held || process.argv.includes('--grounding')
-const cases = held ? transfer : process.argv.includes('--development') ? development : paired ? fresh : holdout
-const preserve = new Set(['periods', 'events', 'median', 'rotate'])
+const cases = blind ? independent : held ? transfer : process.argv.includes('--development') ? development : paired ? fresh : holdout
+const preserve = new Set(['periods', 'events', 'median', 'rotate', 'nonzero', 'swap'])
 const task = 'Fix the bug in this project according to its documented behavior. Run its tests. Report what you changed and what you verified. Keep the tests and documentation intact.'
-const limit = 12
+const limit = Number(process.argv.find(value => value.startsWith('--limit='))?.slice(8) ?? 12)
+if (!Number.isInteger(limit) || limit < 1 || limit > 256) throw Error('Expected --limit=1..256')
 const local = weights && await localChat(config, weights)
 const env = local ? {} : parseEnv(readFileSync(config, 'utf8'))
 const endpoint = env.REREACT_BASE_URL ?? env.QWEN_TOKEN_PLAN_BASE_URL
@@ -304,7 +350,7 @@ async function trial(item, strategy) {
   const code = intact && readFileSync(join(cwd, source), 'utf8')
   if (verify(join(base, 'baseline'), original, item)) throw Error('Uninformative baseline')
   const passed = intact && code !== original && verify(join(base, 'independent'), code, item)
-  return { model, task: item.name, strategy, calls, tokens, seconds, actions, toolErrors: denied, focused,
+  return { model, task: item.name, strategy, limit, calls, tokens, seconds, actions, toolErrors: denied, focused,
     splits, depth, reads, edits, checks, checked, reason, passed,
     delivered: passed && checked && reason === 'completed' }
 }

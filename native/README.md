@@ -56,7 +56,15 @@ For a local GGUF model, install a trusted node-llama-cpp runtime beside the mode
     node cli.mjs --cwd ../project --gguf ../local-llm/Qwen3-0.6B-Q8_0.gguf \
       --runtime ../local-llm --agent --strategy native "Fix the failing tests"
 
-Local auto and atomic sessions enable the grounded action menu by default. It keeps ordinary questions direct, constrains paths to observed files, and can recursively focus one native tool at a time. The --guided flag makes that choice explicit. Native is the unmodified DSH model loop. Local inference is one GPU sequence with a bounded queue. Requests stay on IPv4 loopback and use a generated bearer token. The local result report never upgrades an edit or a command into a claim of correctness.
+Local auto and atomic sessions enable the guided action menu by default. Ordinary questions use the conversation directly. For small repairs the model can select a file it has read, propose a change, run a documented check and revise its work. Other actions use the tools DSH exposes for that step, including project-specific tools. DSH evaluates the actual arguments and permissions. The `--guided` flag makes that choice explicit. Native uses the stock DSH loop with the same GGUF adapter. This adapter generates one action per request. It does not provide vision or simultaneous GPU decoding.
+
+### Long local sessions
+
+The standard chat and `--agent` have no ReReAct cap on total requests, edits or plans. A check may lead to further actions. Repeated identical results across three cycles of up to eight actions, or the same failed check three times, stop the guided loop with an incomplete report. A new instruction can restart work. Approval refusals end the attempted operation. Completed writes remain in place.
+
+Local inference uses a 32,768-token window, one GPU sequence, a queue of up to eight active and waiting requests, and a 120-second timeout per request. The loopback endpoint uses a generated bearer token. The adapter reserves room for the answer, meters input using the model tokenizer and groups tool calls with their results. A focused coding step can use a smaller view with the system instructions, the current goal, project evidence and recent diagnostics. A shortened result is marked. Read the source again to verify omitted details. If mandatory instructions and the current task alone exceed capacity, shorten the request.
+
+DSH retains the session and owns automatic compaction and `/compact`. The launcher assigns a 4,096-token headroom to its 32K and 64K gateway routes so compaction has a usable threshold. Checkpoints summarize history and can lose details. Re-read evidence before editing. A summary cannot authorize a tool call. The independent review dialog has separate budgets.
 
 ## Standard coding
 
@@ -77,8 +85,8 @@ node cli.mjs --cwd ../project --web --strategy native
 
 - `auto` keeps ordinary batches. The model can call `rereact_split` with ordered goals and tool names. Each next action can expand recursively. A completed branch returns to its siblings. A failed action discards dependent steps. Two consecutive failed calls or three repeated identical results can focus one diagnostic step, at most twice per turn. No diagnostic executes without a model call.
 - `atomic` allows one direct tool call per model step, even outside a plan. A shell command or composite tool can still do multiple things. `native` omits the extension from standard chat and the headless loop. The Web review panel stays available.
-- The planning tool accepts up to eight steps at once, six levels, and 48 planned actions per turn. Empty steps clear a plan. These bounds apply to planning. Normal coding relies on DSH limits. DSH retains approval decisions and sandboxing. A successful tool response does not establish correctness.
-- Grounded local mode accepts complete file snapshots only after a successful read. It rejects stale or unchanged replacements, refuses to invent paths, and reports failed commands and incomplete output. This improves tool discipline for small models but does not guarantee a correct patch.
+- The planning tool accepts up to eight steps per split and six levels. Completed branches free space for more plans. Empty steps clear a plan. Normal coding relies on DSH limits. DSH retains approvals and sandboxing. A successful tool response does not establish correctness.
+- The local small-file workflow builds replacements from complete reads. After a command, prior documentation can guide diagnosis, but the model must read the target again for another guided replacement. Native tools remain subject to their own validation. Review the diff and test coverage, especially with sub-billion-parameter models.
 - Headless defaults to `workspace-write` and `ask`. Operations requiring an unavailable approval channel may fail. Use Web for interactive approval. With `--agent --json`, stdout is DSH JSON Lines, including a final event with a session ID. Resume within the same interface, directory and state home. Only the conversation persists across turns. In-memory plans expire on turn end or cancellation.
 
 ## Reviewed runs

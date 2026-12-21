@@ -40,6 +40,8 @@
     "cli.mjs",
     "agent.mjs",
     "choices.mjs",
+    "compaction.mjs",
+    "window.mjs",
     "local.mjs",
     "models.mjs",
     "web.mjs",

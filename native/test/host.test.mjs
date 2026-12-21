@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { stop } from '../run.mjs'
+import { checkpoint, summaryRequest } from '../window.mjs'
 
 const cli = process.env.REREACT_TEST_CLI ?? fileURLToPath(new URL('../cli.mjs', import.meta.url))
 const call = (name, args) => ({ name, arguments: JSON.stringify(args) })
@@ -28,7 +29,7 @@ async function fixture(context, respond) {
     let data = ''
     for await (const chunk of req) data += chunk
     const body = JSON.parse(data)
-    const index = body.tools ? requests.push(body) : 0
+    const index = body.tools || summaryRequest(body.messages) ? requests.push(body) : 0
     const result = index ? await respond(body.messages, index, body) : 'Fixture session'
     const tool = typeof result !== 'string'
     res.writeHead(200, { 'Content-Type': 'text/event-stream' })
@@ -92,6 +93,50 @@ test('standard loop subdivides a step, returns to its siblings and restores nati
   assert.match(JSON.stringify(requests[4].messages.at(-1)), /depth 1/)
   assert.match(JSON.stringify(requests[5].messages.at(-1)), /Plan actions exhausted/)
   assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
+})
+
+test('DSH can keep planning after 48 completed actions and return to ordinary tools', async context => {
+  const { requests, run } = await fixture(context, (_, index) => {
+    if (index > 63) return 'long-turn-complete'
+    if (index % 9 === 1) return split(...Array(8).fill('read'))
+    return call('read', { file_path: index % 2 ? 'answer.cjs' : 'check.cjs' })
+  })
+  const result = await run('--agent', '--strategy', 'auto')
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(requests.length, 64)
+  assert.deepEqual(names(requests[62]), ['read', 'rereact_split'])
+  assert.deepEqual(names(requests[63]), names(requests[0]))
+  assert.equal(result.events.filter(event => event.type === 'tool_result' && event.status === 'completed').length, 63)
+  assert.equal(result.result.text, 'long-turn-complete')
+})
+
+test('DSH automatically checkpoints a long tool history and continues the same turn', async context => {
+  let steps = 0
+  let summaries = 0
+  let planned = -1
+  const { requests, run, path } = await fixture(context, messages => {
+    if (summaryRequest(messages)) {
+      summaries++
+      return 'Continue the fixture and keep the original requirement.'
+    }
+    if (messages.some(checkpoint)) return messages.some(message => message.role === 'tool' &&
+      message.content.includes('process.exit')) ? 'continued' : call('read', { file_path: 'check.cjs' })
+    if (steps % 8 === 0 && planned !== steps) {
+      planned = steps
+      return split(...Array(8).fill('read'))
+    }
+    if (++steps > 60) return 'no checkpoint'
+    return call('read', { file_path: 'answer.cjs', offset: steps, limit: 150 })
+  })
+  writeFileSync(path, Array.from({ length: 210 }, (_, index) => index + ' 0+1'.repeat(10)).join('\n'))
+  const result = await run('--agent')
+  assert.equal(result.code, 0, result.stderr)
+  assert.ok(summaries > 0, JSON.stringify({ steps, stderr: result.stderr,
+    size: JSON.stringify(requests.at(-1)).length, last: JSON.stringify(requests.at(-1).messages.at(-1)).slice(0, 200) }))
+  assert.equal(result.result.text, 'continued')
+  assert.ok(requests.at(-1).messages.some(checkpoint))
+  assert.ok(requests.some(request => request.messages.some(item =>
+    JSON.stringify(item).includes('Active request after compaction') && JSON.stringify(item).includes('solve this fixture'))))
 })
 
 test('standard loop keeps ordinary multi-tool requests, native omits planning, atomic blocks extra writes', async context => {
@@ -298,6 +343,12 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
       return nativePending.promise
     }
     if (mode === 'after-stop') return 'chat-reset'
+    if (mode === 'compact') {
+      if (summaryRequest(messages)) return 'Keep the original requirement and continue the fixture.'
+      if (messages.some(checkpoint)) return 'web-checkpoint-restored'
+      if (++edits > 60) return 'no checkpoint'
+      return call('read', { file_path: 'long.txt', offset: edits, limit: 150 })
+    }
     if (mode === 'failure') return [split('read', shell), call('read', { file_path: 'missing.cjs' })][edits++] ?? 'chat-failed-step'
     if (mode === 'pause') {
       started.resolve()
@@ -483,6 +534,14 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     await page.getByText('Fixture session', { exact: true }).first().click()
     await page.getByText('chat-failed-step', { exact: true }).first().waitFor()
     await page.locator('[data-rereact-turn] summary').filter({ hasText: 'Failed step' }).waitFor()
+    mode = 'compact'
+    edits = 0
+    writeFileSync(join(cwd, 'long.txt'), Array.from({ length: 210 }, (_, index) => index + ' 0+1'.repeat(10)).join('\n'))
+    await page.getByRole('textbox').last().fill('Continue across compaction')
+    await button('Send message').click()
+    await page.getByText('web-checkpoint-restored', { exact: true }).first().waitFor({ timeout: 45000 })
+    assert.ok(requests.at(-1).messages.some(checkpoint))
+    await idle()
     assert.deepEqual(errors, [])
   } finally {
     pending.resolve('late')

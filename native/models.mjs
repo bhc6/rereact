@@ -1,4 +1,5 @@
 import { getBuiltinModels } from '@earendil-works/pi-ai/providers/all'
+import { fileURLToPath } from 'node:url'
 
 const routes = [
   ['deepseek-official', 'DeepSeek API', 'DEEPSEEK_API_KEY', 'deepseek-flash', 'DEEPSEEK_MODEL'],
@@ -90,10 +91,21 @@ export function modelPlan({ model, gguf, local, available }, env) {
   return { providers, selection: { provider, model: selected }, official: defaults.has('deepseek-official') }
 }
 
-export function modelPatch({ providers, selection }) {
+export function gatewayPolicies(providers) {
+  return (providers?.['rereact-gateway']?.models ?? []).map(({ id, maxTokens }) => ({
+    provider: 'rereact-gateway', model: id, headroomTokens: 4096, maxTokens,
+  }))
+}
+
+export function modelPatch({ providers, selection }, web = false) {
   const patch = []
   if (Object.keys(providers).length) patch.push({ id: 'llm-pi-ai', config: { providers } })
   if (selection) patch.push({ id: 'agent-default-model', config: selection })
+  const modelPolicies = gatewayPolicies(providers)
+  if (modelPolicies.length) patch.push(web
+    ? { insert: [{ id: 'rereact-compaction', name: fileURLToPath(new URL('./compaction.mjs', import.meta.url)),
+      config: { modelPolicies } }] }
+    : { id: 'compaction-basic', config: { modelPolicies } })
   return patch
 }
 

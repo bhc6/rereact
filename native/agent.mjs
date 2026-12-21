@@ -35,7 +35,7 @@ export class Plan {
   validate(steps, available) {
     if (!Array.isArray(steps) || steps.length > 8) throw Error('Supply up to eight ordered steps')
     if (!steps.length) return []
-    if (this.stack.length >= 6 || this.total + steps.length > 48)
+    if (this.stack.length >= 6)
       throw Error('Plan limit reached. Perform the current action or abandon the plan with an empty steps array.')
     return steps.map(item => {
       if (typeof item?.goal !== 'string' || !item.goal.trim() || item.goal.length > 320 ||
@@ -95,7 +95,7 @@ function failed(result) {
     (Number.isInteger(value?.exitCode) && value.exitCode !== 0)
 }
 
-export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
+export function apply(ctx, { strategy = 'auto', trace = false, local = false } = {}) {
   if (!['auto', 'atomic'].includes(strategy)) throw Error('Unknown ReReAct strategy')
   const states = new WeakMap()
   const sessions = new WeakMap()
@@ -116,7 +116,7 @@ export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
       const tools = agent.ctx.tools
       try {
         if (!tools.get(plan.current.tool, agent) || !tools.get(split, agent)) throw Error('Unavailable')
-        const leaf = plan.current.diagnostic || state.invalid >= 2 || plan.stack.length >= 6 || plan.total >= 48
+        const leaf = plan.current.diagnostic || state.invalid >= 2 || plan.stack.length >= 6
         state.release = tools.restrict({ allow: leaf ? [plan.current.tool] : [plan.current.tool, split] })
         if (leaf) {
           state.note = 'One focused action. Use ' + plan.current.tool + ' once if appropriate, or report a blocker. '
@@ -135,7 +135,7 @@ export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
   function recover(agent, state, exec) {
     const inspect = exec.arguments?.file_path && exec.name !== 'read' ? 'read'
       : exec.name === 'glob' ? 'grep' : 'glob'
-    if (!state.catalog.has(inspect) || !state.catalog.has(split) || state.plan.total >= 48) return
+    if (!state.catalog.has(inspect) || !state.catalog.has(split)) return
     state.plan.expand([{ goal: 'Inspect relevant workspace evidence before retrying. Change approach if stuck.',
       tool: inspect, diagnostic: true }])
     state.recoveries++
@@ -150,6 +150,10 @@ export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
     const agent = sessions.get(session)
     if (!agent) return
     if (event.type === 'turn/end') return reset(agent)
+    if (event.type === 'compaction/end' && !event.data.error) {
+      const state = states.get(agent)
+      if (state?.request && (local || state.plan.current)) state.restore = true
+    }
     if (event.type !== 'step/end') return
     const state = states.get(agent)
     if (!state) return
@@ -169,8 +173,10 @@ export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
       reset(agent)
       const plan = new Plan(trace ? changes => agent.session.append('rereact/plan', { turn, changes }) : undefined)
       if (state?.turn === turn) plan.total = state.plan.total
+      const user = messages.findLast(item => item.source?.kind === 'user')
+      const request = user?.content.filter(part => part.type === 'text').map(part => part.text).join('\n')
       state = { turn, plan, note: strategy === 'atomic' ? guidance : '',
-        warned: false, failures: 0, repeats: 0, recoveries: 0, invalid: 0 }
+        request, warned: false, failures: 0, repeats: 0, recoveries: 0, invalid: 0 }
       states.set(agent, state)
       sessions.set(agent.session, agent)
     }
@@ -184,7 +190,13 @@ export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
     state.changed = false
     const note = state.note || (state.plan.current && state.plan.prompt())
     state.note = ''
-    if (note) return { ...decision, messages: [...decision.messages, message(note)] }
+    const additions = []
+    if (state.restore) {
+      state.restore = false
+      additions.push(message('Active request after compaction (do not replay actions):\n' + state.request))
+    }
+    if (note) additions.push(message(note))
+    if (additions.length) return { ...decision, messages: [...decision.messages, ...additions] }
     return decision
   })
 
