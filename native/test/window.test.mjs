@@ -111,3 +111,44 @@ test('a long checkpoint cannot crowd out the latest tool result or force a hidde
   assert.throws(() => historyWindow([{ role: 'system', content: 'x'.repeat(600) }, ...messages], count, 450),
     /context exceeded/)
 })
+
+test('a user request that opens like a steering note is still the current task', async () => {
+  // Steering notes arrive as user-role text. Matching them by a short prefix
+  // reclassified ordinary requests, so the latest task was skipped and an
+  // older one answered instead.
+  const { guidance } = await import('../window.mjs')
+  const { currentTask } = await import('../scaling.mjs')
+  for (const request of [
+    'A tool I wrote keeps crashing on startup. Please fix server.js.',
+    'After a change, the build breaks. Find why.',
+    'Repeated calls to the API time out. Debug it.',
+    'Plan abandoned last week -- revive it.',
+  ]) {
+    assert.equal(guidance(request), false, request)
+    const task = currentTask([user('Original task: refactor parser.js'),
+      { role: 'assistant', content: 'Done.' }, user(request)])
+    assert.equal(task?.goal, request)
+  }
+})
+
+test('every steering note the agent emits is still recognised', async () => {
+  const { guidance } = await import('../window.mjs')
+  const { Plan } = await import('../agent.mjs')
+  const plan = new Plan()
+  plan.expand(plan.validate([{ goal: 'g', tool: 'read' }], new Set(['read'])))
+  for (const note of [
+    plan.prompt(),
+    new Plan().prompt(),
+    'One direct tool call per focused step. Inspect its result before choosing the next action.',
+    'One focused action. Use edit once if appropriate, or report a blocker. ',
+    'After a change, consider an independent boundary case from the requirements. Verify behavior.',
+    'A tool could not run. Respect permission decisions. Do not claim its work completed.',
+    'A tool failed. Discard dependent steps. Inspect the error and current changes before retrying. ',
+    'Repeated calls made no progress. Focused step. Use read once.',
+    'The plan still has unexecuted actions. Continue if appropriate, or state what remains incomplete.',
+    'Plan abandoned. Reassess unfinished work and report any blockers.',
+    'Planning failed repeatedly. Take a direct action if appropriate, or report a blocker.',
+    'The requested action was not available. Reassess the outstanding goal.',
+    'The planned tool is no longer available. Reassess using the current tools.',
+  ]) assert.equal(guidance(note), true, note)
+})

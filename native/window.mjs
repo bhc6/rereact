@@ -4,8 +4,36 @@ export const textOf = message => Array.isArray(message.content)
 export const checkpoint = message => message.role === 'user' &&
   textOf(message).startsWith('This is an automatically generated checkpoint condensing ') &&
   textOf(message).includes('<compacted-summary>')
+// Harness steering messages arrive as user-role text, so they have to be told
+// apart from what the user actually asked. Matching a short prefix was not
+// enough: "A tool I wrote keeps crashing", "After a change, the build breaks"
+// and "Repeated calls to the API time out" all read as harness guidance, and
+// the user's real latest request was skipped in favour of an older one.
+//
+// Every steering note opens with one of these complete first sentences,
+// emitted from fixed templates in agent.mjs. Requiring the whole opening
+// sentence -- through its full stop, not a two-word prefix -- keeps ordinary
+// requests from colliding with them. A sentence is the unit: choices.mjs and
+// older saved sessions rely on the bare first sentence alone (e.g. "A tool
+// could not run."), so the match must not demand more than that.
+const steering = [
+  'One direct tool call per focused step.',
+  'Focused step. Use ',
+  'Focused step at depth ',
+  'One focused action. Use ',
+  'Plan actions exhausted.',
+  'After a change, consider an independent boundary case',
+  'A tool could not run.',
+  'A tool failed.',
+  'Repeated calls made no progress.',
+  'The plan still has unexecuted actions.',
+  'Plan abandoned. Reassess',
+  'Planning failed repeatedly.',
+  'The requested action was not available.',
+  'The planned tool is no longer available.',
+]
 export const guidance = text => text.startsWith('<system-reminder>') ||
-  /^(One direct tool call|Focused step[. ]|One focused action|Plan actions exhausted|After a change,|A tool |Repeated calls|The plan still|Plan abandoned|Planning failed|The requested action|The planned tool)/.test(text)
+  steering.some(opening => text.startsWith(opening))
 
 export const summaryRequest = messages => messages.at(-1)?.role === 'user' &&
   textOf(messages.at(-1)).trimStart().startsWith('You are performing a CONTEXT CHECKPOINT COMPACTION.')
