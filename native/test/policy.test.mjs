@@ -1,7 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checked, Budget, route, claim, localPath } from '../policy.mjs'
-import { realpathSync } from 'node:fs'
+import { checked, Budget, route, claim, localPath, modelReadable } from '../policy.mjs'
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const init = () => ({ calls: 0, peak: 0, tokens: 0, cached: 0 })
 async function drain(stream) {
@@ -84,5 +86,24 @@ test('paths are bounded by the canonical workspace', () => {
   const root = realpathSync.native(process.cwd())
   for (const path of ['..', '.git/config', '.env', '.env.local', '.git', '.env:stream']) {
     assert.throws(() => localPath(root, path))
+  }
+})
+
+test('credential files inside the workspace are not shown to the model', () => {
+  // localPath admits anything under the workspace root -- workspace.mjs needs
+  // that to copy a repository that tracks a certificate. The model-facing
+  // guard is narrower: same list the Python-side DSH host refuses.
+  const root = mkdtempSync(join(tmpdir(), 'rereact-policy-'))
+  for (const dir of ['.ssh', '.aws', 'certs', 'src']) mkdirSync(join(root, dir))
+  for (const file of ['server.key', 'certs/tls.pem', '.ssh/id_ed25519', '.aws/credentials',
+    '.npmrc', 'secrets.json', 'cert.pfx', 'src/app.js', 'README.md']) {
+    writeFileSync(join(root, file), 'x')
+  }
+  for (const file of ['server.key', 'certs/tls.pem', '.ssh/id_ed25519', '.aws/credentials',
+    '.npmrc', 'secrets.json', 'cert.pfx']) {
+    assert.throws(() => modelReadable(localPath(root, file)), file)
+  }
+  for (const file of ['src/app.js', 'README.md', '.']) {
+    assert.doesNotThrow(() => modelReadable(localPath(root, file)), file)
   }
 })
