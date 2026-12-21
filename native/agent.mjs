@@ -14,6 +14,19 @@ const verification = 'After a change, consider an independent boundary case from
 export class Plan {
   stack = []
   total = 0
+  ids = new WeakMap()
+
+  constructor(publish) {
+    this.publish = publish
+  }
+
+  change(step, phase) {
+    return { id: this.ids.get(step), phase }
+  }
+
+  running() {
+    if (this.current) this.publish?.([this.change(this.current, 'running')])
+  }
 
   get current() {
     return this.stack.at(-1)?.[0]
@@ -33,20 +46,38 @@ export class Plan {
   }
 
   expand(children) {
-    if (!children.length) this.stack = []
-    else {
-      this.total += children.length
-      this.stack.push(children)
+    if (!children.length) return this.clear()
+    const parent = this.current
+    const changes = parent ? [this.change(parent, 'branch')] : []
+    for (const [index, child] of children.entries()) {
+      this.ids.set(child, ++this.total)
+      changes.push({ ...this.change(child, index ? 'waiting' : 'focused'), goal: child.goal,
+        tool: child.tool, parent: this.ids.get(parent) ?? null })
     }
+    this.stack.push(children)
+    this.publish?.(changes)
+  }
+
+  clear(phase = 'skipped') {
+    if (!this.stack.length) return
+    const changes = this.stack.flatMap(siblings => siblings.map((step, index) =>
+      this.change(step, index ? 'skipped' : phase)))
+    this.stack = []
+    this.publish?.(changes)
   }
 
   advance() {
+    const changes = []
     while (this.stack.length) {
       const siblings = this.stack.at(-1)
-      siblings.shift()
-      if (siblings.length) break
+      changes.push(this.change(siblings.shift(), 'completed'))
+      if (siblings.length) {
+        changes.push(this.change(siblings[0], 'focused'))
+        break
+      }
       this.stack.pop()
     }
+    if (changes.length) this.publish?.(changes)
   }
 
   prompt() {
@@ -64,7 +95,7 @@ function failed(result) {
     (Number.isInteger(value?.exitCode) && value.exitCode !== 0)
 }
 
-export function apply(ctx, { strategy = 'auto' } = {}) {
+export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
   if (!['auto', 'atomic'].includes(strategy)) throw Error('Unknown ReReAct strategy')
   const states = new WeakMap()
   const sessions = new WeakMap()
@@ -93,7 +124,7 @@ export function apply(ctx, { strategy = 'auto' } = {}) {
           return
         }
       } catch {
-        plan.expand([])
+        plan.clear('failed')
         state.note = 'The planned tool is no longer available. Reassess using the current tools.'
         return
       }
@@ -134,8 +165,11 @@ export function apply(ctx, { strategy = 'auto' } = {}) {
     if (decision.kind !== 'enter') return decision
     signal.throwIfAborted()
     if (!state || state.turn !== turn || messages.some(item => item.source?.kind === 'user')) {
+      if (state?.turn === turn) state.plan.clear('stopped')
       reset(agent)
-      state = { turn, plan: new Plan(), note: strategy === 'atomic' ? guidance : '',
+      const plan = new Plan(trace ? changes => agent.session.append('rereact/plan', { turn, changes }) : undefined)
+      if (state?.turn === turn) plan.total = state.plan.total
+      state = { turn, plan, note: strategy === 'atomic' ? guidance : '',
         warned: false, failures: 0, repeats: 0, recoveries: 0, invalid: 0 }
       states.set(agent, state)
       sessions.set(agent.session, agent)
@@ -169,7 +203,10 @@ export function apply(ctx, { strategy = 'auto' } = {}) {
 
   ctx.on('tools/execute', (exec, next) => {
     const state = states.get(exec.agent)
-    if (state?.calls.has(exec.token)) state.dispatched.add(exec.token)
+    if (state?.calls.has(exec.token)) {
+      state.dispatched.add(exec.token)
+      if (state.expected && exec.name === state.expected.tool) state.plan.running()
+    }
     return next()
   })
 
@@ -179,7 +216,7 @@ export function apply(ctx, { strategy = 'auto' } = {}) {
     if (!state || exec.parent || !exec.toolStep || exec.signal.aborted) return
     if (!state.calls.has(exec.token)) {
       if (!state.calls.size && state.plan.current) {
-        state.plan.expand([])
+        state.plan.clear('failed')
         release(state)
         state.note = 'The requested action was not available. Reassess the outstanding goal.'
       }
@@ -211,7 +248,7 @@ export function apply(ctx, { strategy = 'auto' } = {}) {
     state.failures = error ? state.failures + 1 : 0
     if (error) {
       if (state.plan.current) {
-        state.plan.expand([])
+        state.plan.clear('failed')
         release(state)
       }
       if (!state.dispatched.has(exec.token) || result.error?.info?.name === 'ApprovalError') {

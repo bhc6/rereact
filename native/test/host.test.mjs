@@ -287,7 +287,7 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
   let mode = 'investigate'
   let edits = 0
   const { cwd, home, url, path, requests } = await fixture(context, (messages, index) => {
-    if (mode === 'chat') return [split('read', 'edit', shell), read, edit, check][edits++] ?? 'chat-verified'
+    if (mode === 'chat') return [split('edit', shell), split('read', 'edit'), read, edit, check][edits++] ?? 'chat-verified'
     if (mode === 'followup') return JSON.stringify(messages).includes('chat-verified') ? 'chat-retained' : 'lost'
     if (mode === 'cancel-plan') {
       mode = 'wait-for-stop'
@@ -298,6 +298,7 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
       return nativePending.promise
     }
     if (mode === 'after-stop') return 'chat-reset'
+    if (mode === 'failure') return [split('read', shell), call('read', { file_path: 'missing.cjs' })][edits++] ?? 'chat-failed-step'
     if (mode === 'pause') {
       started.resolve()
       return pending.promise
@@ -352,7 +353,9 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     await page.getByRole('menu').getByText('fixture', { exact: true }).click()
     await page.getByRole('menuitemradio', { name: 'secondary', exact: true }).click()
     await button('Select model, current secondary').waitFor()
-    await button('ReReAct').click()
+    const draft = page.locator('[contenteditable=true]').last()
+    await draft.fill('Keep this draft')
+    await button('Independent review').click()
     const panel = page.locator('[data-rereact]')
     const state = value => panel.getByRole('status').locator('[data-phase="' + value + '"]').waitFor()
     const task = panel.getByRole('textbox', { name: 'Task' })
@@ -406,10 +409,12 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     await state('read-only')
     assert.ok(await panel.evaluate(node => node.scrollWidth <= node.clientWidth))
     await page.setViewportSize({ width: 1440, height: 900 })
-    await button('New session').first().click()
+    await page.keyboard.press('Escape')
+    await panel.waitFor({ state: 'hidden' })
+    assert.equal(await draft.innerText(), 'Keep this draft')
     mode = 'chat'
     edits = 0
-    const composer = page.getByRole('textbox', { name: /Describe what you want/ })
+    const composer = draft
     await composer.fill('Fix the failing check')
     await button('Send message').click()
     await page.getByText('chat-verified', { exact: true }).first().waitFor()
@@ -417,26 +422,67 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
     assert.deepEqual(names(requests.at(-4)).filter(tool => tool !== 'cua_run_code'), ['read', 'rereact_split'])
     assert.match(JSON.stringify(requests.at(-1).messages.at(-1)), /Plan actions exhausted/)
+    const idle = () => button('Stop generating').waitFor({ state: 'hidden' })
+    await idle()
+    const tree = page.locator('[data-rereact-turn]:not(.rr-tree-live)').first()
+    await tree.locator('summary').click({ timeout: 6000 })
+    assert.equal(await tree.locator('li li').count(), 2)
+    assert.equal(await tree.locator('[data-phase="completed"]').count(), 4)
+    assert.match(await tree.locator('summary').innerText(), /3 \/ 3/)
+    if (process.env.REREACT_TREE_SCREENSHOT) await page.screenshot({ path: process.env.REREACT_TREE_SCREENSHOT })
     await page.reload()
     mode = 'followup'
     await page.getByText('chat-verified', { exact: true }).first().waitFor()
+    await tree.locator('summary').click()
+    assert.equal(await tree.locator('li li').count(), 2)
     await page.getByRole('textbox').last().fill('Recall the result')
     await button('Send message').click()
     await page.getByText('chat-retained', { exact: true }).first().waitFor()
+    await idle()
+    await page.getByText('Fix the failing check', { exact: true }).first().waitFor()
+    await page.getByText('Recall the result', { exact: true }).first().waitFor()
+    assert.equal(await page.locator('[data-rereact-turn]').count(), 1)
+    if (process.env.REREACT_TREE_SCREENSHOT) await page.screenshot({ path: process.env.REREACT_TREE_SCREENSHOT + '.followup.png' })
     assert.equal(requests.at(-1).model, 'secondary')
     mode = 'cancel-plan'
     const followup = page.getByRole('textbox').last()
     await followup.fill('Start another change')
     await button('Send message').click()
     await nativeStarted.promise
+    await page.locator('.rr-tree-live summary').click({ timeout: 6000 })
+    await page.locator('.rr-tree-live [data-phase="focused"]').waitFor()
     assert.ok(!names(requests.at(-1)).includes('edit'))
-    await page.getByRole('button', { name: /^Stop/i }).first().click()
+    await button('Stop generating').click()
     nativePending.resolve('late')
+    await idle()
+    await page.locator('.rr-tree-live').waitFor({ state: 'hidden' })
+    const stopped = page.locator('[data-rereact-turn]').last()
+    await stopped.locator('summary').filter({ hasText: 'Incomplete' }).click({ timeout: 5000 })
+    assert.equal(await stopped.locator('[data-phase="stopped"]').count(), 2)
     mode = 'after-stop'
     await followup.fill('Check the session after cancellation')
     await button('Send message').click()
     await page.getByText('chat-reset', { exact: true }).first().waitFor()
     assert.ok(names(requests.at(-1)).includes('edit'))
+    await idle()
+    mode = 'failure'
+    edits = 0
+    await followup.fill('Inspect the missing file')
+    await button('Send message').click()
+    await page.getByText('chat-failed-step', { exact: true }).first().waitFor()
+    await idle()
+    const failed = page.locator('[data-rereact-turn]').last()
+    await failed.locator('summary').filter({ hasText: 'Failed step' }).click({ timeout: 5000 })
+    assert.equal(await failed.locator('[data-phase="failed"]').count(), 1)
+    assert.equal(await failed.locator('[data-phase="skipped"]').count(), 1)
+    await page.setViewportSize({ width: 420, height: 800 })
+    assert.ok(await failed.evaluate(node => node.scrollWidth <= node.clientWidth))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await button('New session').first().click()
+    await page.locator('[data-rereact-turn]').first().waitFor({ state: 'hidden' })
+    await page.getByText('Fixture session', { exact: true }).first().click()
+    await page.getByText('chat-failed-step', { exact: true }).first().waitFor()
+    await page.locator('[data-rereact-turn] summary').filter({ hasText: 'Failed step' }).waitFor()
     assert.deepEqual(errors, [])
   } finally {
     pending.resolve('late')

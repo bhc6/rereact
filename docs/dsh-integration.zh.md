@@ -8,7 +8,7 @@
 
 1. 点 **新建会话**，点输入框旁的当前模型，再点菜单中的模型名，选择服务商和模型。在同一会话中可以逐轮切换，后续服务商可能收到已有对话、文件内容和工具输出。
 2. 核对目录和权限后直接发任务。普通聊天沿用 DSH 的文件、补丁、命令、审批、停止和会话历史。允许写入时会直接修改项目，停止不会回滚已完成的操作。
-3. 需要单独复核时，点左侧 **ReReAct**，在 **复核模型** 中独立选择。接续复核沿用原服务商、模型和端点，切换时请新建任务。
+3. 需要单独复核时，点输入框下带对勾的放大镜，打开 **独立复核**，在 **复核模型** 中单独选择。接续复核沿用原服务商、模型和端点，切换时请新建任务。
 
 启动时按已配置的自定义网关、DeepSeek、Qwen Token Plan、OpenRouter、OpenAI、Gemini 的顺序选取首个可用服务商。Web 会保留同一工作区上次有效的选择。`--model` 优先于 `REREACT_DEFAULT_MODEL`，两者都能在启动时指定模型。用 `REREACT_DEFAULT_PROVIDER` 区分同名模型。网关可在 `REREACT_MODELS` 中用逗号分隔多个模型名。详见[配置表](../native/README.md#choose-a-model)。
 
@@ -30,9 +30,11 @@
 
 ## 使用官方前端
 
-在 `native` 下运行 `node cli.mjs --web --cwd <目标目录>`，打开 DSH 左侧的 **ReReAct**。普通 DSH 输入框继续按宿主权限执行。ReReAct 面板可以单独使用，任务始终针对启动时指定的目录。已有会话也可以从会话面板使用同一个入口。运行时固定模式和预算，任务结束后再切换。复核和撤回均须确认，授权命令只在启动端配置。
+日常使用直接在 DSH 聊天页提问和追问。模型拆分任务或触发自动诊断后，输入框上方出现 **ReReAct 递归任务树**，点开即可看当前步骤及下层分支。结束后树收在对应回复下方，计数表示已完成的叶子动作数和计划叶子总数。分支在下层步骤结束后完成。代码是否正确仍要核对实际测试结果。
 
-实现按已安装的 0.3.0-rc.4 对照了 `dsh-client-ui-primitives`、`dsh-client-ui-sidebar`、`dsh-client-ui-session-panel` 与 `dsh-host-webserver`。界面复用官方导航、按钮、复选框、状态点、Markdown 和模态框。专有部分展示分支、证据投递和验证。含外部图片标记的模型回答按纯文本显示，避免自动加载远程资源。
+Web 在原会话内记录目标、工具名、父子关系和状态变化。刷新页面或从侧栏切回会话可以恢复已记录的树，不会重跑动作。普通直答、没有记录拆分的旧会话和 `native` 模式不显示树。独立复核使用启动时指定的目录，单独保存历史。关闭弹窗会回到原对话与草稿，进行中的复核需点 **取消** 才会停止。
+
+实现使用 0.3.0-rc.4 的 `dsh-client-ui-conversation`、`dsh-client-ui-chat`、`dsh-client-ui-primitives` 和 `dsh-host-webserver`。复用官方输入框、消息、历史导航、审批、状态点、Markdown 和弹窗。递归树订阅当前会话的事件，独立复核展示证据投递和验证。含外部图片标记的复核回答按纯文本显示，避免自动加载远程资源。
 
 社区关于[会话模式切换](https://github.com/deepseek-ai/deepseek-harness/discussions/29)、[外部 GUI 与宿主边界](https://github.com/deepseek-ai/deepseek-harness/discussions/60)和[插件迁移](https://github.com/deepseek-ai/deepseek-harness/discussions/68)的讨论提供了设计参考。兼容性以锁定版本的接口和测试为准。当前分发形式是带启动器的 npm 包，启动器生成本机 profile patch。未验证直接从 DSH 市场安装。
 

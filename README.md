@@ -78,7 +78,9 @@ node cli.mjs --cwd ../project "Explain the entry points"
 
 Use Node 24.22.3. In **New session**, click the current model in the
 composer, open the model list, select a model and send a task. You can
-switch models between messages. The review panel has a separate picker.
+switch models between messages. Expand **ReReAct task tree** to inspect
+a recursive turn below its reply. The **Independent review** dialog in the
+composer has a separate picker and history.
 Use a trusted credentials file or omit `--env` to use exported variables
 or DSH setup. See [model selection](native/README.md#choose-a-model), the
 [integration notes](docs/dsh-integration.zh.md) for verification boundaries

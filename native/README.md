@@ -1,6 +1,6 @@
 # ReReAct for DeepSeek Harness
 
-ReReAct extends the coding loop in DeepSeek Harness 0.3.0-rc.4. Use the standard chat to explore a project, edit it, run commands, and follow up in the same session. The separate ReReAct sidebar offers read-only investigations and review of private copies. Only that review path stages edits outside the project.
+ReReAct extends the coding loop in DeepSeek Harness 0.3.0-rc.4. Use the standard chat to explore a project, edit it, run commands, and follow up in the same session. The optional **Independent review** dialog offers read-only investigations and review of private copies. Only that review path stages edits outside the project.
 
 ## Install and use
 
@@ -26,7 +26,7 @@ node cli.mjs --cwd ../project --agent "Fix the failing tests and verify the chan
 
 1. Start `node cli.mjs --web --cwd ../project --env /path/to/private.env`. Use a trusted file outside the target repository. Omit `--env` for exported variables or DSH's own setup. The launcher never auto-loads a project's `.env`.
 2. Open **New session**. Click the current model in the composer, then the model name in the menu to open the picker. Choose the provider and model, check the workspace and permission mode, and send your task. You can change models between turns. The next provider can receive the conversation, file contents and tool results.
-3. For an independent review, open **ReReAct** and choose **Review model**. Resuming a review keeps its original provider, model and endpoint. Start a new review to change any of them.
+3. For a separate task, click the magnifying glass with a check mark in the composer and choose **Review model**. Resuming a review keeps its original provider, model and endpoint. Start a new review to change any of them.
 
 Set one or more of these credentials. Only nonempty provider settings from the file override the process environment. The exported patch refers to key names. Keep credentials available to DSH when using the patch separately.
 
@@ -62,6 +62,12 @@ Local auto and atomic sessions enable the grounded action menu by default. It ke
 
 Start without a task to open DSH Web. In a fresh profile the launcher seeds the first workspace from the current directory or `--cwd`. Existing DSH workspaces and sessions retain their settings. Check the project, model and access mode in the composer before sending. The standard chat and `--agent` can **edit the real workspace**. Run them only in trusted projects. A stop cancels further work and leaves any completed edits in place.
 
+### Follow a recursive turn
+
+Use the normal **Chat** tab. When the agent accepts a split or focuses a diagnostic, expand **ReReAct task tree** above the composer. After the turn ends, its tree appears below the reply. The counter shows completed leaf actions out of planned leaves. A branch completes when its children finish. Check the actual files and test results in the conversation before relying on a change.
+
+DSH stores the goals, tool names, parent links and status changes in the same Web session. Reloading or returning to the session restores the tree alongside its turn. This history never replays actions. Straightforward turns, older sessions without recorded splits and `--strategy native` have no tree. You can ask the agent to use `rereact_split` to try a decomposition.
+
 ```sh
 node cli.mjs --cwd ../project --agent --permission-mode read-only "Explain the entry points"
 node cli.mjs --cwd ../project --agent --strategy atomic --json "Find the failing test and fix the bug"
@@ -93,7 +99,7 @@ node cli.mjs --cwd ../project --undo RUN_ID
 
 ## Web workspace
 
-Open **ReReAct** in the DSH sidebar for a reviewed run. The same workspace is available in a conversation's session panel. Both views target the directory passed to the launcher. Selecting a different DSH chat leaves that target unchanged. The panel's budget and read-only setting apply only to its own jobs.
+Open **Independent review** from the composer for a reviewed run. The dialog targets the directory passed to the launcher. Selecting a different DSH chat leaves that target unchanged. The dialog has its own history and budget. Close it to return to the same conversation and chat draft. Closing leaves an active review running. Use **Cancel** to stop it.
 
 ```sh
 node cli.mjs --web --cwd ../project --env /path/to/private.env

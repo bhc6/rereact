@@ -1,7 +1,7 @@
 window.__ModuleLoader__.load({
   id: 'rereact-dsh-native',
   factory(require) {
-    const { createElement: el, useEffect, useRef, useState } = require('react')
+    const { createElement: el, useEffect, useRef, useState, useSyncExternalStore } = require('react')
     const { Button, Checkbox, MarkdownText, Modal, StateDot } = require('@deepseek-ai/dsh-client-ui-primitives/client')
     const zh = document.documentElement.lang?.startsWith('zh') || navigator.language.startsWith('zh')
     const label = (english, chinese) => zh ? chinese : english
@@ -17,11 +17,10 @@ window.__ModuleLoader__.load({
       unknown: '未确认', applying: '请检查工作区', baseline: '基线', candidate: '候选',
     }[value] ?? value) : value
     const styles = [
-      '.rr-page{height:100%;min-height:0;width:100%;overflow:auto;container-type:inline-size}',
+      '.rr-review-modal.rr-review-modal{width:min(780px,94vw);max-width:94vw}.rr-page{max-height:72dvh;min-height:0;width:100%;overflow:auto;container-type:inline-size}',
       '.rrp {display:grid;gap:12px;min-width:0;font:inherit;font-size:13px;line-height:1.55;overflow-wrap:anywhere;padding:4px 10px 12px;color:inherit;--line:color-mix(in srgb,currentColor 14%,transparent);--tone:color-mix(in srgb,currentColor 4%,transparent);--accent:var(--dsw-alias-text-link,#4173d7)}',
-      '.rr-page .rrp{max-width:900px;margin:auto;padding:clamp(16px,5cqi,52px) clamp(14px,4cqi,38px) 56px;gap:20px;font-size:14px}',
+      '.rr-page .rrp{margin:auto;padding:4px 8px 14px;gap:14px;font-size:14px}',
       '.rrp :is(div,form,details,pre,span){min-width:0}.rrp,.rrp *{box-sizing:border-box}',
-      '.rrp h1{font:inherit;font-size:23px;font-weight:600;letter-spacing:-.6px;margin:0}',
       '.rrp :is(select,textarea,input[type=number]) {font:inherit;color:inherit;border-radius:8px;border:1px solid var(--line);background:transparent;padding:6px 8px;max-width:100%}',
       '.rrp select,.rrp textarea {width:100%;display:block}.rrp option {background:Canvas;color:CanvasText}',
       '.rrp textarea{resize:vertical;min-height:70px}.rrp summary{cursor:pointer}.rrp summary:hover{background:var(--tone)}',
@@ -117,7 +116,7 @@ window.__ModuleLoader__.load({
         el('code', null, current.digest.slice(0, 16))))
     }
 
-    function Composer({ state, resume, reset, act, locked, full }) {
+    function Composer({ state, resume, reset, act, locked }) {
       const field = useRef()
       const [task, setTask] = useState('')
       const [write, setWrite] = useState(false)
@@ -149,7 +148,7 @@ window.__ModuleLoader__.load({
               event.currentTarget.form.requestSubmit()
             }
           } }),
-        full && !task && !resume && el('div', { className: 'rr-presets' },
+        !task && !resume && el('div', { className: 'rr-presets' },
           preset(label('Explore project', '熟悉项目'), label('Trace the main entry point and explain how the pieces fit together. Cite files.', '从入口开始梳理项目结构，给出关键文件和调用关系。')),
           preset(label('Review tests', '检查测试覆盖'), label('Compare implementation and tests. Identify an uncovered behavior with file references.', '对照实现和测试，找出一个未覆盖的具体行为，标注文件。')),
           !single && preset(label('Trace in parallel', '并行调查'), label('Use rereact_investigate for independent questions about entry points and tests. Reconcile the evidence.', '用 rereact_investigate 分别调查入口和测试，核对证据后总结。'))),
@@ -169,12 +168,12 @@ window.__ModuleLoader__.load({
             showText(state.editable.join('\n')), muted(label('Launcher check', '启动时指定的检查'), ' · ', state.checkId)))),
         bar(muted(!resume && write ? label('Private copy', '私有副本') : label('Read only', '只读'),
           ' · ', single ? label('Single', '单会话') : label('Adaptive', '按需调查'),
-          full && ' · ', full && label('Ctrl / ⌘ + Enter', 'Ctrl / ⌘ + Enter')),
+          ' · ', label('Ctrl / ⌘ + Enter', 'Ctrl / ⌘ + Enter')),
         el(Button, { type: 'submit', variant: 'primary', disabled: locked || !task.trim() },
           resume ? label('Continue', '继续') : label('Run', '运行'))))
     }
 
-    function Panel({ full = false }) {
+    function Panel() {
       const [state, setState] = useState(null)
       const [error, setError] = useState('')
       const [posting, setPosting] = useState(false)
@@ -225,23 +224,14 @@ window.__ModuleLoader__.load({
       }, [state, posting, error])
       const act = input => refresh(null, false, input)
       const locked = posting || Boolean(state?.busy) || Boolean(error)
-      return el('section', { className: 'rrp', 'aria-label': 'ReReAct', 'data-rereact': '' },
+      return el('section', { className: 'rrp', 'aria-label': label('Independent review', '独立复核'), 'data-rereact': '' },
         el('style', null, styles),
-        bar(el('div', null, full && el('h1', null, 'ReReAct'),
-          state && muted(state.workspace, !state.initial && ' / ', !state.initial && state.model)),
+        bar(state && muted(state.workspace, !state.initial && ' / ', !state.initial && state.model),
           button(label('Refresh', '刷新'), () => refresh(), posting)),
         error && el('div', { role: 'alert' }, error),
         !state && !error && muted(label('Connecting…', '正在连接…')),
-        state && el('div', { className: 'rr-stack' },
-          el('strong', null, label('Standard chat', '普通对话'), ' · ', state.strategy,
-            state.local && label(' · Local GPU', ' · 本地 GPU'),
-            state.guided && label(' · Guided (experimental)', ' · 引导模式（实验）')),
-          muted(full ? label('Use New session to code with DSH workspace permissions. This form runs a separate review in the launcher workspace.',
-            '新建会话即可按 DSH 工作区权限编程。下方表单用于单独复核启动目录中的任务。')
-            : label('Chat uses DSH permissions. The review settings below only apply to this form.',
-              '聊天按 DSH 权限运行。下方复核设置仅适用于此表单。'))),
-        state && el(Composer, { state, resume, reset: () => setResume(), act, locked, full }),
-        state && full && !current && el('div', { className: 'rr-stage' },
+        state && el(Composer, { state, resume, reset: () => setResume(), act, locked }),
+        state && !current && el('div', { className: 'rr-stage' },
           el('div', null, el('strong', null, label('Request budget', '请求预算')),
             muted(state.limits.calls, label(' calls per run, shared across sessions.', ' 次请求，由所有会话共享。'))),
           el('div', null, el('strong', null, label('Investigations', '调查任务')),
@@ -271,21 +261,131 @@ window.__ModuleLoader__.load({
           el(Patch, { key: current.status, current, review: () => refresh(current.id, true), act, locked })))
     }
 
+    const treeKey = 'rereact-plan'
+    const planEvents = {
+      kind: treeKey,
+      match(event) {
+        if (event.type !== 'turn/start' && event.type !== 'rereact/plan') return null
+        return { id: String(event.data.turn), role: event.type === 'turn/start' ? 'start' : 'update' }
+      },
+      start: (_, { event }) => ({ turn: event.data.turn, nodes: [] }),
+      update({ state }, { event }) {
+        if (!Array.isArray(event.data.changes)) return state
+        const nodes = state.nodes.slice()
+        for (const change of event.data.changes) {
+          if (!Number.isSafeInteger(change?.id) || change.id < 1 || change.id > 48 ||
+              !Object.hasOwn(phases, change.phase)) return state
+          const { id, parent, tool, goal, phase } = change
+          if (nodes[id - 1]) nodes[id - 1] = { ...nodes[id - 1], phase }
+          else {
+            if (id !== nodes.length + 1 || typeof tool !== 'string' || typeof goal !== 'string' ||
+                (parent !== null && (!Number.isSafeInteger(parent) || parent < 1 || parent >= id))) return state
+            nodes.push({ id, parent, tool, goal, phase })
+          }
+        }
+        return { ...state, nodes }
+      },
+      buildLocationData({ state }, scope, previous) {
+        if (scope !== 'turn' || !state?.nodes.length) return null
+        if (previous?.value === state.nodes) return previous
+        return { kind: 'turn', turn: state.turn, key: treeKey, value: state.nodes }
+      },
+    }
+
+    const treeStyles = [
+      '.rr-tree{box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin:6px 0 10px;color:inherit;font-size:13px;line-height:1.5;--edge:color-mix(in srgb,currentColor 14%,transparent);--ink:var(--dsw-alias-text-secondary,inherit)}',
+      '.rr-tree summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-width:0;border-radius:8px;padding:6px 8px;color:var(--ink)}',
+      '.rr-tree summary::-webkit-details-marker{display:none}.rr-tree summary:hover{background:color-mix(in srgb,currentColor 5%,transparent)}',
+      '.rr-tree summary:focus-visible{outline:2px solid var(--dsw-alias-text-link,#4173d7)}',
+      '.rr-tree summary:after{content:"";width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);flex:none;margin-inline-end:3px}',
+      '.rr-tree details[open]>summary:after{transform:rotate(45deg)}',
+      '.rr-tree .rr-summary{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}',
+      '.rr-tree .rr-count{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px}',
+      '.rr-tree ol{list-style:none;margin:0;padding-inline-start:16px}.rr-tree li{position:relative;padding:3px 0 3px 12px;overflow-wrap:anywhere}',
+      '.rr-tree li:before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;border-inline-start:1px solid var(--edge)}',
+      '.rr-tree li:last-child:before{height:15px}.rr-tree li:after{content:"";position:absolute;inset-inline-start:0;top:15px;width:9px;border-top:1px solid var(--edge)}',
+      '.rr-tree .rr-node{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;min-width:0}.rr-tree .rr-goal{flex:1 1 130px;min-width:0}',
+      '.rr-tree code,.rr-tree .rr-phase{font-size:12px;color:var(--ink)}.rr-tree code{padding:1px 5px;background:color-mix(in srgb,currentColor 6%,transparent);border-radius:4px}',
+      '.rr-tree .rr-rows{max-height:min(36vh,320px);overflow:auto;overscroll-behavior:contain;padding:4px 8px 8px}',
+      '.rr-tree-live{margin:0 auto 4px;max-width:min(780px,calc(100% - 24px))}.rr-tree-live details{border:1px solid var(--edge);border-radius:12px}',
+      '@media(max-width:560px){.rr-tree ol{padding-inline-start:5px}.rr-tree li{padding-inline-start:9px}.rr-tree li:after{width:6px}}',
+    ].join('\n')
+    const phases = {
+      completed: label('Done', '已执行'), focused: label('Next', '当前步骤'), running: label('Running', '执行中'),
+      branch: label('Expanded', '已拆分'), waiting: label('Queued', '待执行'), failed: label('Failed', '失败'),
+      skipped: label('Skipped', '已跳过'), stopped: label('Unfinished', '未完成'),
+    }
+    function Tree({ turn, live = false }) {
+      const source = turn.data.source(treeKey)
+      const nodes = useSyncExternalStore(source.subscribe, source.getSnapshot)
+      if (!nodes?.length) return null
+      const children = new Map()
+      for (const node of nodes) {
+        if (!children.has(node.parent)) children.set(node.parent, [])
+        children.get(node.parent).push(node)
+      }
+      const leaves = nodes.filter(node => !children.has(node.id))
+      const done = leaves.filter(node => node.phase === 'completed').length
+      const focus = live && leaves.find(node => ['focused', 'running'].includes(node.phase))
+      const failed = leaves.some(node => node.phase === 'failed')
+      const phaseOf = node => !live && ['waiting', 'focused', 'running', 'branch'].includes(node.phase) ? 'stopped' : node.phase
+      const draw = parent => children.has(parent) && el('ol', null, ...children.get(parent).map(node => {
+        const phase = phaseOf(node)
+        return el('li', { key: node.id, 'data-step': node.id, 'data-phase': phase },
+          el('div', { className: 'rr-node' },
+            el(StateDot, { state: phase === 'completed' ? 'done' : phase === 'failed' ? 'error'
+              : ['running', 'focused'].includes(phase) ? 'ongoing' : 'idle' }),
+            el('span', { className: 'rr-goal', dir: 'auto' }, node.goal),
+            el('code', null, node.tool), el('span', { className: 'rr-phase' },
+              phase === 'completed' && children.has(node.id) ? label('Branch complete', '分支完成') : phases[phase])),
+          draw(node.id))
+      }))
+      return el('div', { className: 'rr-tree' + (live ? ' rr-tree-live' : ''), 'data-rereact-turn': turn.turn },
+        el('style', null, treeStyles),
+        el('details', null,
+          el('summary', null,
+            el('svg', { width: 16, height: 16, viewBox: '0 0 24 24', stroke: 'currentColor',
+              fill: 'none', strokeWidth: 1.6, 'aria-hidden': true },
+            el('circle', { cx: 5, cy: 5, r: 2.5 }), el('circle', { cx: 18, cy: 11, r: 2.5 }),
+            el('circle', { cx: 18, cy: 19, r: 2.5 }), el('path', { d: 'M5 8v8q0 3 3 3h7M5 11h10' })),
+            el('span', { className: 'rr-summary' }, label('ReReAct task tree', 'ReReAct 递归任务树'),
+              focus ? ' · ' + focus.goal : failed ? label(' · Failed step', ' · 有步骤失败')
+                : !live && done < leaves.length && label(' · Incomplete', ' · 未全部执行')),
+            el('span', { className: 'rr-count' }, done, ' / ', leaves.length)),
+          el('div', { className: 'rr-rows' }, draw(null))))
+    }
+
+    function LiveTree({ useChat }) {
+      const turn = useChat(chat => chat.timeline.turns.get(chat.timeline.turnOrder.at(-1)))
+      return turn?.status === 'open' ? el(Tree, { turn, live: true, key: turn.turn }) : null
+    }
+
+    function ReviewButton() {
+      const [open, setOpen] = useState(false)
+      const title = label('Independent review', '独立复核')
+      return el('div', null,
+        el('button', { type: 'button', title, 'aria-label': title, 'aria-haspopup': 'dialog',
+          onClick: () => setOpen(true), style: { display: 'grid', placeItems: 'center', width: 30, height: 30,
+            borderRadius: 8, background: 'transparent', border: 0, cursor: 'pointer', color: 'inherit' } },
+        el('svg', { width: 17, height: 17, viewBox: '0 0 24 24', fill: 'none',
+          stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', 'aria-hidden': true },
+        el('circle', { cx: 10, cy: 10, r: 7 }), el('path', { d: 'm15 15 6 6M7 10l2 2 4-4' }))),
+        open && el(Modal, { open, title, className: 'rr-review-modal', onClose: () => setOpen(false),
+          closeLabel: label('Close', '关闭'), description: label(
+            'This task uses the launch workspace and has its own history. Close to return to chat.',
+            '复核使用启动时的工作区，单独保存记录。关闭后回到当前对话。') },
+        el('div', { className: 'rr-page' }, el(Panel))))
+    }
+
     return {
-      inject: ['slots'],
+      inject: ['slots', 'uiConversation'],
       apply(ctx) {
-        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-          name: 'sidebar.panellist', id: 'rereact', order: 10, label: () => 'ReReAct',
-        }, ({ size = 18 }) => el('svg', { width: size, height: size, viewBox: '0 0 24 24',
-          fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, 'aria-hidden': true },
-        el('circle', { cx: 5, cy: 12, r: 3 }), el('circle', { cx: 19, cy: 5, r: 3 }),
-        el('circle', { cx: 19, cy: 19, r: 3 }), el('path', { d: 'M8 12h2c3 0 2-7 6-7M10 12c3 0 2 7 6 7' }))))
-        ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: 'rereact' },
-          () => el('div', { className: 'rr-page' }, el(Panel, { full: true }))))
-        const name = 'conversation.session.panel.section'
-        ctx.slots.inject(name, () => ctx.slots.register({
-          name, id: 'rereact', order: 80, label: () => 'ReReAct',
-        }, Panel))
+        ctx.uiConversation.events.register(planEvents)
+        const register = (name, component) => ctx.slots.inject(name, () =>
+          ctx.slots.register({ name, id: 'rereact', order: 90 }, component))
+        register('conversation.input.left', ReviewButton)
+        register('conversation.input.dock', LiveTree)
+        register('conversation.chat.turnTail', Tree)
       },
     }
   },

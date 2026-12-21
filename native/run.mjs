@@ -31,7 +31,8 @@ export function agentProfile(values, env, plan = modelPlan(values, env)) {
   const patch = modelPatch(plan)
   if (values.gguf) patch.push({ id: 'session-title-llm', disabled: true })
   if (strategy !== 'native') patch.push({ insert: [{
-    id: 'rereact-agent', name: fileURLToPath(new URL('./agent.mjs', import.meta.url)), config: { strategy },
+    id: 'rereact-agent', name: fileURLToPath(new URL('./agent.mjs', import.meta.url)),
+    config: { strategy, ...(values.web && { trace: true }) },
   }] })
   return patch
 }
