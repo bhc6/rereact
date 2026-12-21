@@ -498,6 +498,27 @@ questions, direct inference scored 12 and recursion scored 9 (paired wins
 deterministic reduction and numeric checks helped this model improve from
 2/32 to 32/32. The scope of that result is the structured task.
 
+## Only the root reasons, and adding steps did not help
+
+Leaves are told to quote and *not* to answer; reduction is deterministic. So
+however deep the tree goes, the root's single call is the only reasoning step
+in it. Recursion buys what the answerer can **see**, not how many steps it
+gets -- which is why it matches a full-context baseline when that baseline can
+already read everything.
+
+`--synthesise` adds a reasoning step per slice of evidence. Measured on the 40
+questions that most need aggregation, paired against a control on identical
+inputs: **23/40 → 24/40**, one question changed, exact McNemar **p = 1**. No
+gain, so it stays off by default.
+
+The more useful result came from classifying the failures. Of 16 weak-type
+misses, **8 had at most one quote to work with** -- the answerer never
+received the material. That is a *leaf recall* failure, not an aggregation
+failure, and no reducer can fix it. Only ~5 of 16 were aggregation.
+
+**The leaf's recall is the next frontier, not the reducer's.**
+[§12](docs/findings.md) has the method and the numbers.
+
 ## What decomposition actually buys
 
 [He 2026](https://arxiv.org/abs/2609.17464) models a decomposition as a tree

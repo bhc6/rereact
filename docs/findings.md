@@ -661,3 +661,93 @@ passes. The evidence simply never existed.
 Sessions now split by turns, like everything else. **0/3 → 4/5.** The rule the
 harness already applied to documents had to be applied to its own renderer:
 *when it does not fit, split it -- never clip it.*
+
+
+---
+
+## 12. Intermediate synthesis: a null result, and what the failures really are
+
+§11 ended on an architectural observation: leaves are told to quote and *not*
+to answer, reduction is deterministic, so however deep the tree goes, the
+root's single call is the only reasoning step in it. Recursion then buys what
+the answerer can **see**, not how many steps it gets -- which is exactly what
+LongBench v2 showed, where the direct baseline could already read every word
+(22 vs 23 correct, p = 1, with twice the citable grounding).
+
+The obvious next move is to add a reasoning step: summarise each slice of the
+gathered evidence with a model call before the root answers. `LongMemDomain`
+now has that behind `--synthesise` (off by default -- the default is the
+configuration the benchmarks were measured in).
+
+### The experiment
+
+The two weak types that motivated it, on the same 40 questions from the
+120-question sample (multi-session 20, temporal-reasoning 20), `qwen3.6-flash`
+as solver and judge, paired against a fresh control run on the current code:
+
+| | control | with synthesis |
+|---|---|---|
+| accuracy | 23/40 (57.5%) | 24/40 (60.0%) |
+| multi-session | 12/20 | 13/20 |
+| temporal-reasoning | 11/20 | 11/20 |
+| calls (leaves cached) | 9065 | 45 + 31 synthesis |
+
+One question changed, from wrong to right ("140 hours", answered 115 without
+synthesis). Discordant pairs 1 vs 0: exact McNemar **p = 1**. Synthesis fired
+on 9 of 40 questions (it needs more than one slice; slice size 4); on those
+9 it scored 6/9 against the control's 5/9.
+
+**No measurable gain.** The cost is small (31 extra calls across 40 questions,
+0.78 per question) but it is not free of risk: a model in the reduction path
+is the step small models fail hardest, and each tier multiplies He 2026's
+per-level retention C < 1. On this evidence the toggle is not worth turning
+on, and the default stays off.
+
+### The more useful finding: most weak-type misses are not aggregation
+
+Classifying the 16 weak-type misses from the 120-question run by how much
+evidence reached the answerer:
+
+| evidence gathered | count | what it means |
+|---|---|---|
+| 0 quotes | 4 | extraction found nothing |
+| 1 quote | 4 | one quote; nothing to merge or aggregate |
+| 2–4 quotes | 3 | |
+| > 4 quotes (synthesis can act) | 5 | |
+
+**8 of 16 misses (50%) had at most one quote.** For those the answerer never
+had the material -- the failure is at the leaf (extraction or retrieval from
+the session text), or the evidence sits in a session the leaf did not read
+carefully enough. Synthesis, enumeration, or any better aggregation cannot
+fix a question whose evidence never arrived.
+
+So the weak types decompose into two different problems, and the aggregation
+channel we kept trying is the smaller one:
+
+1. **Coverage within a session** -- the leaf reads a 15,000-character session
+   and misses the sentence that holds the answer, or the quote is rejected by
+   grounding validation, or the session's relevant text was in the chunk the
+   leaf did not have emphasised. This is where half the losses are.
+2. **Aggregation across quotes** -- evidence arrives and the root under- or
+   over-counts. Real, but ~5 of 16.
+
+This is consistent with the retrieval-ceiling argument: the harness schedules
+every session, but a scheduled leaf that does not quote the right sentence is
+the same loss as a retriever that omitted the session. **The leaf's recall is
+the next frontier, not the reducer's.**
+
+### What was measured against what
+
+- Control arm: `examples/longmemeval.py --data .lme_weak40.jsonl -n 40`,
+  40 questions, current code (post quote-validation fix), fresh cache, no
+  synthesis: 23/40.
+- Synthesis arm: same file, same 40 questions, same leaf cache,
+  `--synthesise --synthesis-slice 4`: 24/40.
+- The paired design matters: the 120-question run's weak-type figure (24/40)
+  was taken on older code and is *not* the control. Comparing against it would
+  have made synthesis look like a wash rather than show what changed.
+
+The slice size (4) is its own parameter rather than the tree's fan-out (8):
+measured against the 120-question run, the questions that most need
+aggregation gather a median of 3 quotes, so slicing at 8 would leave synthesis
+inactive on 34 of those 40.
