@@ -201,12 +201,13 @@ class Server:
             else:
                 return _error(request_id, -32601, f"unknown method {method!r}")
         except Exception as exc:  # a tool server must not die on bad input
-            return _error(
-                request_id,
-                -32603,
-                f"{type(exc).__name__}: {exc}",
-                data=traceback.format_exc(limit=3),
-            )
+            # The client is another program across a trust boundary. A
+            # traceback carries absolute paths, module layout and local
+            # variable names, so it stays in the server's own logs, not the
+            # reply. The exception type and message are enough for the caller
+            # to tell a bad argument from a server fault.
+            _log_error(exc)
+            return _error(request_id, -32603, f"{type(exc).__name__}: {exc}")
         return {"jsonrpc": "2.0", "id": request_id, "result": result}
 
     # -- tools ----------------------------------------------------------
@@ -314,6 +315,18 @@ class Server:
 
 def _text(body: str, *, error: bool = False) -> dict:
     return {"content": [{"type": "text", "text": body}], "isError": error}
+
+
+def _log_error(exc: BaseException) -> None:
+    """Write the traceback where the operator can see it: stderr.
+
+    Never the reply. stdout carries the JSON-RPC stream, so anything written
+    there would corrupt the protocol as well as leak paths.
+    """
+    traceback.print_exception(
+        type(exc), exc, exc.__traceback__, limit=5, file=sys.stderr
+    )
+    sys.stderr.flush()
 
 
 def _error(request_id: Any, code: int, message: str, data: Any = None) -> dict:

@@ -132,3 +132,33 @@ def test_every_response_is_json_serialisable(server):
         ("bogus", {}),
     ]:
         json.dumps(_call(server, method, params))
+
+
+def test_an_error_reply_carries_no_traceback_or_local_path(server, monkeypatch, capsys):
+    """The client is another program across a trust boundary.
+
+    A traceback carries absolute filesystem paths, the module layout and
+    local variable names. Those belong in the operator's logs, not in a reply
+    to whatever connected to the server. The exception type and message are
+    enough for a caller to tell a bad argument from a server fault.
+    """
+
+    def boom(*_args, **_kwargs):
+        secret_local = "C:/private/keys.json"  # noqa: F841 - must not be echoed
+        raise RuntimeError("the wheels came off")
+
+    monkeypatch.setattr(server, "solve", boom)
+    response = _call(server, "tools/call", {"name": "rereact_solve", "arguments": {}})
+
+    blob = json.dumps(response)
+    assert "the wheels came off" in response["error"]["message"]
+    assert "Traceback" not in blob
+    assert "mcp.py" not in blob
+    assert "keys.json" not in blob
+    assert "data" not in response["error"], "no diagnostic payload may be returned"
+
+    # It must still reach the operator, on stderr -- stdout is the JSON-RPC
+    # stream and writing there would corrupt the protocol too.
+    captured = capsys.readouterr()
+    assert "Traceback" in captured.err
+    assert "Traceback" not in captured.out
