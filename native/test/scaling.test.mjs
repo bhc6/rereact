@@ -108,6 +108,23 @@ test('identical consecutive tool results stop a stalled request, with no cross-t
   }
 })
 
+test('alternating timeouts and denials preserve the last observation and unrelated failures', async () => {
+  const other = pair('other', 'Error: timeout')
+  other[0].tool_calls[0].function.arguments = '{"file_path":"other.txt"}'
+  const reminder = { ...user('Repeat tool reminder'), source: { kind: 'repeat-tool-reminder' } }
+  const messages = [user('Inspect'), ...pair('one', 'Error: timeout'), ...other,
+    ...pair('two', 'Error: rejected'), reminder, ...pair('three', 'Error: timeout again')]
+  const view = await project(messages, { signal })
+  assert.equal(view.stalled, true)
+  assert.deepEqual(view.messages, [messages[0], ...other, reminder, ...messages.slice(-2)])
+  const interrupted = [...messages.slice(0, -2), user('Resume now'), ...messages.slice(-2)]
+  assert.equal((await project(interrupted, { signal })).messages, interrupted)
+  const progress = [...messages.slice(0, -2), ...pair('ok', 'success'), ...messages.slice(-2)]
+  assert.equal((await project(progress, { signal })).messages, progress)
+  const resolved = [...messages, ...pair('retry', 'success')]
+  assert.equal((await project(resolved, { signal })).messages, resolved)
+})
+
 test('continuation respects a shared output budget, refuses duplicate output and never executes tools', async () => {
   const input = { ...request([user('Explain')]), max_tokens: 800 }
   const first = { truncated: true, content: 'a'.repeat(768) }

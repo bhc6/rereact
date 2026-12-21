@@ -72,7 +72,7 @@ export class Runtime extends LlmAdapter {
       request.tools = []
       delete request.toolHistory
       request.messages = [...view.messages, { role: 'user', content: [{ type: 'text',
-        text: 'Identical tool results repeated. Report the observed evidence and any remaining blocker without claiming unverified work.' }] }]
+        text: 'Repeated tool calls made no progress. Report the observed evidence and any remaining blocker without claiming unverified work.' }] }]
     }
     let pending = usage
     for await (const chunk of this.llm.stream(request)) {

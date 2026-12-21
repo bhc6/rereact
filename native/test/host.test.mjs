@@ -100,7 +100,7 @@ test('rereact assesses identical observations without overwriting the durable DS
   const resumed = await run(...args, '--resume', first.result.sessionId, { task: 'New request. Explain only.' })
   assert.equal(resumed.code, 0, resumed.stderr)
   assert.equal(requests.at(-1).messages.filter(item => item.role === 'tool').length, 3)
-  assert.doesNotMatch(JSON.stringify(requests.at(-1).messages), /Identical tool results repeated/)
+  assert.doesNotMatch(JSON.stringify(requests.at(-1).messages), /Repeated tool calls made no progress/)
 })
 
 test('standard loop subdivides a step, returns to its siblings and restores native tools', async context => {

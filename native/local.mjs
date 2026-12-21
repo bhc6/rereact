@@ -93,7 +93,7 @@ export async function automatic(request, infer, signal, count) {
   }
   if (view.stalled) {
     step.tools = []
-    step.messages = [...view.messages, { role: 'user', content: 'Repeated identical observations. '
+    step.messages = [...view.messages, { role: 'user', content: 'Repeated tool calls made no progress. '
       + 'Summarize the known evidence and report any unresolved blocker.' }]
   } else if (request.tool_choice !== 'none' && available('rereact_split')) {
     const { goal } = task

@@ -27,18 +27,31 @@ function singleCall(message) {
 
 function stalled(history) {
   const indices = []
+  const failures = []
   let key
+  let recent
+  let contiguous = true
   for (let index = history.length - 1; index > 0; index--) {
     const result = history[index]
-    if (result.source?.kind === 'repeat-tool-reminder') continue
+    if (['repeat-tool-reminder', 'rereact'].includes(result.source?.kind)) continue
     if (result.role !== 'tool' || !plain(result)) break
     const call = singleCall(history[index - 1])
     if (!call || call.id !== (result.tool_call_id ?? result.toolCallId)) break
-    const fingerprint = JSON.stringify([call.key, textOf(result)])
-    if (key && key !== fingerprint) break
+    const output = textOf(result)
+    const fingerprint = JSON.stringify([call.key, output])
+    if (key && key !== fingerprint) contiguous = false
     key = fingerprint
-    indices.push(--index)
+    index--
+    if (contiguous) indices.push(index)
+    const failed = result.isError === true || /^Error: /i.test(output)
+    if (!failed && (failures.length || !contiguous)) break
+    if (!failed) continue
+    if (!failures.length && !contiguous) break
+    recent ??= call.key
+    if (recent === call.key) failures.push(index)
+    if (history.length - index > 32) break
   }
+  if (failures.length >= 3) return failures
   return indices.length >= 3 ? indices : []
 }
 
