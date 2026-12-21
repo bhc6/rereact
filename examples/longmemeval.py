@@ -177,12 +177,11 @@ def judge(provider, rec: dict, response: str) -> bool:
 
 
 def run_truncate(provider, rec: dict, budget_chars: int) -> tuple[str, int]:
-    """Baseline: fill the window with as much history as fits, then answer.
+    """Baseline: fill ``budget_chars`` with history, most recent first.
 
-    This is what a flat harness must do with a 490KB history, and it is the
-    honest comparison -- not "flat fails", but "flat reads what it can". Most
-    recent sessions are kept, which is the strongest ordering for a benchmark
-    where later information overrides earlier.
+    Models what a harness does when the history exceeds the model's window.
+    **It is only a fair baseline when the budget really is the model's
+    limit** -- see ``run_full`` and the warning in ``main``.
     """
     kept: list[str] = []
     used = 0
@@ -215,6 +214,41 @@ def run_truncate(provider, rec: dict, budget_chars: int) -> tuple[str, int]:
         return raw.strip(), 1
 
 
+def run_full(provider, rec: dict) -> tuple[str, int]:
+    """Baseline: put the ENTIRE history in one call.
+
+    The fair comparison, and the one that was missing. ``qwen3.6-flash``
+    accepts 4,000,000 characters and finds a planted needle at 90% depth in
+    1,000,000 -- so on a 490,000-character haystack the flat baseline does not
+    have to truncate at all. Measuring against a 24,000-character budget
+    compared this harness to a handicapped opponent and inflated the gap.
+
+    This is the baseline a reader should hold the harness to: same model, same
+    question, the whole document, one call.
+    """
+    history = "\n\n".join(
+        f"[{date}]\n" + "\n".join(f"{t.get('role')}: {t.get('content')}" for t in turns)
+        for date, turns in zip(rec["haystack_dates"], rec["haystack_sessions"], strict=False)
+    )
+    prompt = (
+        "Answer the question using the chat history below.\n\n"
+        f"QUESTION: {rec['question']}\n"
+        f"(The question is being asked on {rec.get('question_date', '')}.)\n\n"
+        f"HISTORY:\n{history}\n\n"
+        "If the history does not contain the answer, say so. "
+        'Reply with JSON only: {"answer": "<short answer>"}'
+    )
+    try:
+        raw = provider.complete(prompt, max_tokens=400, temperature=0.0).text
+    except Exception as exc:  # noqa: BLE001
+        return f"(provider error: {type(exc).__name__})", 1
+    try:
+        data = json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
+        return str(data.get("answer", raw)).strip(), 1
+    except (ValueError, KeyError):
+        return raw.strip(), 1
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--data", default=_DEFAULT_DATA)
@@ -231,13 +265,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument(
         "--baseline",
-        choices=["none", "truncate"],
+        choices=["none", "truncate", "full"],
         default="none",
-        help="also run a flat baseline that truncates the history",
+        help="flat baseline: 'full' puts the whole history in one call (fair "
+        "when it fits the model's window); 'truncate' keeps --budget-chars",
     )
     p.add_argument("--budget-chars", type=int, default=24_000)
     p.add_argument("--session-chars", type=int, default=6000)
     p.add_argument("--workers", type=int, default=8)
+    p.add_argument(
+        "--baseline-workers",
+        type=int,
+        default=4,
+        help="concurrency for the flat baseline; per-call latency is still "
+        "timed individually so the reported figure is not divided by this",
+    )
     p.add_argument("--cache", default=".rereact-longmem.db")
     p.add_argument("--save", metavar="PATH")
     p.add_argument("--list", action="store_true", help="describe the data and exit")
@@ -342,27 +384,61 @@ def main(argv: list[str] | None = None) -> int:
     for k, v in sorted(by_type.items()):
         print(f"    {k:<30} {sum(v)}/{len(v)} = {sum(v) / len(v):.0%}")
 
-    if args.baseline == "truncate":
-        print(f"\nflat baseline: most recent {args.budget_chars:,} chars of history")
+    if args.baseline != "none":
+        full = args.baseline == "full"
+        print(
+            "\nflat baseline: ENTIRE history in one call"
+            if full
+            else f"\nflat baseline: most recent {args.budget_chars:,} chars of history"
+        )
+        # Run the baseline concurrently -- a full-context call takes minutes,
+        # and 40 of them in series is hours. Per-call latency is timed
+        # individually so the reported seconds-per-question stays truthful:
+        # wall/n would understate it by the worker count.
+        from concurrent.futures import ThreadPoolExecutor
+
+        def one(rec):
+            t0 = time.perf_counter()
+            answer, _ = (
+                run_full(provider, rec)
+                if full
+                else run_truncate(provider, rec, args.budget_chars)
+            )
+            return answer, time.perf_counter() - t0
+
+        b_t0 = time.perf_counter()
+        with ThreadPoolExecutor(max_workers=args.baseline_workers) as pool:
+            outcomes = list(pool.map(one, records))
+
         b_hits = 0
-        for i, rec in enumerate(records, 1):
-            answer, _ = run_truncate(provider, rec, args.budget_chars)
+        b_secs = []
+        for i, (rec, (answer, dt)) in enumerate(zip(records, outcomes, strict=True), 1):
             ok = judge(grader, rec, answer)
             b_hits += ok
+            b_secs.append(dt)
             rows[i - 1]["baseline_correct"] = ok
             rows[i - 1]["baseline_answer"] = answer
-            print(f"{i:>3} {'Y' if ok else '.':>3}  {rec['question'][:60]}", flush=True)
+            rows[i - 1]["baseline_seconds"] = round(dt, 1)
+            print(f"{i:>3} {'Y' if ok else '.':>3} {dt:>6.0f}s  "
+                  f"{rec['question'][:52]}", flush=True)
         total_chars = [
             sum(len(t.get("content", "")) for s in r["haystack_sessions"] for t in s)
             for r in records
         ]
-        seen = sum(min(args.budget_chars, c) for c in total_chars)
-        print(
-            f"\nflat (truncate): {b_hits}/{len(rows)} = {b_hits / max(1, len(rows)):.1%}"
-            f"   reading {seen / sum(total_chars):.0%} of the history"
+        seen = sum(total_chars) if full else sum(
+            min(args.budget_chars, c) for c in total_chars
         )
-        print(f"ReReAct:         {hits}/{len(rows)} = {hits / max(1, len(rows)):.1%}"
-              f"   reading 100% of the history")
+        b_wall = time.perf_counter() - b_t0
+        b_mean = sum(b_secs) / max(1, len(b_secs))
+        label = "flat (full ctx)" if full else "flat (truncate)"
+        print(
+            f"\n{label}: {b_hits}/{len(rows)} = {b_hits / max(1, len(rows)):.1%}"
+            f"   reading {seen / sum(total_chars):.0%} of the history"
+            f"   {b_mean:.0f}s/question (per call; {b_wall:.0f}s wall)"
+        )
+        print(f"ReReAct:        {hits}/{len(rows)} = {hits / max(1, len(rows)):.1%}"
+              f"   reading 100% of the history"
+              f"   {elapsed / max(1, len(rows)):.0f}s/question")
 
     if args.save:
         Path(args.save).parent.mkdir(parents=True, exist_ok=True)

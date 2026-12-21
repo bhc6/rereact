@@ -36,3 +36,5 @@ capability.json
 .rereact-capability.json
 .rereact-longmem.db
 .rereact-longmem.db-*
+.rereact-longbench.db
+.rereact-longbench.db-*

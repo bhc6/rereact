@@ -118,11 +118,14 @@ class Session:
         it. Size is handled by splitting, which is the whole premise.
         """
         lo, hi = turns if turns else (0, len(self.turns))
-        body = "\n".join(f"{r}: {c}" for r, c in self.turns[lo:hi])
+        body = "\n".join(f"{r}: {c}".lstrip(": ") for r, c in self.turns[lo:hi])
         part = "" if turns is None or (lo, hi) == (0, len(self.turns)) else (
-            f" (turns {lo + 1}-{hi} of {len(self.turns)})"
+            f"(part {lo + 1}-{hi} of {len(self.turns)})"
         )
-        return f"[{self.date}]{part}\n{body}"
+        # An undated passage -- a slice of a plain document rather than a chat
+        # session -- gets no "[]" marker. Same splitting, same grounding.
+        head = f"[{self.date}]{part}" if self.date else part
+        return f"{head}\n{body}" if head else body
 
     def size(self, turns: tuple[int, int] | None = None) -> int:
         lo, hi = turns if turns else (0, len(self.turns))
@@ -439,6 +442,18 @@ class LongMemDomain(BaseDomain):
             raise ProviderError(f"expected a JSON object, got {reply.text[:120]!r}")
         return dict(data)
 
+    def _extract_prompt(self, state: LongMemState, asked: str, rendered: str) -> str:
+        """What one leaf is shown. Overridable.
+
+        The split, the grounding check and the gathering are the same whatever
+        the task is; only what the leaf is told to look for changes. Keeping
+        that one string behind a hook is what lets a different benchmark reuse
+        this pack instead of forking it.
+        """
+        return _EXTRACT.format(
+            question=state.question, asked=asked, session=rendered
+        )
+
     def execute_session(
         self, node: TaskNode, env: EnvState, executor: Provider, context: Any
     ) -> NodeResult:
@@ -452,11 +467,7 @@ class LongMemDomain(BaseDomain):
         )
         data = self._ask(
             executor,
-            _EXTRACT.format(
-                question=state.question,
-                asked=asked,
-                session=session.render(turns),
-            ),
+            self._extract_prompt(state, asked, session.render(turns)),
             tokens=400,
         )
         quotes = data.get("quotes")
