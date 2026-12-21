@@ -1,6 +1,6 @@
-"""Command line entry point: ``rereact demo`` and ``rereact bench``.
+"""Command line interface for coding, demonstrations and benchmarks.
 
-Both run offline by default against scripted models whose failure modes are
+The demo and bench run offline by default against scripted models whose failure modes are
 deterministic, so the control flow can be seen without a GPU or an API key.
 ``--live`` swaps in a real OpenAI-compatible endpoint.
 """
@@ -9,15 +9,23 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import subprocess
 import sys
 from collections.abc import Sequence
+from pathlib import Path
+from typing import TextIO
 
 from . import __version__
 from .baselines import fixed_depth_baseline, flat_baseline
 from .bench import extraction_suite, run_bench
 from .capability import CapabilityTable, Ladder, ModelTier
+from .coding import CodingScheduler, DshEditor
+from .concurrency import Parallelism
+from .config import load_dotenv
 from .domains.textops import FieldSpec, TextOpsDomain, TextOpsState
+from .errors import BudgetExhausted, ProviderError
 from .harness import Harness
 from .policy import Budget, RetryPolicy
 from .providers import OpenAICompatProvider
@@ -175,12 +183,92 @@ def cmd_bench(args: argparse.Namespace) -> int:
     return 0
 
 
+def _write_code_output(text: str, stream: TextIO) -> None:
+    try:
+        print(text, file=stream, flush=True)
+    except UnicodeEncodeError as error:
+        safe = text.encode(error.encoding, "backslashreplace").decode(error.encoding)
+        print(safe, file=stream, flush=True)
+
+
+def cmd_code(args: argparse.Namespace) -> int:
+    if args.steps < 1 or args.workers < 1 or args.check == [] or not args.task.strip():
+        print("Supply a task, positive limits and a command after --check.", file=sys.stderr)
+        return 2
+
+    def notify(message: str) -> None:
+        _write_code_output(message, sys.stderr)
+
+    try:
+        if args.env:
+            load_dotenv(args.env.resolve(strict=True))
+        base = os.getenv("REREACT_BASE_URL")
+        key = os.getenv("REREACT_API_KEY")
+        if not base and not key and os.getenv("QWEN_TOKEN_PLAN_BASE_URL"):
+            base = os.environ["QWEN_TOKEN_PLAN_BASE_URL"]
+            key = os.getenv("QWEN_TOKEN_PLAN_API_KEY")
+        provider = OpenAICompatProvider(
+            args.model, base_url=base, api_key=key, timeout=90, max_retries=0
+        )
+        with DshEditor(args.cwd, write=args.write) as editor:
+            scheduler = CodingScheduler(
+                provider,
+                editor,
+                budget=Budget(max_calls=args.steps),
+                parallelism=Parallelism(args.workers),
+                check=args.check or (),
+                notify=notify,
+            )
+            result = scheduler.run(args.task)
+    except KeyboardInterrupt:
+        notify("Coding task cancelled")
+        return 130
+    except ProviderError as error:
+        status = re.search(r"HTTP \d+", str(error))
+        detail = status.group() if status else "check the endpoint and model configuration"
+        notify(f"Model request failed ({detail})")
+        return 1
+    except (
+        BudgetExhausted,
+        OSError,
+        RuntimeError,
+        ValueError,
+        subprocess.SubprocessError,
+    ) as error:
+        notify(str(error))
+        return 1
+    _write_code_output(result.summary, sys.stdout)
+    verification = "check passed" if result.verified else "unverified (no --check)"
+    notify(f"{result.calls} model calls, {len(result.edited)} edited files, {verification}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="rereact", description="capability-bounded recursive agent harness"
     )
     parser.add_argument("--version", action="version", version=f"rereact {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    code = sub.add_parser(
+        "code", help="inspect or edit a workspace with DeepSeek Harness tools"
+    )
+    code.add_argument("task", help="coding task or question")
+    code.add_argument("--model", required=True, help="model supporting function calls")
+    code.add_argument("--cwd", type=Path, default=Path.cwd(), help="target workspace")
+    code.add_argument("--env", type=Path, help="trusted provider settings file")
+    code.add_argument(
+        "--write", action="store_true", help="permit direct edits without prompts"
+    )
+    code.add_argument("--steps", type=int, default=16, help="maximum model turns")
+    code.add_argument("--workers", type=int, default=4, help="maximum simultaneous views")
+    code.add_argument(
+        "--check",
+        nargs=argparse.REMAINDER,
+        metavar="COMMAND",
+        help="run this trusted command in the workspace before accepting (must come last)",
+    )
+    code.set_defaults(func=cmd_code)
 
     def shared(p: argparse.ArgumentParser) -> None:
         p.add_argument("--live", metavar="MODEL", help="use a real model, e.g. qwen3.5:2b")

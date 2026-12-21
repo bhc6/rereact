@@ -1,6 +1,6 @@
 """Expose ReReAct to any MCP-speaking harness as a tool.
 
-**Why a plugin and not a frontend.** What is novel here is the control flow --
+**Why a plugin.** What is novel here is the control flow --
 capability-bounded recursion with verified leaves. What is not novel, and is
 enormous, is everything around it: tool ecosystems, file editing, terminal
 integration, permission models, session history, a UI people already trust.

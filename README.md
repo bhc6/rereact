@@ -28,7 +28,7 @@ inside that envelope.
 ```
 
 - **Status** is alpha. The package includes four domain packs, baselines,
-  an MCP server and offline tests.
+  an MCP server, an optional coding CLI and offline tests.
 - **LongMemEval** supports full-history and truncated baselines. The
   [historical run](docs/findings.md) capped the baseline at 24,000 characters.
 - **On speed:** **4.29x faster** live (concurrency, caching, batching) at
@@ -49,7 +49,51 @@ inside that envelope.
 pip install -e ".[dev]"
 ```
 
-## Run it
+## Coding with DeepSeek Harness
+
+The experimental `rereact code` command runs one task from a checkout. ReReAct
+owns model turns, parallel reads, ordered edits, budgets and the final check.
+It composes DeepSeek Harness's Cordis plugins for the tool runtime, local
+filesystem and string replacement editor, leaving out the stock agent loop.
+This entry point runs independently of the DSH terminal UI. It does not
+install a replacement factory into an existing DSH session.
+
+Use Python 3.10+ and Node.js 22+. From the repository root after the editable
+install, run the following commands. The Node dependencies are optional for
+the rest of the project.
+
+```sh
+cd rereact/dsh
+npm ci --ignore-scripts
+cd ../..
+rereact code "Explain the CLI entry points" --model MODEL --cwd . --env .env
+rereact code "Fix the failing test" --model MODEL --cwd ./project --env .env --write --check python -m pytest -q
+```
+
+Replace `MODEL` with a chat completions model supporting tool calls. Set
+`REREACT_BASE_URL` and `REREACT_API_KEY` in the environment or explicitly pass
+a trusted settings file. The Qwen token-plan pair used by the examples also
+works. The model receives the task, requested file contents and failed check
+output. Use a provider and checkout you trust.
+
+- Editor access starts read-only. `--write` allows direct creates and exact
+  replacements without further prompts. Edits remain on disk after failure.
+  Review the diff and untracked files before committing.
+- Independent views can overlap up to `--workers` (default 4). Each action
+  runs in a fresh Node process. Writes wait for previous reads and run in order.
+  A failed action stops dependent actions in that batch. Existing files need
+  a current view before replacement.
+- `--check` takes the rest of the command line as a fixed argument vector.
+  It executes with the user's permissions in the workspace, including in
+  read-only mode. The check may execute edited code. There is no OS sandbox.
+  Use an isolated checkout for untrusted code. The model cannot choose an
+  arbitrary shell command.
+- A failing check is fed back for correction within `--steps` (default 16
+  model calls). Without a check the CLI labels the result unverified.
+  Context is limited to the task and recent observations. This first version
+  has no persistent sessions or cross-branch evidence delivery.
+
+## Run the offline demo
 
 Nothing below needs a GPU or an API key — the demo ships with scripted
 providers whose failure modes are deterministic.
