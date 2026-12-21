@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync, realpathSy
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { stop } from '../run.mjs'
 
 const cli = process.env.REREACT_TEST_CLI ?? fileURLToPath(new URL('../cli.mjs', import.meta.url))
 const call = (name, args) => ({ name, arguments: JSON.stringify(args) })
@@ -63,7 +64,7 @@ async function fixture(context, respond) {
     const report = id ? JSON.parse(readFileSync(join(home, id, 'report.json'), 'utf8')) : undefined
     return { code, stderr, report, result: !code && !action ? JSON.parse(stdout) : undefined }
   }
-  return { requests, run, path, cwd }
+  return { requests, run, path, cwd, home, url: 'http://127.0.0.1:' + server.address().port + '/v1' }
 }
 
 test('stock DSH resumes the session, denies non-local reads and blocks excess calls', async context => {
@@ -158,6 +159,116 @@ test('DSH edits a disposable copy, reruns a failed check, applies once and undoe
   const undone = await run('--undo', fixed.result.run)
   assert.equal(undone.code, 0, undone.stderr)
   assert.equal(readFileSync(path, 'utf8'), source)
+})
+
+test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
+  skip: !process.env.REREACT_BROWSER, timeout: 150000,
+}, async context => {
+  const { chromium } = await import('playwright-core')
+  const pending = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  let mode = 'investigate'
+  let edits = 0
+  const { cwd, home, url, path } = await fixture(context, (messages, index) => {
+    if (mode === 'pause') {
+      started.resolve()
+      return pending.promise
+    }
+    const prompt = JSON.stringify(messages)
+    if (mode === 'resume') return prompt.includes('confirmed') ? 'retained' : 'lost'
+    if (mode === 'edit') {
+      if (++edits === 1) return read
+      if (edits === 2) return call('edit', { file_path: 'answer.cjs', old_string: '41', new_string: '42' })
+      return 'fixed'
+    }
+    if (index === 1) return call('rereact_investigate', { question: 'Inspect answer.cjs' })
+    if (prompt.includes('Your claimed read-only question')) {
+      return messages.some(item => item.role === 'tool') ? 'peer-saw-41' : read
+    }
+    return prompt.includes('peer-saw-41') ? '**confirmed**' : 'working'
+  })
+  const child = spawn(process.execPath, [cli, '--web', '--no-open', '--model', 'fixture',
+    '--edit', 'answer.cjs', '--check', 'node check.cjs'], {
+    cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
+    env: { ...process.env, REREACT_HOME: home, REREACT_BASE_URL: url, REREACT_API_KEY: 'offline' },
+  })
+  let browser
+  const done = new Promise(resolve => child.once('close', resolve))
+  try {
+    const address = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error('No DSH Web URL')), 30000)
+      done.then(() => { clearTimeout(timer); reject(Error('DSH Web exited')) })
+      let output = ''
+      child.stdout.on('data', chunk => {
+        output += chunk
+        const match = output.match(/http:\/\/127\.0\.0\.1:\d+\S+(?=\s)/)
+        if (match) { clearTimeout(timer); resolve(match[0]) }
+      })
+    })
+    browser = await chromium.launch({ channel: process.env.REREACT_BROWSER, headless: true })
+    const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1440, height: 900 } })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.name))
+    page.setDefaultTimeout(20000)
+    await page.goto(address).catch(() => { throw Error('Unable to open DSH Web') })
+    const button = name => page.getByRole('button', { name, exact: true })
+    await button('Continue').click()
+    await button('Close').click()
+    await button('ReReAct').click()
+    const panel = page.locator('[data-rereact]')
+    const state = value => panel.getByRole('status').locator('[data-phase="' + value + '"]').waitFor()
+    const task = panel.getByRole('textbox', { name: 'Task' })
+    await button('Trace in parallel').click()
+    assert.ok((await task.inputValue()).includes('rereact_investigate'))
+    await task.press('Control+Enter')
+    await state('read-only')
+    await panel.getByText('confirmed', { exact: true }).waitFor()
+    await panel.locator('summary').filter({ hasText: 'Sources' }).click()
+    await panel.getByText('peer-saw-41').waitFor()
+    if (process.env.REREACT_SCREENSHOT) await page.screenshot({ path: process.env.REREACT_SCREENSHOT })
+    await button('Resume').click()
+    mode = 'resume'
+    await task.fill('recall')
+    await button('Continue').click()
+    await panel.getByText('retained').waitFor()
+    mode = 'pause'
+    await task.fill('pause')
+    await button('Run').click()
+    await started.promise
+    await button('Cancel').click()
+    await state('canceled')
+    pending.resolve('late')
+    mode = 'edit'
+    await task.fill('fix')
+    await panel.getByText('Execution settings').click()
+    await panel.getByText('Edit private copy').click()
+    await button('Run').click()
+    await state('verified')
+    assert.equal(readFileSync(path, 'utf8'), source)
+    await button('Review patch').click()
+    await panel.locator('pre').filter({ hasText: '+module.exports = 42' }).waitFor()
+    await button('Apply').click()
+    await page.keyboard.press('Escape')
+    await button('Apply').click()
+    await button('Confirm Apply').click()
+    await state('applied')
+    assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
+    await button('Review patch').click()
+    await button('Undo').click()
+    await button('Confirm Undo').click()
+    await state('reverted')
+    assert.equal(readFileSync(path, 'utf8'), source)
+    await page.setViewportSize({ width: 420, height: 800 })
+    await panel.getByRole('combobox').selectOption({ index: 3 })
+    await state('read-only')
+    assert.ok(await panel.evaluate(node => node.scrollWidth <= node.clientWidth))
+    assert.deepEqual(errors, [])
+  } finally {
+    pending.resolve('late')
+    await browser?.close()
+    stop(child)
+    await done
+  }
 })
 
 test('denied shell and edits cannot turn an unsuccessful check into a patch', async context => {

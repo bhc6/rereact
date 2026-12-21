@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, realpathSync } from 'node:fs'
+import { readFileSync, realpathSync, unlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createInterface } from 'node:readline'
 import { parseArgs, parseEnv } from 'node:util'
-import { integer, save } from './policy.mjs'
-import { prepare, finalize, transfer } from './workspace.mjs'
+import { digest, integer, save } from './policy.mjs'
+import { dsh, execute, profile, settings, setup, stop } from './run.mjs'
+import { transfer } from './workspace.mjs'
 
 const help = [
   'rereact-dsh [--cwd DIR] [--calls 16] [--parallel 2] [--json] "task"',
+  '  --web [--no-open] [--port N]   start the local DSH Web session panel',
   '  --env FILE --model ID      use REREACT_BASE_URL + REREACT_API_KEY or Qwen token plan',
   '  --resume SESSION           continue a read-only DSH session in this directory',
   '  --print-patch              print the read-only DSH headless profile overlay',
@@ -22,55 +23,26 @@ const help = [
   'Without --edit, tools are read-only. DSH credentials are inherited unless a provider is specified.',
 ].join('\n')
 
-function profile(settings, model, env) {
-  const patch = ['session-title-llm', 'skill-filesystem'].map(id => ({ id, disabled: true }))
-  if (model) {
-    const url = new URL(env.REREACT_BASE_URL ?? env.QWEN_TOKEN_PLAN_BASE_URL)
-    if (url.username || url.password || url.search || url.hash || (url.protocol !== 'https:' &&
-      !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))))
-      throw Error('Use an HTTPS endpoint or local HTTP server without inline credentials')
-    const provider = 'rereact-gateway'
-    const apiKeyEnv = env.REREACT_BASE_URL ? 'REREACT_API_KEY' : 'QWEN_TOKEN_PLAN_API_KEY'
-    if (!env[apiKeyEnv]) throw Error('Missing ' + apiKeyEnv)
-    patch.push({ id: 'llm-pi-ai', config: { providers: { [provider]: {
-      apiKeyEnv, baseURL: url.href, api: 'openai-completions',
-      models: [{ id: model, contextWindow: 65536, maxTokens: 4096 }],
-      retryPolicy: { mode: 'normal', maxRetries: 0 },
-    } } } }, { id: 'agent-default-model', config: { provider, model } })
-  }
-  patch.push({ insert: [{ id: 'rereact', name: fileURLToPath(new URL('./plugin.mjs', import.meta.url)), config: settings }] })
-  return patch
-}
-
-async function run(cwd, env, file, task, resume, writing) {
-  const bin = fileURLToPath(import.meta.resolve('@deepseek-ai/dsh/lib/bin.js'))
-  const args = [bin, 'headless', '--patch', file, '--json', '--permission-mode',
-    writing ? 'workspace-write' : 'read-only', '--approval-policy', 'ask']
-  if (resume) args.push('--session-id', resume)
-  const child = spawn(process.execPath, [...args, '-'], { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] })
-  let final
-  const done = new Promise((resolveExit, reject) => {
-    child.once('error', reject)
-    child.once('close', code => resolveExit(code))
+async function serve(root, home, values, env, signal) {
+  setup(root, home)
+  if (values.model) profile(settings(values), values.model, env)
+  const port = values.port === undefined ? 0 : integer(values.port, 0, 65535)
+  const file = join(home, 'web-' + randomUUID() + '.yml')
+  const config = { ...settings(values), root, home, model: values.model }
+  const name = fileURLToPath(new URL('./web.mjs', import.meta.url))
+  save(file, [{ insert: [{ id: 'rereact-panel', name, config }] }])
+  const args = [dsh, 'web', '--patch', file, '--host', '127.0.0.1', '--port', String(port)]
+  if (values['no-open']) args.push('--no-open')
+  const child = spawn(process.execPath, args, {
+    cwd: root, windowsHide: true, stdio: 'inherit',
+    env: { ...env, DSH_HOME: join(home, 'web-' + digest(root).slice(0, 20)), DSH_TELEMETRY_DISABLED: '1' },
   })
-  const cancel = () => child.kill('SIGTERM')
-  process.once('SIGINT', cancel)
-  process.once('SIGTERM', cancel)
-  child.stdin.on('error', error => { if (error.code !== 'EPIPE') cancel() })
-  child.stdin.end(task)
-  try {
-    for await (const line of createInterface({ input: child.stdout })) {
-      let event
-      try { event = JSON.parse(line) } catch { continue }
-      if (event.type === 'final') final = event
-    }
-    const code = await done
-    if (code !== 0 || final?.reason?.kind !== 'completed') throw Error('DSH failed (' + code + ', ' + final?.reason?.kind + ')')
-    return final
-  } finally {
-    process.off('SIGINT', cancel)
-    process.off('SIGTERM', cancel)
-  }
+  signal.addEventListener('abort', () => stop(child), { once: true })
+  const code = await new Promise((resolveExit, reject) => {
+    child.once('error', reject)
+    child.once('close', resolveExit)
+  }).finally(() => unlinkSync(file))
+  if (code !== 0 && !signal.aborted) throw Error('DSH Web exited with ' + code)
 }
 
 async function main() {
@@ -79,6 +51,7 @@ async function main() {
     cwd: string, env: string, model: string, calls: string, parallel: string, resume: string,
     check: string, edit: { ...string, multiple: true }, apply: string, undo: string,
     single: { type: 'boolean' }, json: { type: 'boolean' },
+    web: { type: 'boolean' }, port: string, 'no-open': { type: 'boolean' },
     'print-patch': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
   } })
   if (values.help) return console.log(help)
@@ -98,44 +71,31 @@ async function main() {
   const editable = values.edit ?? []
   const writing = editable.length > 0
   const task = positionals.join(' ').trim()
-  if (values['print-patch']) {
+  if (!values.web && (values.port !== undefined || values['no-open'])) throw Error(help)
+  if (values.web) {
+    if (task || values.resume || values.json || values['print-patch'] || writing !== Boolean(values.check?.trim()))
+      throw Error(help)
+  } else if (values['print-patch']) {
     if (task || writing || values.resume || values.check || values.env) throw Error(help)
   } else if (!task || writing !== Boolean(values.check?.trim()) || (writing && values.resume)) throw Error(help)
   if (values.resume && !/^session-[a-f0-9-]{36}$/.test(values.resume)) throw Error('Invalid session ID')
-  const id = randomUUID()
-  const dir = join(home, id)
-  const report = join(dir, 'report.json')
-  const config = {
-    calls: integer(values.calls, 16, 256), parallel: integer(values.parallel, 2, 8),
-    editable, check: values.check, report: values['print-patch'] ? undefined : report,
-    resume: Boolean(values.resume), single: Boolean(values.single),
-  }
-  const env = { ...process.env, DSH_HOME: join(home, 'profile'), DSH_TELEMETRY_DISABLED: '1',
-    DSH_PERMISSION_MODE: writing ? 'workspace-write' : 'read-only' }
+  const env = { ...process.env }
   if (values.env) {
     const parsed = parseEnv(readFileSync(values.env, 'utf8'))
     for (const key of ['REREACT_BASE_URL', 'REREACT_API_KEY', 'QWEN_TOKEN_PLAN_BASE_URL', 'QWEN_TOKEN_PLAN_API_KEY', 'DEEPSEEK_API_KEY'])
       if (parsed[key]) env[key] = parsed[key]
   }
-  const overlay = profile(config, values.model, env)
-  if (values['print-patch']) return console.log(JSON.stringify(overlay, null, 2))
-  mkdirSync(home, { recursive: true, mode: 0o700 })
-  const path = relative(root, realpathSync.native(home))
-  if (!isAbsolute(path) && path.split(sep)[0] !== '..') throw Error('Set REREACT_HOME outside the target workspace')
-  mkdirSync(dir, { mode: 0o700 })
-  const file = join(dir, 'overlay.yml')
-  save(file, overlay)
-  const plan = writing ? prepare(root, dir, editable) : undefined
-  console.error('ReReAct run', id)
-  const final = await run(writing ? join(dir, 'work') : root, env, file, task, values.resume, writing)
-  const state = JSON.parse(readFileSync(report, 'utf8'))
-  if (state.sessionId !== final.sessionId || !state.calls || state.rejected) throw Error('Incomplete run')
-  const changes = writing ? finalize(dir, plan, state) : undefined
-  const result = { run: id, session: final.sessionId, text: final.text, status: writing ? 'verified' : 'read-only',
-    calls: state.calls, peak: state.peak, tokens: state.tokens, cached: state.cached, checks: state.checks,
-    tasks: state.tasks.length, deliveries: state.deliveries, patch: changes && join(dir, 'changes.patch') }
+  if (values['print-patch']) return console.log(JSON.stringify(profile(settings(values), values.model, env), null, 2))
+  const control = new AbortController()
+  const cancel = () => control.abort()
+  process.once('SIGINT', cancel)
+  process.once('SIGTERM', cancel)
+  if (values.web) return serve(root, home, values, env, control.signal)
+  const { result, changes } = await execute({
+    root, home, task, values, env, signal: control.signal, onStart: id => console.error('ReReAct run', id),
+  })
   if (values.json) return console.log(JSON.stringify(result))
-  console.log(final.text)
+  console.log(result.text)
   if (changes) process.stdout.write(changes)
   console.error(result.status, result.session, result.calls, 'calls,', result.tokens, 'reported tokens')
 }

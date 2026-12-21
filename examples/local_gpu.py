@@ -14,6 +14,7 @@ from rereact.bench import grade, ledger_suite
 from rereact.capability import CapabilityTable, Ladder, ModelTier
 from rereact.concurrency import Parallelism
 from rereact.domains.ledger import LedgerDomain
+from rereact.errors import ProviderError
 from rereact.harness import Harness
 from rereact.policy import Budget, RetryPolicy
 from rereact.providers.base import Completion
@@ -32,12 +33,15 @@ class LocalProvider:
             raise RuntimeError("Local GPU process exited early")
         return json.loads(line)
 
-    def complete(self, prompt, *, system=None, **kwargs):
+    def complete(self, prompt, *, system=None, limit=96, **kwargs):
         with self.lock:
-            request = {"prompt": prompt, "system": system}
+            request = {"prompt": prompt, "system": system, "maxTokens": limit}
             self.process.stdin.write(json.dumps(request) + "\n")
             self.process.stdin.flush()
-            return Completion(text=self.receive()["text"], model_id=self.model_id)
+            row = self.receive()
+            if row.get("error"):
+                raise ProviderError(row["error"])
+            return Completion(text=row["text"], model_id=self.model_id, raw=row)
 
 
 @contextmanager
@@ -68,10 +72,10 @@ def monitor():
 
 
 @contextmanager
-def model(runtime, weights):
+def model(runtime, weights, size=2048, structured=False):
     script = Path(__file__).with_suffix(".mjs")
     with subprocess.Popen(
-        ["node", script, runtime, weights],
+        ["node", script, runtime, weights, str(size), "structured" if structured else "plain"],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
     ) as process:
         try:

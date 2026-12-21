@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
@@ -8,6 +8,15 @@ import { integer, save } from './policy.mjs'
 import { prepare, finalize } from './workspace.mjs'
 
 export const dsh = fileURLToPath(import.meta.resolve('@deepseek-ai/dsh/lib/bin.js'))
+
+export function stop(child) {
+  if (!child.pid || child.exitCode !== null || child.signalCode !== null) return
+  if (process.platform === 'win32') {
+    spawnSync(join(process.env.SystemRoot, 'System32', 'taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'],
+      { windowsHide: true, stdio: 'ignore' })
+  }
+  child.kill('SIGTERM')
+}
 
 export function setup(root, home) {
   mkdirSync(home, { recursive: true, mode: 0o700 })
@@ -46,7 +55,7 @@ async function run(cwd, env, file, task, resume, writing, signal) {
     child.once('error', reject)
     child.once('close', code => resolveExit(code))
   })
-  const cancel = () => child.kill('SIGTERM')
+  const cancel = () => stop(child)
   signal?.addEventListener('abort', cancel, { once: true })
   child.stdin.on('error', error => { if (error.code !== 'EPIPE') cancel() })
   child.stdin.end(task)

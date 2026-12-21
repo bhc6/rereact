@@ -26,6 +26,8 @@ jobs:
           node-version: '24.22.3'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
+        env:
+          REREACT_BROWSER: ${{ runner.os == 'Windows' && 'chrome' || '' }}
       - run: npm pack --dry-run --ignore-scripts
 
   dsh-contract:

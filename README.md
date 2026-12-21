@@ -29,8 +29,11 @@ inside that envelope.
 
 - **Status** is alpha. The package includes four domain packs, baselines,
   an MCP server, an optional coding CLI and offline tests.
-- **LongMemEval** supports full-history and truncated baselines. The
-  [historical run](docs/findings.md) capped the baseline at 24,000 characters.
+- **On LongMemEval** (490,000-character chat histories): **71% vs 33%**
+  against a flat baseline that reads the **entire** history in one call --
+  same model, no truncation, paired McNemar **p = 0.0117**, and **26x
+  faster**. An earlier claim of "78% vs 6%" compared against a baseline
+  capped at 24,000 characters and was withdrawn.
 - **On speed:** **4.29x faster** live (concurrency, caching, batching) at
   identical accuracy, and **zero-call** reuse across processes.
 - **On context:** the per-call prompt stays **flat (1.06x) while the task
@@ -51,7 +54,7 @@ pip install -e ".[dev]"
 
 ## Coding with DeepSeek Harness
 
-The [native headless preview](native/README.md) runs the official DSH loop
+The [native CLI and Web release candidate](native/README.md) runs the official DSH loop
 with a ReReAct Cordis plugin. Investigators can claim and split read-only
 work on a shared board. The plugin delivers source references between steps
 and limits model requests across sessions. Edits run on a disposable copy
@@ -61,6 +64,7 @@ of tracked files. Review a checked patch before applying it.
 cd native
 npm ci --ignore-scripts
 node cli.mjs --help
+node cli.mjs --web --cwd ../project
 node cli.mjs --cwd ../project "Explain the entry points"
 ```
 
@@ -400,24 +404,42 @@ python examples/longmemeval.py --model qwen3.6-flash -n 120 --stratified \
     --baseline full --data /path/to/longmemeval_s
 ```
 
-**Historical results** used `--baseline truncate --budget-chars 24000` on
-120 stratified questions (20 per type), with `qwen3.6-flash` solving and
-judging. These numbers predate the cache and evidence fixes. A new full-history
-comparison is still needed.
+The earlier 120-question comparison gave the direct model only 24,000
+characters -- 1.2% of what `qwen3.6-flash` accepts. It was withdrawn. Here is
+the full-history rerun, with the baseline given the **entire** history in one
+call and truncating nothing:
 
-| question type | ReReAct | flat (truncate) |
-|---|---|---|
-| knowledge-update | **20/20** | 4/20 |
-| single-session-assistant | **19/20** | 1/20 |
-| single-session-user | **18/20** | 1/20 |
-| single-session-preference | **13/20** | 1/20 |
-| multi-session | **12/20** | 0/20 |
-| temporal-reasoning | **12/20** | 0/20 |
-| **total** | **94/120 = 78%** | **7/120 = 6%** |
+| | accuracy | 95% CI | latency | reads |
+|---|---|---|---|---|
+| **ReReAct** | **17/24 = 70.8%** | [51%, 85%] | **10.4 s** | 100% |
+| flat, full context | 8/24 = 33.3% | [18%, 53%] | 275 s | 100% |
 
-The previous coverage estimate counted the entire budget even when a
-session did not fit. The runner now records the content characters actually
-included in each baseline prompt as `baseline_content_chars`.
+Paired McNemar: 10 discordant for ReReAct, 1 for flat, **p = 0.0117**. Zero
+baseline errors. The honest gain is **+37 points and 26x faster** -- not the
++72 the withdrawn comparison implied.
+
+Three separate errors had to be fixed before this number meant anything, and
+each one flattered ReReAct:
+
+1. the baseline read 1.2% of the history against a model that accepts all of it;
+2. it inherited the leaves' 180s timeout against calls needing ~275s, so 39 of
+   40 questions failed as timeouts and were graded as wrong answers -- a
+   configuration error arriving as a clean 0%;
+3. the question sat *before* 490,000 characters of history, so the model
+   answered something else entirely. Question-last scores 0/4 → 1/4 on its own,
+   and is what the official LongBench v2 prompt does.
+
+**Why flat loses while reading the same words.** It retrieves a *lexically
+distinctive* planted needle from 1,000,000 characters at 90% depth. It fails on
+real questions, which need association rather than string matching: asked for a
+5K race time it returned restaurant recommendations; asked for a shift it said
+"12 am till 8 am" where the truth was "8 am - 4 pm". Attention degrades with
+distance; a bounded leaf prompt does not.
+
+The coverage estimate previously counted the whole budget even when a session
+did not fit. The runner now records the content characters actually included in
+each baseline prompt as `baseline_content_chars`. For an objectively scored
+comparison, see the [LongBench v2 report](docs/longbench-paired.zh.md).
 
 The recursive solver schedules every session for extraction. Failed model
 calls or rejected quotes can still reduce the evidence available to the answerer.

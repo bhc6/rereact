@@ -1,6 +1,14 @@
 # ReReAct 如何接入 DeepSeek Harness
 
-2026-12-21 · [原生 headless 预览版](../native/README.md)已在 Windows 实测。Python 研究内核保留独立入口。
+[原生 CLI 和 Web 候选版](../native/README.md)已在 Windows 实测。Python 研究内核保留独立入口。
+
+## 使用官方前端
+
+在 `native` 下运行 `node cli.mjs --web --cwd <目标目录>`，打开 DSH 左侧的 **ReReAct**。普通 DSH 输入框继续按宿主权限执行。ReReAct 面板可以单独使用，任务始终针对启动时指定的目录。已有会话也可以从会话面板使用同一个入口。运行时固定模式和预算，任务结束后再切换。复核和撤回均须确认，授权命令只在启动端配置。
+
+实现按已安装的 0.3.0-rc.4 对照了 `dsh-client-ui-primitives`、`dsh-client-ui-sidebar`、`dsh-client-ui-session-panel` 与 `dsh-host-webserver`。界面复用官方导航、按钮、复选框、状态点、Markdown 和模态框。专有部分展示分支、证据投递和验证。含外部图片标记的模型回答按纯文本显示，避免自动加载远程资源。
+
+社区关于[会话模式切换](https://github.com/deepseek-ai/deepseek-harness/discussions/29)、[外部 GUI 与宿主边界](https://github.com/deepseek-ai/deepseek-harness/discussions/60)和[插件迁移](https://github.com/deepseek-ai/deepseek-harness/discussions/68)的讨论提供了设计参考。兼容性以锁定版本的接口和测试为准。当前分发形式是带启动器的 npm 包，启动器生成本机 profile patch。未验证直接从 DSH 市场安装。
 
 ## 本次可用范围
 
@@ -12,6 +20,8 @@
 - `--resume` 恢复只读 DSH 会话和对话历史，新一轮单独计费。任务、订阅和引用限于当前运行，历史任务不会自动重发。中断的写入保留现场，未知状态需要人工核对。运行目录包含明文记录和源文件副本，必须保存在目标仓库之外。
 
 ## 验证记录
+
+从独立 npm 压缩包安装后，用 Chrome 在 DSH Web 的 ReReAct 页实际调用 Qwen3.6-flash。隔离示例仓库只包含折扣计算、规则与检查文件。基线退出码 1，候选退出码 0，浏览器成功打开补丁。10 次请求，报告 40,715 token，峰值并发流 2，完成 1 项调查和 1 次证据投递。题目要求调查，示例不用于模型排名。独立的离线浏览器测试还覆盖取消、接续、应用和撤回。Windows 用户必须拥有目标 Git 仓库的访问权，写入测试需要允许 DSH 设置 ACL 的私有目录。
 
 在隔离的三文件仓库上，Qwen3.6-flash 通过 DSH 的 pi-ai 适配器修复折扣计算。基线退出码 1，候选退出码 0，四条断言通过。共 6 次请求，报告 24468 token，峰值并发流 2，完成 1 项独立调查、接收 1 份证据。题目明确要求发起调查，该样本只能验证链路。没有进行大样本命中率、费用或主流产品间的编程对比。
 

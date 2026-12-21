@@ -324,7 +324,7 @@ def summary(trials):
         "total_s": round(sum(seconds), 4),
         "peak": max(row["peak"] for row in trials),
         "depth": max(row.get("depth", 0) for row in trials),
-        "scenario_cny": None if any(row["errors"] for row in trials)
+        "scenario_cny": None if any(row["errors"] or row["arm"].startswith("local") for row in trials)
         else round(sum(price(row) for row in trials), 6),
         **{key: sum(row.get(key, 0) for row in trials)
            for key in ("calls", "input", "cached", "output", "errors", "chunks", "accepted",
@@ -332,13 +332,23 @@ def summary(trials):
     }
 
 
-def paired(rows, baseline):
-    wins = sum(row["correct"] and not other["correct"] for row, other in zip(rows, baseline, strict=True))
-    losses = sum(other["correct"] and not row["correct"] for row, other in zip(rows, baseline, strict=True))
+def comparison(rows, baseline, metric):
+    wins = sum(metric(row) and not metric(other) for row, other in zip(rows, baseline, strict=True))
+    losses = sum(metric(other) and not metric(row) for row, other in zip(rows, baseline, strict=True))
     discordant = wins + losses
     tail = sum(math.comb(discordant, count) for count in range(min(wins, losses) + 1))
     return {"wins": wins, "losses": losses, "ties": len(rows) - discordant,
-            "mcnemar_exact_two_sided": min(1, 2 * tail / 2**discordant),
+            "mcnemar_exact_two_sided": min(1, 2 * tail / 2**discordant)}
+
+
+def paired(rows, baseline):
+    if not rows or [row["id"] for row in rows] != [row["id"] for row in baseline]:
+        raise ValueError("Unpaired trial identifiers")
+    return {**comparison(rows, baseline, lambda row: row["correct"]),
+            "matched": comparison(rows, baseline, lambda row: row["citation"] == "matched"),
+            "correct_with_match": comparison(
+                rows, baseline, lambda row: row["correct"] and row["citation"] == "matched"
+            ),
             "faster": sum(row["seconds"] < other["seconds"] for row, other in zip(rows, baseline, strict=True))}
 
 
@@ -372,14 +382,48 @@ def score(directory, rows, split="holdout"):
             "trials": trials}
 
 
+def public_report(directory, pilot, local, structured):
+    online = read(directory / "score.json")
+    plan = read(directory / "manifest.json")
+    if online["manifest"] != digest(plan) or plan.get("split") != "holdout":
+        raise ValueError("Unexpected holdout manifest")
+    recent = {}
+    for name, root, expected in (("local", local, False), ("structured", structured, True)):
+        result = read(root / "score.json")
+        if result["manifest"] != online["manifest"] or result["structured"] != expected:
+            raise ValueError("Wrong local protocol")
+        recent[name] = {key: result[key] for key in ("device", "overflow", "structured")}
+        for cohort in ("all_supported", "fits_local_direct"):
+            group = result[cohort]
+            recent[name][cohort] = {
+                "summary": {arm: stats for arm, stats in group["summary"].items() if arm.startswith("local")},
+                "local_recursive_vs": group["local_recursive_vs"],
+            }
+    development = read(pilot / "score.json")
+    return {
+        "manifest": online["manifest"], "prompts": plan["prompts"],
+        "selection": {key: dict(Counter(row[key] for row in plan["items"]))
+                      for key in ("domain", "length", "difficulty")},
+        "pilot": {key: development[key] for key in ("manifest", "summary")},
+        "scenario_only_cny_per_million": online["scenario_cny_per_million"],
+        "summary": online["summary"], "recursive_vs": online["recursive_vs"], **recent,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("prepare", "run", "score"))
+    parser.add_argument("phase", choices=("prepare", "run", "score", "export"))
     parser.add_argument("directory", type=Path)
     parser.add_argument("--data", type=Path)
+    parser.add_argument("--reports", type=Path, nargs=3, metavar=("PILOT", "LOCAL", "STRUCTURED"))
     parser.add_argument("--split", choices=("pilot", "holdout"), default="holdout")
     parser.add_argument("-n", type=int, default=24)
     args = parser.parse_args()
+    if args.phase == "export":
+        if not args.reports:
+            parser.error("Provide three scored directories using --reports")
+        save(args.directory / "public.json", public_report(args.directory, *args.reports))
+        return
     if args.phase == "run":
         if args.data:
             parser.error("Run accepts only the blind directory")
