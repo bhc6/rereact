@@ -237,3 +237,129 @@ def test_a_mixed_run_caches_only_the_verified_parts():
 
 def test_cache_is_off_by_default():
     assert _harness().cache is None
+
+
+# -- the persistent cache is a trust boundary ---------------------------
+
+
+def _node(**kw):
+    from rereact.types import NodeResult, Status
+
+    base = dict(
+        status=Status.SUCCESS, node_id="n1", node_type="field", result={"a": 1}
+    )
+    base.update(kw)
+    return NodeResult(**base)
+
+
+def test_a_result_survives_a_restart(tmp_path):
+    from rereact.concurrency import PersistentCache
+    from rereact.types import Decision, Status
+
+    path = tmp_path / "c.db"
+    want = _node(
+        result={"x": [1, 2, "three"], "y": None},
+        evidence=("e1", "e2"),
+        decision=Decision.EXECUTE,
+        model_id="m",
+        attempts=2,
+        detail="d",
+        children=(_node(node_id="n2", node_type="span", status=Status.PARTIAL),),
+    )
+    with PersistentCache(path, namespace="ns") as first:
+        first.put("k", want)
+
+    with PersistentCache(path, namespace="ns") as second:
+        hit, got = second.get("k")
+
+    assert hit
+    assert got.result == want.result
+    assert got.evidence == want.evidence
+    assert got.decision is want.decision
+    assert got.attempts == 2
+    assert got.children[0].node_id == "n2"
+    assert got.children[0].status is Status.PARTIAL
+
+
+def test_a_namespace_isolates_entries(tmp_path):
+    from rereact.concurrency import PersistentCache
+
+    path = tmp_path / "c.db"
+    with PersistentCache(path, namespace="a") as a:
+        a.put("k", _node())
+    with PersistentCache(path, namespace="b") as b:
+        assert b.get("k") == (False, None)
+
+
+def test_the_cache_does_not_execute_what_a_file_tells_it_to(tmp_path):
+    """The stored blob is data, never code.
+
+    This cache is a file on disk, and under the MCP server its path comes from
+    an environment variable -- a shared checkout, a stale path from another
+    project or a container volume all mean someone else may be able to write
+    it. Unpickling would hand that writer arbitrary code execution, because
+    unpickling *constructs objects*. Only NodeResult is ever stored and it is
+    JSON-shaped, so refusing to execute a cache file costs nothing.
+    """
+    import os
+    import pickle
+    import sqlite3
+
+    from rereact.concurrency import PersistentCache
+
+    marker = tmp_path / "executed"
+
+    class Exploit:
+        def __reduce__(self):
+            return (os.rename, (str(tmp_path / "bait"), str(marker)))
+
+    (tmp_path / "bait").write_text("x", encoding="utf-8")
+    path = tmp_path / "c.db"
+    with PersistentCache(path, namespace="ns") as cache:
+        cache.put("k", _node())
+
+    db = sqlite3.connect(path)
+    db.execute("UPDATE results SET blob=? WHERE key='k'", (pickle.dumps(Exploit()),))
+    db.commit()
+    db.close()
+
+    with PersistentCache(path, namespace="ns") as cache:
+        assert cache.get("k") == (False, None), "a poisoned entry must miss"
+        assert cache.rows() == 0, "a poisoned entry must be evicted"
+
+    assert not marker.exists(), "the cache executed code from its own file"
+
+
+def test_a_corrupt_entry_is_a_miss_not_a_crash(tmp_path):
+    import sqlite3
+
+    from rereact.concurrency import PersistentCache
+
+    path = tmp_path / "c.db"
+    with PersistentCache(path, namespace="ns") as cache:
+        cache.put("k", _node())
+    db = sqlite3.connect(path)
+    db.execute("UPDATE results SET blob=? WHERE key='k'", (b"\xff\xfe not json",))
+    db.commit()
+    db.close()
+
+    with PersistentCache(path, namespace="ns") as cache:
+        assert cache.get("k") == (False, None)
+
+
+def test_a_payload_that_will_not_encode_stays_in_memory(tmp_path):
+    """A cache miss costs one model call; a permissive decoder costs the host.
+    Results that are not plain JSON data are kept in memory and never written."""
+    from rereact.concurrency import PersistentCache
+
+    class Opaque:
+        pass
+
+    path = tmp_path / "c.db"
+    with PersistentCache(path, namespace="ns") as cache:
+        cache.put("k", _node(result=Opaque()))
+        assert cache.get("k")[0], "it should still serve from memory"
+        assert cache.rows() == 0, "it must not reach disk"
+
+    with PersistentCache(path, namespace="ns") as fresh:
+        assert fresh.get("k") == (False, None)

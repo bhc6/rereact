@@ -20,15 +20,17 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
-import pickle
+import json
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeVar
+
+from .types import Decision, NodeResult, Status
 
 T = TypeVar("T")
 R = TypeVar("R")
@@ -192,6 +194,85 @@ def gather(futures: Iterable[Future[T]]) -> list[T]:
     return [f.result() for f in futures]
 
 
+def _encode(value: Any) -> bytes:
+    """Serialise a ``NodeResult`` to JSON bytes.
+
+    **Deliberately not pickle.** This cache is a file on disk, and with the
+    MCP server its path comes from an environment variable. Unpickling it
+    means anyone who can write that file -- a shared checkout, a stale path
+    from another project, a container volume -- gets arbitrary code execution
+    in this process, because unpickling *constructs objects*. Only
+    ``NodeResult`` is ever stored and it is JSON-shaped, so nothing is lost by
+    refusing to execute what a cache file says.
+
+    A payload that will not encode raises, and the caller keeps it in memory
+    only. That is the right trade: a cache miss costs a model call, while a
+    permissive decoder costs the host.
+    """
+    return json.dumps(_to_jsonable(value), separators=(",", ":")).encode("utf-8")
+
+
+def _to_jsonable(value: Any) -> Any:
+    if isinstance(value, NodeResult):
+        return {
+            "__node__": 1,
+            "status": value.status.value,
+            "node_id": value.node_id,
+            "node_type": value.node_type,
+            "result": _plain(value.result),
+            "evidence": list(value.evidence),
+            "state_delta": _plain(dict(value.state_delta)),
+            "unresolved": list(value.unresolved),
+            "decision": value.decision.value if value.decision else None,
+            "model_id": value.model_id,
+            "attempts": value.attempts,
+            "children": [_to_jsonable(c) for c in value.children],
+            "detail": value.detail,
+        }
+    raise TypeError(f"only NodeResult is cached on disk, got {type(value).__name__}")
+
+
+def _plain(value: Any) -> Any:
+    """Reject anything that is not plain JSON data.
+
+    ``json.dumps`` would happily accept a dict subclass or a tuple and hand
+    back something that does not round-trip. Checking here means a decode
+    never has to guess what a value used to be.
+    """
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    if isinstance(value, Mapping):
+        return {str(k): _plain(v) for k, v in value.items()}
+    raise TypeError(f"{type(value).__name__} is not JSON data")
+
+
+def _decode(blob: bytes) -> NodeResult:
+    """Rebuild a ``NodeResult``. Never constructs anything else."""
+    return _from_jsonable(json.loads(blob.decode("utf-8")))
+
+
+def _from_jsonable(data: Any) -> NodeResult:
+    if not isinstance(data, dict) or data.get("__node__") != 1:
+        raise ValueError("not a cached NodeResult")
+    decision = data.get("decision")
+    return NodeResult(
+        status=Status(data["status"]),
+        node_id=str(data["node_id"]),
+        node_type=str(data["node_type"]),
+        result=data.get("result"),
+        evidence=tuple(data.get("evidence") or ()),
+        state_delta=dict(data.get("state_delta") or {}),
+        unresolved=tuple(data.get("unresolved") or ()),
+        decision=Decision(decision) if decision else None,
+        model_id=data.get("model_id"),
+        attempts=int(data.get("attempts") or 0),
+        children=tuple(_from_jsonable(c) for c in data.get("children") or ()),
+        detail=str(data.get("detail") or ""),
+    )
+
+
 class PersistentCache(ResultCache):
     """A result cache that survives the process, backed by SQLite.
 
@@ -244,8 +325,8 @@ class PersistentCache(ResultCache):
             return False, None
 
         try:
-            value = pickle.loads(row[0])
-        except Exception:
+            value = _decode(row[0])
+        except (ValueError, TypeError, KeyError, UnicodeDecodeError):
             # A corrupt or version-mismatched entry is a miss, never a crash.
             self.forget(key)
             return False, None
@@ -261,9 +342,9 @@ class PersistentCache(ResultCache):
     def put(self, key: str, value: Any) -> None:
         super().put(key, value)
         try:
-            blob = pickle.dumps(value, protocol=pickle.HIGHEST_PROTOCOL)
-        except (pickle.PicklingError, TypeError, AttributeError):
-            return  # unpicklable results stay in memory only
+            blob = _encode(value)
+        except (TypeError, ValueError):
+            return  # results that will not encode stay in memory only
         with self._db_lock:
             self._db.execute(
                 "INSERT OR REPLACE INTO results (key, ns, blob, written) "
