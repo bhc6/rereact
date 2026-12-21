@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from rereact.capability import BetaStat, CapabilityTable, Ladder, ModelTier
@@ -72,3 +74,67 @@ def test_ladder_rejects_empty():
 def test_negative_cost_rejected():
     with pytest.raises(ValueError):
         ModelTier("m", -1.0)
+
+
+# -- a damaged file must not brick the harness -------------------------
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        ("{not json", "an interrupted or truncated write"),
+        ("", "a zero-length file from a crash mid-save"),
+        ("[1, 2, 3]", "valid JSON of the wrong shape"),
+        ('{"entries": "nonsense"}', "entries that are not a list"),
+        ('{"prior_strength": "abc"}', "a field of the wrong type"),
+    ],
+)
+def test_a_damaged_file_starts_cold_instead_of_raising(tmp_path, content, reason):
+    """This file holds learned success rates and nothing else.
+
+    It is rewritten after every run, so an interrupted write or a full disk is
+    a realistic way to end up with a damaged one. Refusing to construct the
+    table would make the harness unusable until someone deleted a cache file;
+    starting cold costs a few exploratory calls.
+    """
+    path = tmp_path / "cap.json"
+    path.write_text(content, encoding="utf-8")
+
+    table = CapabilityTable(path)
+    assert list(table.items()) == [], reason
+
+
+def test_one_bad_row_does_not_discard_the_good_ones(tmp_path):
+    """Each row is independent evidence about one (model, node_type)."""
+    path = tmp_path / "cap.json"
+    path.write_text(
+        json.dumps(
+            {
+                "entries": [
+                    {"model": "m", "node_type": "field", "alpha": 3.0, "beta": 1.0},
+                    {"model": "m"},  # missing everything else
+                    {"model": "m", "node_type": "section", "alpha": "x", "beta": 1.0},
+                    {"model": "m", "node_type": "span", "alpha": 2.0, "beta": 2.0},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    kept = {(m, t) for m, t, *_ in CapabilityTable(path).items()}
+    assert kept == {("m", "field"), ("m", "span")}
+
+
+def test_a_good_file_still_round_trips(tmp_path):
+    """The forgiving reader must not have become a reader that ignores data."""
+    path = tmp_path / "cap.json"
+    first = CapabilityTable(path)
+    first.record("m", "field", True)
+    first.record("m", "field", False)
+    first.record("m", "span", True)
+    first.save()
+
+    second = CapabilityTable(path)
+    assert second.stat("m", "field").observed == 2
+    assert second.stat("m", "field").successes == 1
+    assert second.stat("m", "span").observed == 1

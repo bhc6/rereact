@@ -15,10 +15,21 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 import threading
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+
+
+def _warn(message: str) -> None:
+    """Report a recoverable problem on stderr.
+
+    Not the logging module: this package has no required dependencies and no
+    logging configuration of its own, and silently swallowing the message
+    would hide a cache that never loads.
+    """
+    print(f"rereact: {message}", file=sys.stderr)
 
 
 @dataclass(slots=True)
@@ -179,18 +190,44 @@ class CapabilityTable:
         target = Path(path) if path else self.path
         if target is None or not target.exists():
             return
-        data = json.loads(target.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(target.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("capability file is not a JSON object")
+        except (OSError, ValueError) as exc:
+            # This file holds only learned success rates. An interrupted write,
+            # a full disk or an editor that saved a truncated file must not
+            # make the harness unconstructable -- the table just starts cold,
+            # which costs a few exploratory calls and nothing else.
+            _warn(f"ignoring unreadable capability file {target}: {exc}")
+            return
         with self._lock:
-            self.prior_strength = data.get("prior_strength", self.prior_strength)
-            self.z = data.get("z", self.z)
-            self._priors.update(data.get("priors", {}))
-            for e in data.get("entries", []):
-                self._stats[(e["model"], e["node_type"])] = BetaStat(
-                    alpha=float(e["alpha"]),
-                    beta=float(e["beta"]),
-                    observed=int(e.get("observed", 0)),
-                    successes=int(e.get("successes", 0)),
-                )
+            # Each scalar is taken only if it converts; a bad one leaves the
+            # constructor's value rather than aborting the whole load.
+            for name in ("prior_strength", "z"):
+                if name in data:
+                    try:
+                        setattr(self, name, float(data[name]))
+                    except (TypeError, ValueError):
+                        _warn(f"ignoring {name}={data[name]!r} in {target}")
+            priors = data.get("priors")
+            if isinstance(priors, dict):
+                self._priors.update(priors)
+            entries = data.get("entries")
+            if not isinstance(entries, list):
+                return
+            for e in entries:
+                # One malformed row is skipped rather than discarding the rest;
+                # each row is independent evidence.
+                try:
+                    self._stats[(e["model"], e["node_type"])] = BetaStat(
+                        alpha=float(e["alpha"]),
+                        beta=float(e["beta"]),
+                        observed=int(e.get("observed", 0)),
+                        successes=int(e.get("successes", 0)),
+                    )
+                except (KeyError, TypeError, ValueError):
+                    continue
 
     # -- reporting ------------------------------------------------------
 
