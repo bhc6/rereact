@@ -29,16 +29,22 @@ inside that envelope.
 
 - **Status** is alpha. The package includes four domain packs, baselines,
   an MCP server, an optional coding CLI and offline tests.
-- **On LongMemEval** (490,000-character chat histories): **71% vs 33%**
-  against a flat baseline that reads the **entire** history in one call --
-  same model, no truncation, paired McNemar **p = 0.0117**, and **26x
-  faster**. An earlier claim of "78% vs 6%" compared against a baseline
-  capped at 24,000 characters and was withdrawn.
+- **On LongMemEval**, a 24-question full-history rerun reported 17 correct
+  for ReReAct and 8 for the same model answering directly. The earlier
+  truncated comparison was withdrawn. The small sample and use of a model
+  judge limit the result.
+- **On LongBench v2**, a separate 48-question comparison found more
+  traceable citations with ReReAct. Direct Flash and Pro were faster and
+  scored 23 and 24 correct respectively, against 22 for recursive Flash.
+  See the [paired study](docs/longbench-paired.zh.md) for local 0.6B results.
 - **On speed:** **4.29x faster** live (concurrency, caching, batching) at
   identical accuracy, and **zero-call** reuse across processes.
 - **On context:** the per-call prompt stays **flat (1.06x) while the task
   grows 239x**. Recursion replaces compression -- nothing is summarised away,
   because the oversized prompt is never built.
+- **On LongBench v2** (objective 4-way multiple choice, baseline reads every
+  word): **no accuracy gain** (22 vs 23, p = 1) but **citable quotes 36 vs
+  17** (p = 0.000066). Coverage and auditability, not reasoning.
 - **Where it does not help:** when the flat model can already do the task.
   Three sweeps on synthetic composition found **no setting where flat
   breaks** -- it composes 81 arithmetic leaves and answers a 64-leaf
@@ -405,23 +411,22 @@ python examples/longmemeval.py --model qwen3.6-flash -n 120 --stratified \
 ```
 
 The earlier 120-question comparison gave the direct model only 24,000
-characters -- 1.2% of what `qwen3.6-flash` accepts. It was withdrawn. Here is
-the full-history rerun, with the baseline given the **entire** history in one
-call and truncating nothing:
+characters and was withdrawn. The smaller rerun gave the baseline the entire
+history in one call. These reported measurements use a model judge.
 
 | | accuracy | 95% CI | latency | reads |
 |---|---|---|---|---|
 | **ReReAct** | **17/24 = 70.8%** | [51%, 85%] | **10.4 s** | 100% |
 | flat, full context | 8/24 = 33.3% | [18%, 53%] | 275 s | 100% |
 
-Paired McNemar: 10 discordant for ReReAct, 1 for flat, **p = 0.0117**. Zero
-baseline errors. The honest gain is **+37 points and 26x faster** -- not the
-+72 the withdrawn comparison implied.
+The reported discordant pairs were 10 for ReReAct and 1 for the direct
+model (two-sided exact McNemar p = 0.0117). The baseline had no reported
+provider errors. The timing ratio of 26 applies to this sample and setup.
 
 Three separate errors had to be fixed before this number meant anything, and
 each one flattered ReReAct:
 
-1. the baseline read 1.2% of the history against a model that accepts all of it;
+1. the baseline read only about 5% of the typical history;
 2. it inherited the leaves' 180s timeout against calls needing ~275s, so 39 of
    40 questions failed as timeouts and were graded as wrong answers -- a
    configuration error arriving as a clean 0%;
@@ -429,12 +434,8 @@ each one flattered ReReAct:
    answered something else entirely. Question-last scores 0/4 → 1/4 on its own,
    and is what the official LongBench v2 prompt does.
 
-**Why flat loses while reading the same words.** It retrieves a *lexically
-distinctive* planted needle from 1,000,000 characters at 90% depth. It fails on
-real questions, which need association rather than string matching: asked for a
-5K race time it returned restaurant recommendations; asked for a shift it said
-"12 am till 8 am" where the truth was "8 am - 4 pm". Attention degrades with
-distance; a bounded leaf prompt does not.
+Some responses confused unrelated events or selected the wrong time span.
+These observations leave the cause of the difference open.
 
 The coverage estimate previously counted the whole budget even when a session
 did not fit. The runner now records the content characters actually included in
@@ -452,6 +453,50 @@ answers and fixed none of them, because the items are scattered through
 16,000-character sessions rather than sitting in clean quotes. Decomposition
 buys *coverage*, not *aggregation*, and [§11](docs/findings.md) records the
 attempt and the failing cases.
+
+## LongBench v2: no accuracy gain, large groundedness gain
+
+[LongBench v2](https://arxiv.org/abs/2412.15204) (ACL 2025) is the harder test
+and the more honest one: four options and one correct letter, so the solver is
+not also the judge, and the floor is 25% rather than 0%. 48 held-out questions,
+blind prepare/run/score stages, contexts capped at 220,000 characters **so the
+direct baseline reads every word**. Full method and caveats:
+[LongBench v2 report](docs/longbench-paired.zh.md).
+
+| method | correct | citable quote | correct *and* citable | P50 |
+|---|---:|---:|---:|---:|
+| Flash direct | **23**/48 | 17 | 10 | 1.20 s |
+| Flash + ReReAct | 22/48 | **36** | **20** | 2.87 s |
+| Pro direct | 24/48 | 17 | 9 | 1.42 s |
+
+**Recursion did not improve the answer.** 22 vs 23, paired McNemar **p = 1**.
+It is also slower on every one of the 48.
+
+**It roughly doubled verifiable grounding.** Citable quotes 36 vs 17
+(p = 0.000066), and answers that are both correct *and* carry a quote locatable
+verbatim in the source went 10 → 20 (p = 0.0309, exploratory, unadjusted).
+
+That is the honest shape of the contribution, and it lines up with
+LongMemEval rather than contradicting it. At 220,000 characters the model's
+attention copes, so decomposition has nothing to add and costs latency. At
+490,000 it does not cope, and decomposition is worth +37 points. **Recursion
+buys coverage and auditability, not reasoning.**
+
+### The 0.6B question, measured
+
+On an RTX 5070 Laptop (8,151 MiB) with Qwen3-0.6B Q8_0, peak measured usage
+**4,555 MiB** — concurrency does not blow the budget, because every leaf
+prompt is bounded by construction. The flat arrangement is what does not fit:
+only **34 of 48** questions fit the 32K window at all, against 48 under
+recursion.
+
+But reachability is not capability. With JSON-constrained decoding the model
+answers 13/48 where uniform guessing expects 12. On the 34 questions both
+arrangements can run, recursion loses 2–5 (p = 0.453). **A 0.6B model is at
+chance on this task**, and no scheduling fixes that. It does win on a
+[synthetic ledger task](docs/local-gpu.zh.md) (2/32 → 32/32) — where a
+deterministic reducer and a numeric check carry the weight, which real
+long-document tasks do not supply.
 
 ## What decomposition actually buys
 
