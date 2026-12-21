@@ -1,13 +1,13 @@
 # ReReAct for DeepSeek Harness
 
-ReReAct runs in DeepSeek Harness 0.3.0-rc.4. Open the Web workspace from the DSH sidebar or run a task in the terminal. Both use the same scheduler, DSH model loop, session store and permissions. Investigators share a request budget and the native Team board. Proposed edits stay on a private copy until you review and apply them.
+ReReAct extends the coding loop in DeepSeek Harness 0.3.0-rc.4. Use the standard chat to explore a project, edit it, run commands, and follow up in the same session. The separate ReReAct sidebar offers read-only investigations and review of private copies. Only that review path stages edits outside the project.
 
 ## Install and use
 
 Use Git, Chrome or another current browser, and Node 24.22.3 or a compatible release listed in `package.json`. To install from a locally packed release candidate in an empty directory, run the following commands with the actual path to the tarball.
 
 ```sh
-npm install --ignore-scripts /path/to/rereact-dsh-native-0.2.0-rc.1.tgz
+npm install --ignore-scripts /path/to/rereact-dsh-native-0.2.0-rc.2.tgz
 npx --no-install rereact-dsh --help
 npx --no-install rereact-dsh --web --cwd /path/to/project
 ```
@@ -18,13 +18,32 @@ From a source checkout, install the locked dependencies.
 cd native
 npm ci --ignore-scripts
 node cli.mjs --help
-node cli.mjs --cwd ../project --web
-node cli.mjs --cwd ../project "Explain the entry points"
+node cli.mjs --cwd ../project
+node cli.mjs --cwd ../project --agent "Fix the failing tests and verify the change"
 ```
 
 Set `DEEPSEEK_API_KEY` for the default DSH route. For a compatible chat-completions endpoint supporting streaming and tool calls, supply `REREACT_BASE_URL` and `REREACT_API_KEY` with `--model ID`. The Qwen token-plan pair `QWEN_TOKEN_PLAN_BASE_URL` and `QWEN_TOKEN_PLAN_API_KEY` also works. `--env FILE` reads these variables from a trusted file. Choose a provider permitted to see the task, workspace content, check output and session history. One custom route is configured with a 65,536 token context and a 4,096 token output limit. Check your endpoint's capacity.
 
+## Standard coding
+
+Start without a task to open DSH Web. In a fresh profile the launcher seeds the first workspace from the current directory or `--cwd`. Existing DSH workspaces and sessions retain their settings. Check the project, model and access mode in the composer before sending. The standard chat and `--agent` can **edit the real workspace**. Run them only in trusted projects. A stop cancels further work and leaves any completed edits in place.
+
 ```sh
+node cli.mjs --cwd ../project --agent --permission-mode read-only "Explain the entry points"
+node cli.mjs --cwd ../project --agent --strategy atomic --json "Find the failing test and fix the bug"
+node cli.mjs --cwd ../project --agent --resume SESSION_ID "Check for regressions"
+node cli.mjs --cwd ../project --web --strategy native
+```
+
+- `auto` keeps ordinary batches. The model can call `rereact_split` with ordered goals and tool names. Each next action can expand recursively. A completed branch returns to its siblings. A failed action discards dependent steps. Two consecutive failed calls or three repeated identical results can focus one diagnostic step, at most twice per turn. No diagnostic executes without a model call.
+- `atomic` allows one direct tool call per model step, even outside a plan. A shell command or composite tool can still do multiple things. `native` omits the extension from standard chat and the headless loop. The Web review panel stays available.
+- The planning tool accepts up to eight steps at once, six levels, and 48 planned actions per turn. Empty steps clear a plan. These bounds apply to planning. Normal coding relies on DSH limits. DSH retains approval decisions and sandboxing. A successful tool response does not establish correctness.
+- Headless defaults to `workspace-write` and `ask`. Operations requiring an unavailable approval channel may fail. Use Web for interactive approval. With `--agent --json`, stdout is DSH JSON Lines, including a final event with a session ID. Resume within the same interface, directory and state home. Only the conversation persists across turns. In-memory plans expire on turn end or cancellation.
+
+## Reviewed runs
+
+```sh
+node cli.mjs --cwd ../project "Explain the entry points"
 node cli.mjs --cwd ../project --resume SESSION_ID "Recheck your findings"
 node cli.mjs --cwd ../project --edit src/price.js --check "node test/price.js" "Fix the rounding failure"
 node cli.mjs --cwd ../project --apply RUN_ID
@@ -39,7 +58,7 @@ node cli.mjs --cwd ../project --undo RUN_ID
 
 ## Web workspace
 
-Open **ReReAct** in the DSH sidebar. The same workspace is available in a conversation's session panel. Both views target the directory passed to the launcher. Selecting a different DSH chat leaves that target unchanged. The standard DSH composer retains its own tools and permissions. Use the ReReAct task field for scheduled jobs.
+Open **ReReAct** in the DSH sidebar for a reviewed run. The same workspace is available in a conversation's session panel. Both views target the directory passed to the launcher. Selecting a different DSH chat leaves that target unchanged. The panel's budget and read-only setting apply only to its own jobs.
 
 ```sh
 node cli.mjs --web --cwd ../project --env /path/to/private.env --model MODEL_ID
@@ -55,14 +74,16 @@ The host binds to IPv4 loopback and authenticates the owner. Keep the DSH login 
 
 ## Use the plugin separately
 
-Generate the overlay locally, using the same installation on the same machine. The absolute plugin path must remain valid. Use DSH 0.3.0-rc.4 headless with a dedicated profile and read-only permissions.
+Generate the overlay locally, using the same installation on the same machine. The absolute plugin path must remain valid. Use DSH 0.3.0-rc.4 headless with a dedicated profile. The first example loads the standard loop extension. The second generates the read-only review overlay.
 
 ```sh
+node cli.mjs --agent --print-patch > coding.yml
+dsh headless --patch coding.yml --permission-mode workspace-write --approval-policy ask "Fix the parser"
 node cli.mjs --print-patch > rereact.yml
 dsh headless --patch rereact.yml --permission-mode read-only --approval-policy ask "Review the parser"
 ```
 
-On Windows PowerShell 5.1, write the overlay as UTF-8 with `node cli.mjs --print-patch | Set-Content -Encoding utf8 rereact.yml`. Omit the patch to return to the stock host. The overlay disables model-generated titles and discovery of local skills. It is scoped to one headless root per process. Use the CLI for isolated verification and reviewed application.
+On Windows PowerShell 5.1, write the overlay as UTF-8 with `node cli.mjs --print-patch | Set-Content -Encoding utf8 rereact.yml`. Omit the patch to return to the stock host. The review overlay disables model-generated titles and discovery of local skills. It is scoped to one headless root per process. Use the CLI for isolated verification and reviewed application.
 
 ## Validate
 

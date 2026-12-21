@@ -24,10 +24,12 @@ export function setup(root, home) {
   if (!isAbsolute(path) && path.split(sep)[0] !== '..') throw Error('Set REREACT_HOME outside the target workspace')
 }
 
-export function profile(settings, model, env) {
-  const patch = ['session-title-llm', 'skill-filesystem'].map(id => ({ id, disabled: true }))
+function modelPatch(model, env) {
+  const patch = []
   if (model) {
-    const url = new URL(env.REREACT_BASE_URL ?? env.QWEN_TOKEN_PLAN_BASE_URL)
+    const endpoint = env.REREACT_BASE_URL ?? env.QWEN_TOKEN_PLAN_BASE_URL
+    if (!endpoint) throw Error('Set REREACT_BASE_URL or QWEN_TOKEN_PLAN_BASE_URL for --model')
+    const url = new URL(endpoint)
     if (url.username || url.password || url.search || url.hash || (url.protocol !== 'https:' &&
       !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))))
       throw Error('Use an HTTPS endpoint or local HTTP server without inline credentials')
@@ -40,8 +42,25 @@ export function profile(settings, model, env) {
       retryPolicy: { mode: 'normal', maxRetries: 0 },
     } } } }, { id: 'agent-default-model', config: { provider, model } })
   }
-  patch.push({ insert: [{ id: 'rereact', name: fileURLToPath(new URL('./plugin.mjs', import.meta.url)), config: settings }] })
   return patch
+}
+
+export function agentProfile(values, env) {
+  const strategy = values.strategy ?? 'auto'
+  if (!['auto', 'atomic', 'native'].includes(strategy)) throw Error('Choose auto, atomic or native')
+  const patch = modelPatch(values.model, env)
+  if (strategy !== 'native') patch.push({ insert: [{
+    id: 'rereact-agent', name: fileURLToPath(new URL('./agent.mjs', import.meta.url)), config: { strategy },
+  }] })
+  return patch
+}
+
+export function profile(settings, model, env) {
+  return [
+    ...['session-title-llm', 'skill-filesystem'].map(id => ({ id, disabled: true })),
+    ...modelPatch(model, env),
+    { insert: [{ id: 'rereact', name: fileURLToPath(new URL('./plugin.mjs', import.meta.url)), config: settings }] },
+  ]
 }
 
 async function run(cwd, env, file, task, resume, writing, signal) {
