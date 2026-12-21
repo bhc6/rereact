@@ -128,13 +128,14 @@ test('a short continuation retains the request but starts without stale edit sna
   assert.match(menu([...inspected, user('A tool could not run.'), user('continue')]).stop, /refused/)
 })
 
-test('an active request after compaction restores intent without restoring obsolete edits or overriding a refusal', () => {
+test('guided mode ignores replayed requests saved by older versions after compaction', () => {
   const summary = user('This is an automatically generated checkpoint condensing the session.\n<compacted-summary>Fix file</compacted-summary>')
   const restore = user('Active request after compaction (do not replay actions):\nFix the issue and run tests.')
   const earlier = [...inspected, summary]
   assert.equal(observe(earlier).task, '')
   assert.equal(observe([...earlier, restore]).files.size, 0)
-  assert.equal(pick(menu([...earlier, restore]), 'fix_and_test').name, 'rereact_split')
+  assert.equal(observe([...earlier, restore]).task, '')
+  assert.equal(observe([...earlier, restore, user('Only explain')]).task, 'Only explain')
   assert.match(menu([...earlier, user('A tool could not run.'), restore]).stop, /refused/)
 })
 

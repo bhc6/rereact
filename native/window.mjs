@@ -97,22 +97,3 @@ export function focusedWindow(messages, context, count, budget, program = false)
   constraints.push({ role: 'user', content: context })
   return historyWindow(constraints, count, budget)
 }
-
-export function chatTurns(messages, count, budget) {
-  const turns = []
-  const pending = []
-  let cost = 0
-  for (const message of messages) {
-    if (message.tool_calls?.length || !['user', 'assistant'].includes(message.role)) return
-    const text = textOf(message)
-    cost += count(text) + 16
-    if (cost > budget) return
-    if (message.role === 'user') pending.push(text)
-    else {
-      if (!pending.length) return
-      turns.push({ type: 'user', text: pending.join('\n\n') }, { type: 'model', response: [text] })
-      pending.length = 0
-    }
-  }
-  if (turns.length && pending.length) return { turns, prompt: pending.join('\n\n') }
-}

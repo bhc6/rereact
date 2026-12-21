@@ -242,6 +242,7 @@ export function apply(ctx, config = {}) {
         action: 'complete', taskId: task.id, expectedRevision: task.revision,
       }, signal)
       Object.assign(task, { status: 'completed', revision: updated.revision, sources, summary: ref.summary })
+      if (!config.check) task.answer = text
       refs.set(task.id, ref)
       history.passed++
       for (const id of task.subscribers) {

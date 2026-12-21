@@ -4,7 +4,8 @@ import { mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createInterface } from 'node:readline'
-import { integer, save } from './policy.mjs'
+import { integer, save, version } from './policy.mjs'
+import { composeAnswer } from './compose.mjs'
 import { prepare, finalize } from './workspace.mjs'
 import { modelPatch, modelPlan } from './models.mjs'
 
@@ -32,7 +33,7 @@ export function agentProfile(values, env, plan = modelPlan(values, env)) {
   if (values.gguf) patch.push({ id: 'session-title-llm', disabled: true })
   if (strategy !== 'native') patch.push({ insert: [{
     id: 'rereact-agent', name: fileURLToPath(new URL('./agent.mjs', import.meta.url)),
-    config: { strategy, ...(values.web && { trace: true }), ...(values.gguf && { local: true }) },
+    config: { strategy, ...(values.web && { trace: true }) },
   }] })
   return patch
 }
@@ -83,6 +84,26 @@ export function settings(values) {
   }
 }
 
+export function reviewAnswer(root, report) {
+  if (!report?.tasks.some(task => task.answer)) return
+  const owners = new Map(report.tasks.filter(task => task.owner).map(task => [task.owner, task.id]))
+  const versions = new Map()
+  const parts = report.tasks.map(task => ({
+    id: task.id, parent: task.requester === report.sessionId ? null : owners.get(task.requester) ?? task.id,
+    title: task.key, text: task.answer, sources: task.sources?.map(({ path, version, offset, count }) =>
+      ({ path, version, offset, count })),
+    admitted: task.status === 'completed' && !task.expired && report.receipts.some(receipt =>
+      receipt.task === task.id && receipt.recipient === task.requester && receipt.status === 'admitted'),
+  }))
+  return composeAnswer(parts, source => {
+    if (!versions.has(source.path)) {
+      try { versions.set(source.path, version(root, source.path)) }
+      catch { versions.set(source.path, null) }
+    }
+    return versions.get(source.path) === source.version
+  })
+}
+
 export async function execute({ root, home, task, values, env, signal, id = randomUUID(), onStart }) {
   const config = settings(values)
   const writing = config.editable.length > 0
@@ -107,5 +128,6 @@ export async function execute({ root, home, task, values, env, signal, id = rand
   const result = { run: id, session: final.sessionId, text: final.text, status: writing ? 'verified' : 'read-only',
     calls: state.calls, peak: state.peak, tokens: state.tokens, cached: state.cached, checks: state.checks,
     tasks: state.tasks.length, deliveries: state.deliveries, patch: changes && join(dir, 'changes.patch') }
+  if (!writing && values.compose) result.composition = reviewAnswer(root, state)
   return { result, changes }
 }

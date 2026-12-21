@@ -10,6 +10,7 @@ import { digest, integer, save } from './policy.mjs'
 import { agentProfile, dsh, execute, profile, settings, setup, stop } from './run.mjs'
 import { modelKeys, modelPlan, planModels } from './models.mjs'
 import { transfer } from './workspace.mjs'
+import { renderAnswer } from './compose.mjs'
 
 const help = [
   'rereact-dsh [--web] [--cwd DIR] [--no-open] [--port N]   open DSH with ReReAct in the standard chat',
@@ -17,6 +18,7 @@ const help = [
   '  --agent                   standard DSH tools and approvals, direct workspace edits by default',
   '  --strategy                auto focuses on demand, atomic takes one action per step, native uses stock DSH',
   '  --gguf FILE --runtime DIR  local GPU model and trusted node-llama-cpp installation for Web or --agent',
+  '  --serve [--port N]        serve a GGUF on loopback with REREACT_SERVE_KEY for external clients',
   '  --guided                  experimental small-file assistance for a local model in auto or atomic mode',
   '  --resume SESSION --json   continue a DSH session or stream DSH events with --agent',
   '  --env FILE                load trusted provider settings for the DSH model picker',
@@ -25,6 +27,7 @@ const help = [
   '  --resume SESSION           continue a read-only DSH session in this directory',
   '  --print-patch              print the read-only DSH headless profile overlay',
   '  --single                   disable investigations for a single-session baseline',
+  '  --compose                  include full source-linked sections in a read-only review',
   '  --edit PATH --check CMD    work on a private copy of tracked files, repeat --edit as needed',
   '  --apply RUN                apply a reviewed, verified patch',
   '  --undo RUN                 revert a matching applied patch',
@@ -42,12 +45,11 @@ async function launch(root, home, values, env, signal, task) {
   const args = [dsh, kind, '--patch', file]
   if (values.web) {
     const port = values.port === undefined ? 0 : integer(values.port, 0, 65535)
-    const guided = Boolean(values.guided || (values.gguf && (values.strategy ?? 'auto') !== 'native'))
     const initial = patch.findIndex(row => row.id === 'agent-default-model')
     if (initial >= 0) patch.splice(initial, 1)
     const config = { ...settings(values), root, home, plan, strategy: values.strategy ?? 'auto',
       chooseDefault: Boolean(values.model || env.REREACT_DEFAULT_MODEL?.trim() || env.REREACT_DEFAULT_PROVIDER?.trim()),
-      local: Boolean(values.gguf), guided }
+      local: Boolean(values.gguf), guided: Boolean(values.guided) }
     const name = fileURLToPath(new URL('./web.mjs', import.meta.url))
     patch.push({ insert: [{ id: 'rereact-panel', name, config }] })
     args.push('--host', '127.0.0.1', '--port', String(port))
@@ -82,9 +84,9 @@ async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     cwd: string, env: string, model: string, calls: string, parallel: string, resume: string,
     check: string, edit: { ...string, multiple: true }, apply: string, undo: string,
-    single: { type: 'boolean' }, json: { type: 'boolean' },
+    single: { type: 'boolean' }, json: { type: 'boolean' }, compose: { type: 'boolean' },
     agent: { type: 'boolean' }, strategy: string, 'permission-mode': string, gguf: string, runtime: string,
-    guided: { type: 'boolean' },
+    guided: { type: 'boolean' }, serve: { type: 'boolean' },
     web: { type: 'boolean' }, port: string, 'no-open': { type: 'boolean' },
     'print-patch': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
   } })
@@ -106,11 +108,18 @@ async function main() {
   const editable = values.edit ?? []
   const writing = editable.length > 0
   const task = positionals.join(' ').trim()
-  if (!positionals.length && !values['print-patch'] && !values.agent &&
+  if (values.serve) {
+    if (positionals.length || !values.gguf || Object.keys(values).some(key =>
+      !['serve', 'port', 'gguf', 'runtime'].includes(key))) throw Error(help)
+    if (!/^[!-~]{16,}$/.test(process.env.REREACT_SERVE_KEY ?? ''))
+      throw Error('Set a private REREACT_SERVE_KEY of at least 16 characters')
+    values.port = integer(values.port, 18850, 65535)
+  }
+  if (!positionals.length && !values.serve && !values['print-patch'] && !values.agent &&
       !values.resume && !writing && values.check === undefined && !values.json) values.web = true
   if (!values.agent && values['permission-mode'] !== undefined) throw Error(help)
   if (!values.agent && !values.web && values.strategy !== undefined) throw Error(help)
-  if (!values.web && (values.port !== undefined || values['no-open'])) throw Error(help)
+  if (!values.web && !values.serve && (values.port !== undefined || values['no-open'])) throw Error(help)
   if (values.agent) {
     if (values.web || writing || values.check !== undefined || values.single || values.calls !== undefined ||
         values.parallel !== undefined || (values['print-patch'] ? (task || values.resume || values.json) : !task))
@@ -120,11 +129,12 @@ async function main() {
       throw Error(help)
   } else if (values['print-patch']) {
     if (task || writing || values.resume || values.check) throw Error(help)
-  } else if (!task || writing !== Boolean(values.check?.trim()) || (writing && values.resume)) throw Error(help)
+  } else if (!values.serve && (!task || writing !== Boolean(values.check?.trim()) || (writing && values.resume))) throw Error(help)
   if (values.resume && !/^session-[a-f0-9-]{36}$/.test(values.resume)) throw Error('Invalid session ID')
   if (values.guided && (!values.gguf || values.strategy === 'native')) throw Error(help)
+  if (values.compose && (values.agent || values.web || writing || values.single || values['print-patch'])) throw Error(help)
   if (values.gguf !== undefined || values.runtime !== undefined) {
-    if (!values.gguf || !values.runtime || (!values.agent && !values.web) ||
+    if (!values.gguf || !values.runtime || (!values.agent && !values.web && !values.serve) ||
         values.env || values.model || values['print-patch']) throw Error(help)
     values.model = basename(values.gguf).replace(/\.gguf$/i, '').replace(/[^a-zA-Z0-9_.-]/g, '-') || 'local'
   }
@@ -142,10 +152,17 @@ async function main() {
   if (values.gguf) {
     const { localChat, localServer } = await import('./local.mjs')
     const engine = await localChat(realpathSync.native(values.runtime), realpathSync.native(values.gguf),
-      { ground: Boolean(values.guided || (values.strategy ?? 'auto') !== 'native'),
+      { ground: Boolean(values.guided),
         readOnly: values['permission-mode'] === 'read-only' })
     let server
     try {
+      if (values.serve) {
+        server = await localServer(engine, { key: env.REREACT_SERVE_KEY, port: values.port })
+        console.log('ReReAct listening at', server.env.REREACT_BASE_URL, 'with rereact-local and rereact-sections')
+        if (!control.signal.aborted)
+          await new Promise(resolve => control.signal.addEventListener('abort', resolve, { once: true }))
+        return
+      }
       server = await localServer(engine)
       return await launch(root, home, values, { ...env, ...server.env }, control.signal, task)
     } finally {
@@ -159,6 +176,7 @@ async function main() {
   })
   if (values.json) return console.log(JSON.stringify(result))
   console.log(result.text)
+  if (result.composition) console.log(renderAnswer(result.composition))
   if (changes) process.stdout.write(changes)
   console.error(result.status, result.session, result.calls, 'calls,', result.tokens, 'reported tokens')
 }

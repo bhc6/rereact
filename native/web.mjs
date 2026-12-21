@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { digest, integer, save } from './policy.mjs'
-import { execute, setup } from './run.mjs'
+import { execute, reviewAnswer, setup } from './run.mjs'
 import { catalog } from './models.mjs'
 import { transfer } from './workspace.mjs'
 
@@ -85,6 +85,7 @@ export function panel(config, run = execute) {
     const current = state.current = { id: row.id, task, started, finished, calls, parallel, single, write, text,
       model: row.model, choice: row.choice, status, report: view(report), checkId: row.check && digest(row.check).slice(0, 12) }
     current.canResume = canResume(row)
+    if (status === 'read-only' && !write) current.composition = reviewAnswer(root, report)
     if (!active || active.id !== row.id) {
       if (current.report) Object.assign(current.report, { active: 0, queued: 0 })
     }

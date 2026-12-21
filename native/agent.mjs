@@ -95,8 +95,9 @@ function failed(result) {
     (Number.isInteger(value?.exitCode) && value.exitCode !== 0)
 }
 
-export function apply(ctx, { strategy = 'auto', trace = false, local = false } = {}) {
+export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
   if (!['auto', 'atomic'].includes(strategy)) throw Error('Unknown ReReAct strategy')
+  const atomic = strategy === 'atomic'
   const states = new WeakMap()
   const sessions = new WeakMap()
   function reset(agent) {
@@ -150,16 +151,12 @@ export function apply(ctx, { strategy = 'auto', trace = false, local = false } =
     const agent = sessions.get(session)
     if (!agent) return
     if (event.type === 'turn/end') return reset(agent)
-    if (event.type === 'compaction/end' && !event.data.error) {
-      const state = states.get(agent)
-      if (state?.request && (local || state.plan.current)) state.restore = true
-    }
-    if (event.type !== 'step/end') return
+    if (!atomic || event.type !== 'step/end') return
     const state = states.get(agent)
     if (!state) return
     if (state.diagnostic && !state.plan.current && state.calls.size === 1 && state.recoveries < 2)
       recover(agent, state, state.diagnostic)
-    if (state.changed && (strategy === 'atomic' || state.plan.total > 0))
+    if (state.changed)
       state.note = [state.note, verification].filter(Boolean).join(' ')
   })
   ctx.on('agent/pre-step', async ({ agent, turn, signal, messages }, next) => {
@@ -173,14 +170,12 @@ export function apply(ctx, { strategy = 'auto', trace = false, local = false } =
       reset(agent)
       const plan = new Plan(trace ? changes => agent.session.append('rereact/plan', { turn, changes }) : undefined)
       if (state?.turn === turn) plan.total = state.plan.total
-      const user = messages.findLast(item => item.source?.kind === 'user')
-      const request = user?.content.filter(part => part.type === 'text').map(part => part.text).join('\n')
-      state = { turn, plan, note: strategy === 'atomic' ? guidance : '',
-        request, warned: false, failures: 0, repeats: 0, recoveries: 0, invalid: 0 }
+      state = { turn, plan, note: atomic ? guidance : '',
+        warned: false, failures: 0, repeats: 0, recoveries: 0, invalid: 0 }
       states.set(agent, state)
       sessions.set(agent.session, agent)
     }
-    state.single = strategy === 'atomic' || Boolean(state.plan.current)
+    state.single = atomic || Boolean(state.plan.current)
     state.expected = state.plan.current
     state.calls = new Set()
     state.dispatched = new Set()
@@ -188,16 +183,10 @@ export function apply(ctx, { strategy = 'auto', trace = false, local = false } =
     state.proposal = undefined
     state.diagnostic = undefined
     state.changed = false
+    if (!atomic) return decision
     const note = state.note || (state.plan.current && state.plan.prompt())
     state.note = ''
-    const additions = []
-    if (state.restore) {
-      state.restore = false
-      additions.push(message('Active request after compaction (do not replay actions):\n' + state.request))
-    }
-    if (note) additions.push(message(note))
-    if (additions.length) return { ...decision, messages: [...decision.messages, ...additions] }
-    return decision
+    return note ? { ...decision, messages: [...decision.messages, message(note)] } : decision
   })
 
   ctx.on('tools/pre-execute', async (exec, next) => {
@@ -207,7 +196,8 @@ export function apply(ctx, { strategy = 'auto', trace = false, local = false } =
       return { kind: 'deny', reason: 'Outside the focused step. Use the planned tool or revise the plan.' }
     if (state.calls.size && (state.single || state.splitting || exec.name === split))
       return { kind: 'deny', reason: one + ' This extra call did not run.' }
-    if (!state.expected) state.catalog = new Set(exec.toolStep.declarations.map(tool => tool.name))
+    if (!state.expected && (atomic || exec.name === split))
+      state.catalog = new Set(exec.toolStep.declarations.map(tool => tool.name))
     state.calls.add(exec.token)
     if (exec.name === split) state.splitting = true
     return next()
@@ -215,7 +205,7 @@ export function apply(ctx, { strategy = 'auto', trace = false, local = false } =
 
   ctx.on('tools/execute', (exec, next) => {
     const state = states.get(exec.agent)
-    if (state?.calls.has(exec.token)) {
+    if (state?.calls.has(exec.token) && (atomic || state.expected)) {
       state.dispatched.add(exec.token)
       if (state.expected && exec.name === state.expected.tool) state.plan.running()
     }
@@ -253,16 +243,19 @@ export function apply(ctx, { strategy = 'auto', trace = false, local = false } =
     }
     state.invalid = 0
     const error = failed(result)
-    if (!error && ['write', 'edit', 'apply_patch'].includes(exec.name)) state.changed = true
-    const key = digest(JSON.stringify([exec.name, exec.arguments, result.content]))
-    state.repeats = key === state.previous ? state.repeats + 1 : 1
-    state.previous = key
-    state.failures = error ? state.failures + 1 : 0
+    if (atomic) {
+      if (!error && ['write', 'edit', 'apply_patch'].includes(exec.name)) state.changed = true
+      const key = digest(JSON.stringify([exec.name, exec.arguments, result.content]))
+      state.repeats = key === state.previous ? state.repeats + 1 : 1
+      state.previous = key
+      state.failures = error ? state.failures + 1 : 0
+    }
     if (error) {
       if (state.plan.current) {
         state.plan.clear('failed')
         release(state)
       }
+      if (!atomic) return
       if (!state.dispatched.has(exec.token) || result.error?.info?.name === 'ApprovalError') {
         state.repeats = state.failures = 0
         state.note = 'A tool could not run. Respect permission decisions. Do not claim its work completed.'
@@ -277,7 +270,7 @@ export function apply(ctx, { strategy = 'auto', trace = false, local = false } =
     if (state.failures >= 2 || state.repeats >= 3) state.diagnostic = exec
   })
 
-  ctx.on('agent/turn-stopping', ({ agent, signal }) => {
+  if (atomic) ctx.on('agent/turn-stopping', ({ agent, signal }) => {
     const state = states.get(agent)
     if (!state?.plan.current || state.plan.current.diagnostic || state.warned || signal.aborted || agent.inbox.nextStep.length) return
     state.warned = true
@@ -296,7 +289,9 @@ export function apply(ctx, { strategy = 'auto', trace = false, local = false } =
       const state = states.get(exec.agent)
       if (!state?.calls.has(exec.token) || exec.parent) throw Error('Use a direct agent step to plan')
       state.proposal = state.plan.validate(steps, state.catalog)
-      return steps.length ? 'Planned ' + steps.length + ' actions. No workspace tool has run yet.' : 'Plan cleared.'
+      return steps.length ? 'Planned ' + steps.length + ' actions at depth ' + (state.plan.stack.length + 1)
+        + '. Use the listed tools in order or split the current action further. No workspace tool has run yet.'
+        : 'Plan cleared.'
     },
   }))
 }

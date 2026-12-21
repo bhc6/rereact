@@ -14,6 +14,7 @@
     ".": "./web.mjs",
     "./agent": "./agent.mjs",
     "./scheduler": "./plugin.mjs",
+    "./compose": "./compose.mjs",
     "./client": "./client.js",
     "./package.json": "./package.json"
   },
@@ -40,6 +41,7 @@
     "cli.mjs",
     "agent.mjs",
     "choices.mjs",
+    "compose.mjs",
     "compaction.mjs",
     "window.mjs",
     "local.mjs",

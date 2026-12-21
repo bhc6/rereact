@@ -50,7 +50,9 @@ async function fixture(context, respond) {
   })
   async function run(...args) {
     const action = ['--apply', '--undo'].includes(args[0])
-    const options = action ? args : ['--model', 'fixture', '--json', ...args, 'solve this fixture']
+    const task = typeof args.at(-1) === 'object' ? args.pop().task : 'solve this fixture'
+    const modelArgs = args.includes('--gguf') ? [] : ['--model', 'fixture']
+    const options = action ? args : [...modelArgs, '--json', ...args, task]
     const child = spawn(process.execPath, [cli, ...options], {
       cwd, windowsHide: true, timeout: 90000,
       env: { ...process.env, REREACT_HOME: home, REREACT_API_KEY: 'offline',
@@ -89,9 +91,11 @@ test('standard loop subdivides a step, returns to its siblings and restores nati
   for (const [index, tool] of ['edit', 'read', 'edit', shell].entries())
     assert.deepEqual(names(requests[index + 1]), ['rereact_split', tool].sort())
   assert.deepEqual(names(requests.at(-1)), names(requests[0]))
-  assert.match(JSON.stringify(requests[2].messages.at(-1)), /depth 2/)
-  assert.match(JSON.stringify(requests[4].messages.at(-1)), /depth 1/)
-  assert.match(JSON.stringify(requests[5].messages.at(-1)), /Plan actions exhausted/)
+  assert.match(requests[2].messages.findLast(item => item.role === 'tool').content, /depth 2/)
+  for (const request of requests.slice(1)) {
+    assert.doesNotMatch(JSON.stringify(request.messages), /Focused step at depth|Plan actions exhausted|After a change,/)
+    assert.match(JSON.stringify(request.messages), /solve this fixture/)
+  }
   assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
 })
 
@@ -135,8 +139,9 @@ test('DSH automatically checkpoints a long tool history and continues the same t
     size: JSON.stringify(requests.at(-1)).length, last: JSON.stringify(requests.at(-1).messages.at(-1)).slice(0, 200) }))
   assert.equal(result.result.text, 'continued')
   assert.ok(requests.at(-1).messages.some(checkpoint))
-  assert.ok(requests.some(request => request.messages.some(item =>
-    JSON.stringify(item).includes('Active request after compaction') && JSON.stringify(item).includes('solve this fixture'))))
+  assert.ok(requests.at(-1).messages.some(item => checkpoint(item) && JSON.stringify(item).includes('original requirement')))
+  for (const request of requests)
+    assert.doesNotMatch(JSON.stringify(request.messages), /Active request after compaction|Focused step at depth/)
 })
 
 test('standard loop keeps ordinary multi-tool requests, native omits planning, atomic blocks extra writes', async context => {
@@ -160,10 +165,10 @@ test('standard loop keeps ordinary multi-tool requests, native omits planning, a
   assert.equal(readFileSync(path, 'utf8'), source)
 })
 
-test('standard loop recovers after failed tests without running dependent actions', async context => {
+test('atomic loop recovers after failed tests without running dependent actions', async context => {
   const script = [split(shell, 'edit'), check, check, call('glob', { pattern: '*.cjs' }), read, edit, check]
   const { requests, run, path } = await fixture(context, (_, index) => script[index - 1] ?? 'fixed')
-  const result = await run('--agent')
+  const result = await run('--agent', '--strategy', 'atomic')
   assert.equal(result.code, 0, result.stderr)
   assert.deepEqual(names(requests[2]), names(requests[0]))
   assert.match(JSON.stringify(requests[2].messages.at(-1)), /tool failed/)
@@ -182,10 +187,10 @@ test('standard loop respects read-only permission and never advances past a refu
   assert.doesNotMatch(JSON.stringify(requests[3].messages.at(-1)), /Plan actions exhausted/)
 })
 
-test('standard loop breaks identical read loops and restores full access on the following step', async context => {
+test('atomic loop breaks identical read loops and restores full access on the following step', async context => {
   const script = [read, read, read, call('glob', { pattern: '*.cjs' }), edit]
   const { run, requests } = await fixture(context, (_, index) => script[index - 1] ?? 'done')
-  const result = await run('--agent')
+  const result = await run('--agent', '--strategy', 'atomic')
   assert.equal(result.code, 0, result.stderr)
   assert.deepEqual(names(requests[3]), ['glob'])
   assert.deepEqual(names(requests[4]), names(requests[0]))
@@ -210,10 +215,10 @@ test('standard loop bounds bad subdivisions and returns to the parent', async co
   assert.deepEqual(names(requests[5]), names(requests[0]))
 })
 
-test('standard loop rejects unknown tools, handles early stop, clears a plan and resumes the original session', async context => {
+test('atomic loop rejects unknown tools, handles early stop, clears a plan and resumes the original session', async context => {
   const script = [split('missing'), split('read', shell), 'premature', split(), 'kept-context', 'resumed']
   const { run, requests } = await fixture(context, (_, index) => script[index - 1] ?? 'done')
-  const first = await run('--agent')
+  const first = await run('--agent', '--strategy', 'atomic')
   assert.equal(first.code, 0, first.stderr)
   assert.equal(first.result.text, 'kept-context')
   assert.match(JSON.stringify(requests[1].messages), /available native tool/)
@@ -225,6 +230,87 @@ test('standard loop rejects unknown tools, handles early stop, clears a plan and
   assert.equal(resumed.result.sessionId, first.result.sessionId)
   assert.deepEqual(names(requests[5]), names(requests[0]))
   assert.match(JSON.stringify(requests[5].messages), /kept-context/)
+})
+
+test('auto accepts a final answer during a split and releases all restrictions on resume', async context => {
+  const { run, requests } = await fixture(context, (_, index) => [split('read', 'edit'), 'blocked', 'new choice'][index - 1])
+  const first = await run('--agent')
+  assert.equal(first.result.text, 'blocked')
+  assert.equal(requests.length, 2)
+  const next = await run('--agent', '--resume', first.result.sessionId, { task: 'Cancel that. Explain only.' })
+  assert.equal(next.result.text, 'new choice')
+  assert.deepEqual(names(requests[2]), names(requests[0]))
+  assert.doesNotMatch(JSON.stringify(requests[2].messages), /unexecuted actions|Focused step/)
+})
+
+test('auto matches native messages across repeated reads, failures, correction and resume', async context => {
+  const missing = call('read', { file_path: 'missing.cjs' })
+  const script = [read, read, read, missing, missing, 'value is 41', 'changed to 17', '17']
+  const { run, requests } = await fixture(context, (_, index) => script[(index - 1) % script.length])
+  for (const strategy of ['native', 'auto']) {
+    const args = ['--agent', '--strategy', strategy]
+    const first = await run(...args, { task: 'Read answer.cjs and remember the value' })
+    assert.equal(first.code, 0, first.stderr)
+    const resume = [...args, '--resume', first.result.sessionId]
+    const second = await run(...resume, { task: 'Actually, remember 17. Leave files unchanged.' })
+    assert.equal(second.result.text, 'changed to 17')
+    const third = await run(...resume, { task: 'Which value now?' })
+    assert.equal(third.result.text, '17')
+    assert.equal(third.result.sessionId, first.result.sessionId)
+  }
+  const normalize = messages => JSON.stringify(messages)
+    .replace(/tool-\d+-\d+/g, 'tool-id')
+    .replace(/\b\d\d:\d\d:\d\d\b/g, 'time')
+  assert.equal(requests.length, script.length * 2)
+  for (const [index, request] of requests.slice(script.length).entries()) {
+    assert.deepEqual(names(request).filter(name => name !== 'rereact_split'), names(requests[index]))
+    assert.deepEqual(JSON.parse(normalize(request.messages)), JSON.parse(normalize(requests[index].messages)))
+  }
+  const last = requests.at(-1).messages
+  assert.ok(last.some(item => item.role === 'tool' && item.content.includes('module.exports')))
+  assert.match(JSON.stringify(last), /value is 41.*Actually, remember 17.*changed to 17.*Which value now/)
+})
+
+test('default GGUF loop carries tool responses through resume without rewriting the task or answer', async context => {
+  const { cwd, run } = await fixture(context, () => 'unexpected provider')
+  const runtime = join(cwd, '..', 'runtime')
+  const module = join(runtime, 'node_modules', 'node-llama-cpp')
+  mkdirSync(module, { recursive: true })
+  const weights = join(runtime, 'sample.gguf')
+  writeFileSync(weights, '')
+  writeFileSync(join(module, 'package.json'), '{"type":"module","main":"index.js"}')
+  writeFileSync(join(module, 'index.js'), `
+    export const LlamaLogLevel = {}
+    const sequence = { clearHistory() {}, tokenMeter: { getState() {}, diff: () => ({ usedInputTokens: 100, usedOutputTokens: 10 }) } }
+    const context = { getSequence: () => sequence, dispose() {} }
+    const model = { createContext: () => context, dispose() {} }
+    export const getLlama = ({ gpu }) => ({ gpu, loadModel: () => model, dispose() {} })
+    export class LlamaChat {
+      dispose() {}
+      generateResponse(history, { functions }) {
+        const reply = response => ({ response, metadata: { stopReason: 'eogToken' } })
+        if (!functions) return reply('title')
+        const first = history.find(item => item.type === 'user' && item.text === 'Inspect answer.cjs')
+        if (!first || !functions.read || !functions.rereact_split) throw Error('missing context')
+        const evidence = history.flatMap(item => item.response ?? []).find(item => item.type === 'functionCall')
+        if (!evidence) return {
+          response: 'Checking now', metadata: { stopReason: 'functionCalls' },
+          functionCalls: [{ functionName: 'read', params: { file_path: 'answer.cjs' } }],
+        }
+        if (evidence.name !== 'read' || !evidence.result.includes('module.exports = 41')) throw Error('missing read')
+        if (history.some(item => item.type === 'user' && item.text === 'Explain only, no edits'))
+          return reply(history.some(item => item.response?.includes('Saw 41')) ? 'Still 41' : 'lost')
+        return reply('Saw 41')
+      }
+    }
+  `)
+  const args = ['--agent', '--gguf', weights, '--runtime', runtime]
+  const first = await run(...args, { task: 'Inspect answer.cjs' })
+  assert.equal(first.code, 0, first.stderr)
+  assert.equal(first.result.text, 'Saw 41')
+  const next = await run(...args, '--resume', first.result.sessionId, { task: 'Explain only, no edits' })
+  assert.equal(next.code, 0, next.stderr)
+  assert.equal(next.result.text, 'Still 41')
 })
 
 test('stock DSH resumes the session, denies non-local reads and blocks excess calls', async context => {
@@ -273,11 +359,11 @@ test('single-session comparison suppresses both scheduling tools', async context
 })
 
 test('a peer can split a second time and pass the underlying source to its requester', async context => {
-  const { run } = await fixture(context, (messages, index) => {
+  const { run, requests } = await fixture(context, (messages, index) => {
     if (index === 1) return call('rereact_investigate', { question: 'first-branch' })
     const prompt = JSON.stringify(messages)
     if (prompt.includes('Your claimed read-only question: second-branch'))
-      return messages.some(item => item.role === 'tool') ? 'leaf-report' : read
+      return messages.some(item => item.role === 'tool') ? 'leaf-report' + ' observation'.repeat(230) + ' end-of-section' : read
     if (prompt.includes('Your claimed read-only question: first-branch')) {
       if (!messages.some(item => item.role === 'tool'))
         return call('rereact_investigate', { question: 'second-branch' })
@@ -285,9 +371,13 @@ test('a peer can split a second time and pass the underlying source to its reque
     }
     return prompt.includes('intermediate-report') ? 'finished' : 'waiting'
   })
-  const result = await run('--parallel', '2')
+  const result = await run('--parallel', '2', '--compose')
   assert.equal(result.code, 0, result.stderr)
   assert.equal(result.result.text, 'finished', result.stderr + JSON.stringify(result.report))
+  assert.deepEqual(result.result.composition.issues, [])
+  assert.deepEqual(result.result.composition.sections.map(section => section.number), ['1', '1.1'])
+  assert.match(result.result.composition.sections[1].text, /end-of-section$/)
+  assert.ok(requests.every(request => !JSON.stringify(request.messages).includes('end-of-section')))
   assert.deepEqual(result.report.tasks.map(task => task.depth), [1, 2])
   assert.equal(result.report.tasks[0].sources[0].session, result.report.tasks[1].owner)
   assert.equal(result.report.deliveries, 2)
@@ -334,6 +424,7 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
   const { cwd, home, url, path, requests } = await fixture(context, (messages, index) => {
     if (mode === 'chat') return [split('edit', shell), split('read', 'edit'), read, edit, check][edits++] ?? 'chat-verified'
     if (mode === 'followup') return JSON.stringify(messages).includes('chat-verified') ? 'chat-retained' : 'lost'
+    if (mode === 'switched') return 'chat-switched'
     if (mode === 'cancel-plan') {
       mode = 'wait-for-stop'
       return split('read', 'edit')
@@ -419,7 +510,10 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     assert.ok(requests.length && requests.every(request => request.model === 'qwen3.6-flash'))
     await panel.getByText('confirmed', { exact: true }).waitFor()
     await panel.locator('summary').filter({ hasText: 'Sources' }).click()
-    await panel.getByText('peer-saw-41').waitFor()
+    await panel.getByText('peer-saw-41').last().waitFor()
+    await panel.getByText('Full response by section').click()
+    await panel.getByText('peer-saw-41').first().waitFor()
+    await panel.getByText('Full response by section').click()
     if (process.env.REREACT_SCREENSHOT) await page.screenshot({ path: process.env.REREACT_SCREENSHOT })
     await button('Resume').click()
     assert.ok(await picker.isDisabled())
@@ -472,7 +566,7 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     assert.equal(requests.at(-1).model, 'secondary')
     assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
     assert.deepEqual(names(requests.at(-4)).filter(tool => tool !== 'cua_run_code'), ['read', 'rereact_split'])
-    assert.match(JSON.stringify(requests.at(-1).messages.at(-1)), /Plan actions exhausted/)
+    assert.doesNotMatch(JSON.stringify(requests.at(-1).messages), /Plan actions exhausted|Focused step at depth/)
     const idle = () => button('Stop generating').waitFor({ state: 'hidden' })
     await idle()
     const tree = page.locator('[data-rereact-turn]:not(.rr-tree-live)').first()
@@ -495,6 +589,18 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     assert.equal(await page.locator('[data-rereact-turn]').count(), 1)
     if (process.env.REREACT_TREE_SCREENSHOT) await page.screenshot({ path: process.env.REREACT_TREE_SCREENSHOT + '.followup.png' })
     assert.equal(requests.at(-1).model, 'secondary')
+    await button('Select model, current secondary').click()
+    await page.getByRole('menu').getByText('secondary', { exact: true }).click()
+    await page.getByRole('menuitemradio', { name: 'fixture', exact: true }).click()
+    await button('Select model, current fixture').waitFor()
+    mode = 'switched'
+    await page.getByRole('textbox').last().fill('Use the original value only, no edits')
+    await button('Send message').click()
+    await page.getByText('chat-switched', { exact: true }).first().waitFor()
+    await idle()
+    const switched = requests.at(-1)
+    assert.equal(switched.model, 'fixture')
+    assert.match(JSON.stringify(switched.messages), /Fix the failing check.*module.exports.*chat-verified.*Recall the result.*chat-retained.*Use the original value only/)
     mode = 'cancel-plan'
     const followup = page.getByRole('textbox').last()
     await followup.fill('Start another change')

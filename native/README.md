@@ -56,15 +56,43 @@ For a local GGUF model, install a trusted node-llama-cpp runtime beside the mode
     node cli.mjs --cwd ../project --gguf ../local-llm/Qwen3-0.6B-Q8_0.gguf \
       --runtime ../local-llm --agent --strategy native "Fix the failing tests"
 
-Local auto and atomic sessions enable the guided action menu by default. Ordinary questions use the conversation directly. For small repairs the model can select a file it has read, propose a change, run a documented check and revise its work. Other actions use the tools DSH exposes for that step, including project-specific tools. DSH evaluates the actual arguments and permissions. The `--guided` flag makes that choice explicit. Native uses the stock DSH loop with the same GGUF adapter. This adapter generates one action per request. It does not provide vision or simultaneous GPU decoding.
+All three strategies use the same local chat backend by default. The backend passes DSH messages and tool schemas to `node-llama-cpp` as structured history. It pairs each tool result with its call ID, including batches. DSH owns execution, approvals, history, and compaction. The local backend supports text and one GPU sequence. Model quality still determines which tools it chooses.
+
+Use `--guided` with `auto` or `atomic` to opt into the experimental small-file workflow. It may select a subset of tools and evidence, rewrite the task for a step, or replace the final answer with an evidence report. Leave it off for ordinary conversation.
 
 ### Long local sessions
 
 The standard chat and `--agent` have no ReReAct cap on total requests, edits or plans. A check may lead to further actions. Repeated identical results across three cycles of up to eight actions, or the same failed check three times, stop the guided loop with an incomplete report. A new instruction can restart work. Approval refusals end the attempted operation. Completed writes remain in place.
 
-Local inference uses a 32,768-token window, one GPU sequence, a queue of up to eight active and waiting requests, and a 120-second timeout per request. The loopback endpoint uses a generated bearer token. The adapter reserves room for the answer, meters input using the model tokenizer and groups tool calls with their results. A focused coding step can use a smaller view with the system instructions, the current goal, project evidence and recent diagnostics. A shortened result is marked. Read the source again to verify omitted details. If mandatory instructions and the current task alone exceed capacity, shorten the request.
+Local inference uses a 32,768-token window, one GPU sequence, a queue of up to eight active and waiting requests, and a 120-second timeout per request. The loopback endpoint uses a generated bearer token. If the rendered history exceeds the window, the backend reports context overflow to DSH. Only `--guided` can construct a shorter view for a coding step.
 
 DSH retains the session and owns automatic compaction and `/compact`. The launcher assigns a 4,096-token headroom to its 32K and 64K gateway routes so compaction has a usable threshold. Checkpoints summarize history and can lose details. Re-read evidence before editing. A summary cannot authorize a tool call. The independent review dialog has separate budgets.
+
+## Use a local model from another client
+
+Set `REREACT_SERVE_KEY` to a private random bearer token of at least 16 printable ASCII characters. Keep it outside the workspace. Start the loopback server in a separate terminal.
+
+```sh
+node cli.mjs --serve --port 18850 --gguf ../local-llm/Qwen3-0.6B-Q8_0.gguf --runtime ../local-llm
+```
+
+Use `http://127.0.0.1:18850/v1` as the base URL. Authenticated clients can call `GET /models` and `POST /chat/completions`. The server supports JSON or buffered SSE, text, and one completion at temperature zero. It does not implement the Responses API, image inputs, token-by-token streaming, or arbitrary sampling controls. Each process loads a model and one GPU sequence. For a small GPU, point DSH and other clients at this single process instead of also starting DSH with `--gguf`.
+
+- `rereact-local` preserves the native chat history and accepts function declarations with automatic selection or `tool_choice: "none"`. The client handles permissions, execution and all later turns. A model endpoint alone cannot install the ReReAct scheduler in a host.
+- `rereact-sections` accepts one shared instruction followed by 2–16 independent text blocks in the **last user message**. It retains previous messages for every call. No tools are allowed. Each call must fit within the native context window and has at most 768 output tokens. A supplied output limit applies across the calls. A truncated section stops generation with `finish_reason: "length"`. One overall request has a 120-second deadline.
+
+```json
+{
+  "model": "rereact-sections",
+  "messages": [{"role": "user", "content": [
+    {"type": "text", "text": "Extract the date and event from this record."},
+    {"type": "text", "text": "May 3. A test failed."},
+    {"type": "text", "text": "May 4. A repair passed."}
+  ]}]
+}
+```
+
+The client supplies the boundaries. The runtime concatenates the responses in order. Use this for independent records or sections. Cross-section reasoning, reconciliation of conflicting claims and general equivalence to a larger model remain unproven. The combined text can exceed the next turn's window. Let the client manage its history.
 
 ## Standard coding
 
@@ -83,13 +111,17 @@ node cli.mjs --cwd ../project --agent --resume SESSION_ID "Check for regressions
 node cli.mjs --cwd ../project --web --strategy native
 ```
 
-- `auto` keeps ordinary batches. The model can call `rereact_split` with ordered goals and tool names. Each next action can expand recursively. A completed branch returns to its siblings. A failed action discards dependent steps. Two consecutive failed calls or three repeated identical results can focus one diagnostic step, at most twice per turn. No diagnostic executes without a model call.
-- `atomic` allows one direct tool call per model step, even outside a plan. A shell command or composite tool can still do multiple things. `native` omits the extension from standard chat and the headless loop. The Web review panel stays available.
+- `auto` keeps ordinary batches and passes the DSH message list through unchanged, including tool failures and repeated reads. A `rereact_split` call starts a plan of ordered goals and tool names. Each next action can expand recursively. A completed branch returns to its siblings. A failed action discards dependent steps. The model may finish early. The tree records unfinished steps.
+- `atomic` opts into one direct tool call per model step, planning reminders and up to two diagnostic steps per turn on repeated failures or identical results. A shell command or composite tool can still do multiple things. `native` omits the extension from standard chat and the headless loop. The Web review panel stays available.
 - The planning tool accepts up to eight steps per split and six levels. Completed branches free space for more plans. Empty steps clear a plan. Normal coding relies on DSH limits. DSH retains approvals and sandboxing. A successful tool response does not establish correctness.
-- The local small-file workflow builds replacements from complete reads. After a command, prior documentation can guide diagnosis, but the model must read the target again for another guided replacement. Native tools remain subject to their own validation. Review the diff and test coverage, especially with sub-billion-parameter models.
+- The optional `--guided` small-file workflow builds replacements from complete reads. After running a command, the model must read the target again for another guided replacement. Review the diff and test coverage, especially with sub-billion-parameter models.
 - Headless defaults to `workspace-write` and `ask`. Operations requiring an unavailable approval channel may fail. Use Web for interactive approval. With `--agent --json`, stdout is DSH JSON Lines, including a final event with a session ID. Resume within the same interface, directory and state home. Only the conversation persists across turns. In-memory plans expire on turn end or cancellation.
 
 ## Reviewed runs
+
+For a read-only review, add `--compose` to include the complete responses of delivered investigations in branch order. With `--json`, these are in `composition.sections`. The original host answer stays in `text`. Web offers **Full response by section** on completed read-only reviews. This needs at least one completed investigation. The run report in the private state directory retains full branch responses. Keep it private.
+
+The dependency-free `rereact-dsh-native/compose` export accepts sections with a stable ID, parent ID, title, text, admission status and versioned sources. `composeAnswer(parts, isCurrent)` checks delivery and source versions and reports missing or conflicting branches in `issues`. `renderAnswer(result)` renders plain text. These checks establish source identity and delivery only. A model can still misunderstand the source.
 
 ```sh
 node cli.mjs --cwd ../project "Explain the entry points"

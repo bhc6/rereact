@@ -59,10 +59,7 @@ export function observe(messages) {
       if (text.startsWith('A tool failed.') || text.startsWith('A tool could not run.')) {
         if (last) last.failed = true
       }
-      if (text.startsWith('Active request after compaction (do not replay actions):\n')) {
-        if (!task) task = text.slice(text.indexOf('\n') + 1)
-        continue
-      }
+      if (text.startsWith('Active request after compaction (do not replay actions):\n')) continue
       if (guidance(text)) continue
       const resume = resumeRequest.test(text)
       task = checkpoint(message) ? '' : resume && task ? task + '\n' + text : text
