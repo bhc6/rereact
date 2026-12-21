@@ -173,6 +173,25 @@ class LongBenchDomain(LongMemDomain):
 
     name = "longbench"
 
+    @staticmethod
+    def grounded_passages(source: str, quotes: list[str]) -> list[str]:
+        """Keep independent verbatim spans in source order with whitespace normalized."""
+        text = " ".join(source.split())
+        spans = {}
+        for quote in quotes:
+            if not isinstance(quote, str):
+                continue
+            span = " ".join(quote.split())
+            if span and (offset := text.find(span)) >= 0:
+                spans[span] = offset
+        return sorted(spans, key=spans.__getitem__)
+
+    def _validated_quotes(self, rendered: str, quotes: list) -> list:
+        kept = self.grounded_passages(rendered, quotes)
+        if quotes and not kept:
+            raise ProviderError("No proposed passage could be located in the excerpt")
+        return kept
+
     def _opts(self, state: LongBenchState) -> dict[str, str]:
         c = state.choices
         return {key.lower(): str(c.get(key, "")) for key in ("A", "B", "C", "D")}

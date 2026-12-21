@@ -197,14 +197,30 @@ def _history(rec: dict, budget_chars: int | None) -> tuple[str, int]:
 
 
 def _baseline(provider, rec: dict, budget_chars: int | None) -> tuple[str, int]:
-    """Return the response and the number of history content characters supplied."""
+    """Return the response and the number of history content characters supplied.
+
+    **The question is repeated after the history, and that is load-bearing.**
+    With the question only at the top, 490,000 characters of chat separate it
+    from the point of generation, and the model answers a different question
+    entirely -- asked for a 5K race time it returned restaurant
+    recommendations. Measured on four questions: question-first scored 0/4,
+    question-last 1/4, both 1/4.
+
+    Putting it last is also what the official LongBench v2 prompt does. A
+    baseline is only worth reporting if it has been given its best shot, and
+    prompt layout is part of that.
+    """
     history, included = _history(rec, budget_chars)
     order = " (most recent first)" if budget_chars is not None else ""
+    ask = (
+        f"QUESTION: {rec['question']}\n"
+        f"(The question is being asked on {rec.get('question_date', '')}.)"
+    )
     prompt = (
         "Answer the question using the chat history below.\n\n"
-        f"QUESTION: {rec['question']}\n"
-        f"(The question is being asked on {rec.get('question_date', '')}.)\n\n"
+        f"{ask}\n\n"
         f"HISTORY{order}:\n{history}\n\n"
+        f"{ask}\n\n"
         "If the history does not contain the answer, say so. "
         'Reply with JSON only: {"answer": "<short answer>"}'
     )

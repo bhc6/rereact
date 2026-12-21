@@ -1,7 +1,24 @@
 {
   "name": "rereact-dsh-native",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0-rc.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bhc6/rereact.git",
+    "directory": "native"
+  },
+  "publishConfig": { "access": "public", "tag": "next" },
+  "exports": {
+    ".": "./web.mjs",
+    "./scheduler": "./plugin.mjs",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": ["@deepseek-ai/dsh-client-ui-session-panel", "@deepseek-ai/dsh-client-ui-renderer"]
+    }
+  },
   "description": "ReReAct scheduling for the official DeepSeek Harness loop",
   "license": "Apache-2.0",
   "type": "module",
@@ -12,7 +29,14 @@
     "rereact-dsh": "./cli.mjs"
   },
   "files": [
-    "*.mjs",
+    "cli.mjs",
+    "web.mjs",
+    "client.js",
+    "plugin.mjs",
+    "policy.mjs",
+    "workspace.mjs",
+    "run.mjs",
+    "LICENSE",
     "README.md"
   ],
   "scripts": {

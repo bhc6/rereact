@@ -19,7 +19,12 @@ export function apply(ctx, config = {}) {
     schema: 1, calls: 0, peak: 0, tokens: 0, cached: 0, deliveries: 0, stale: 0,
     checks: [], tasks: [], edits: [], receipts: [], rejected: 0, status: 'unverified',
   }
-  const persist = () => { if (config.report) save(config.report, state) }
+  const persist = () => {
+    if (config.report) save(config.report, {
+      ...state, limit: budget.limit, parallel: budget.parallel, active: budget.active,
+      queued: budget.queue.length, updated: Date.now(),
+    })
+  }
   const budget = new Budget(config, state, persist)
   const members = new Map()
   const active = new Set()
@@ -130,6 +135,7 @@ export function apply(ctx, config = {}) {
       for (const ref of refs.values()) {
         if (ref.sources.some(item => item.path === path)) {
           refs.delete(ref.id)
+          tasks.get(ref.id).expired = true
           state.stale++
           owner.inject(message('Discard ' + ref.id + ' and its conclusions. ' + path + ' was edited.'))
         }
@@ -235,7 +241,7 @@ export function apply(ctx, config = {}) {
       const updated = await ctx.agentTeams.updateTask(owner, {
         action: 'complete', taskId: task.id, expectedRevision: task.revision,
       }, signal)
-      Object.assign(task, { status: 'completed', revision: updated.revision, sources })
+      Object.assign(task, { status: 'completed', revision: updated.revision, sources, summary: ref.summary })
       refs.set(task.id, ref)
       history.passed++
       for (const id of task.subscribers) {
@@ -321,7 +327,15 @@ export function apply(ctx, config = {}) {
       if (!task.subscribers.includes(agent.id)) task.subscribers.push(agent.id)
       if (['pending', 'claimed'].includes(task.status)) return 'Subscribed ' + id
       const ref = refs.get(id)
-      if (!ref || !current(ref)) throw Error('Unavailable or expired evidence')
+      if (!ref || !current(ref)) {
+        if (ref) {
+          refs.delete(id)
+          task.expired = true
+          state.stale++
+          persist()
+        }
+        throw Error('Unavailable or expired evidence')
+      }
       for (const source of ref.sources) members.get(agent.id).sources.set(source.path, source)
       return JSON.stringify({ inference: ref.text, sources: ref.sources })
     },

@@ -484,15 +484,19 @@ class LongMemDomain(BaseDomain):
         turns = self._turns(node, state)
         return self._session_prompt(state, session.render(turns)), session.turns if turns else None
 
+    def _validated_quotes(self, rendered: str, quotes: list) -> list:
+        return quotes
+
     def execute_session(
         self, node: TaskNode, env: EnvState, executor: Provider, context: Any
     ) -> NodeResult:
         state = _state(env)
         session = self._session(node, state)
         turns = self._turns(node, state)
+        rendered = session.render(turns)
         data = self._ask(
             executor,
-            self._session_prompt(state, session.render(turns)),
+            self._session_prompt(state, rendered),
             tokens=400,
         )
         quotes = data.get("quotes")
@@ -502,7 +506,7 @@ class LongMemDomain(BaseDomain):
             raise ProviderError("expected a list of quotes")
         found = [
             {"date": session.date, "quote": str(q).strip()}
-            for q in quotes
+            for q in self._validated_quotes(rendered, quotes)
             if str(q).strip()
         ]
         return self.leaf(
