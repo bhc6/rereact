@@ -224,6 +224,12 @@ window.__ModuleLoader__.load({
           button(label('Refresh', '刷新'), () => refresh(), posting)),
         error && el('div', { role: 'alert' }, error),
         !state && !error && muted(label('Connecting…', '正在连接…')),
+        state && el('div', { className: 'rr-stack' },
+          el('strong', null, label('Standard chat', '普通对话'), ' · ', state.strategy),
+          muted(full ? label('Use New session to code with DSH workspace permissions. This form runs a separate review in the launcher workspace.',
+            '新建会话即可按 DSH 工作区权限编程。下方表单用于单独复核启动目录中的任务。')
+            : label('Chat uses DSH permissions. The review settings below only apply to this form.',
+              '聊天按 DSH 权限运行。下方复核设置仅适用于此表单。'))),
         state && el(Composer, { state, resume, reset: () => setResume(), act, locked, full }),
         state && full && !current && el('div', { className: 'rr-stage' },
           el('div', null, el('strong', null, label('Request budget', '请求预算')),

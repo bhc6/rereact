@@ -28,17 +28,17 @@ async function fixture(context, respond) {
     let data = ''
     for await (const chunk of req) data += chunk
     const body = JSON.parse(data)
-    const index = requests.push(body)
-    const result = await respond(body.messages, index)
+    const index = body.tools ? requests.push(body) : 0
+    const result = index ? await respond(body.messages, index, body) : 'Fixture session'
     const tool = typeof result !== 'string'
     res.writeHead(200, { 'Content-Type': 'text/event-stream' })
     const send = choice => res.write('data: ' + JSON.stringify({
       id: 'chatcmpl-' + index, model: 'fixture', object: 'chat.completion.chunk',
       created: 1, choices: [{ index: 0, ...choice }],
     }) + '\n\n')
-    send({ delta: { role: 'assistant', ...(tool ? { tool_calls: [{
-      index: 0, id: 'tool-' + index, type: 'function', function: result,
-    }] } : { content: result }) }, finish_reason: null })
+    send({ delta: { role: 'assistant', ...(tool ? { tool_calls: [result].flat().map((item, offset) => ({
+      index: offset, id: 'tool-' + index + '-' + offset, type: 'function', function: item,
+    })) } : { content: result }) }, finish_reason: null })
     send({ delta: {}, finish_reason: tool ? 'tool_calls' : 'stop' })
     res.end('data: [DONE]\n\n')
   })
@@ -62,10 +62,125 @@ async function fixture(context, respond) {
     const code = await new Promise(resolve => child.once('close', resolve))
     const id = /ReReAct run ([a-f0-9-]+)/.exec(stderr)?.[1]
     const report = id ? JSON.parse(readFileSync(join(home, id, 'report.json'), 'utf8')) : undefined
+    if (args.includes('--agent')) {
+      const events = stdout.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line))
+      return { code, stderr, events, result: events.find(event => event.type === 'final') }
+    }
     return { code, stderr, report, result: !code && !action ? JSON.parse(stdout) : undefined }
   }
   return { requests, run, path, cwd, home, url: 'http://127.0.0.1:' + server.address().port + '/v1' }
 }
+
+const shell = process.platform === 'win32' ? 'pwsh' : 'bash'
+const check = call(shell, { command: 'node check.cjs', description: 'Check the answer' })
+const edit = call('edit', { file_path: 'answer.cjs', old_string: '41', new_string: '42' })
+const split = (...tools) => call('rereact_split', { steps: tools.map(tool => ({ goal: 'Use ' + tool, tool })) })
+const names = request => request.tools.map(tool => tool.function.name).sort()
+
+test('standard loop subdivides a step, returns to its siblings and restores native tools', async context => {
+  const script = [split('edit', shell), split('read', 'edit'), read, edit, check]
+  const { requests, run, path } = await fixture(context, (_, index) => script[index - 1] ?? 'finished')
+  const result = await run('--agent')
+  assert.doesNotMatch(result.stderr, /did not activate/)
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(result.result.text, 'finished')
+  assert.equal(requests.length, 6)
+  for (const [index, tool] of ['edit', 'read', 'edit', shell].entries())
+    assert.deepEqual(names(requests[index + 1]), ['rereact_split', tool].sort())
+  assert.deepEqual(names(requests.at(-1)), names(requests[0]))
+  assert.match(JSON.stringify(requests[2].messages.at(-1)), /depth 2/)
+  assert.match(JSON.stringify(requests[4].messages.at(-1)), /depth 1/)
+  assert.match(JSON.stringify(requests[5].messages.at(-1)), /Plan actions exhausted/)
+  assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
+})
+
+test('standard loop keeps ordinary multi-tool requests, native omits planning, atomic blocks extra writes', async context => {
+  const { run, requests, path } = await fixture(context, (_, index) => {
+    if (index === 1 || index === 3) return [read, call('read', { file_path: 'check.cjs' })]
+    if (index === 5) return [read, edit]
+    return 'done'
+  })
+  for (const strategy of ['native', 'auto', 'atomic']) {
+    const result = await run('--agent', '--strategy', strategy)
+    assert.equal(result.code, 0, result.stderr)
+  }
+  assert.deepEqual(names(requests[0]), names(requests[2]).filter(tool => tool !== 'rereact_split'))
+  for (const index of [1, 3]) {
+    const output = requests[index].messages.filter(message => message.role === 'tool')
+    assert.equal(output.length, 2)
+    assert.match(output[0].content, /module.exports/)
+    assert.match(output[1].content, /process.exit/)
+  }
+  assert.match(JSON.stringify(requests[5].messages), /This extra call did not run/)
+  assert.equal(readFileSync(path, 'utf8'), source)
+})
+
+test('standard loop recovers after failed tests without running dependent actions', async context => {
+  const script = [split(shell, 'edit'), check, check, call('glob', { pattern: '*.cjs' }), read, edit, check]
+  const { requests, run, path } = await fixture(context, (_, index) => script[index - 1] ?? 'fixed')
+  const result = await run('--agent')
+  assert.equal(result.code, 0, result.stderr)
+  assert.deepEqual(names(requests[2]), names(requests[0]))
+  assert.match(JSON.stringify(requests[2].messages.at(-1)), /tool failed/)
+  assert.deepEqual(names(requests[3]), ['glob'])
+  assert.deepEqual(names(requests[4]), names(requests[0]))
+  assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
+})
+
+test('standard loop respects read-only permission and never advances past a refused edit', async context => {
+  const script = [split('read', 'edit', shell), read, edit]
+  const { run, path, requests } = await fixture(context, (_, index) => script[index - 1] ?? 'blocked')
+  const result = await run('--agent', '--permission-mode', 'read-only')
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(readFileSync(path, 'utf8'), source)
+  assert.deepEqual(names(requests[3]), names(requests[0]))
+  assert.doesNotMatch(JSON.stringify(requests[3].messages.at(-1)), /Plan actions exhausted/)
+})
+
+test('standard loop breaks identical read loops and restores full access on the following step', async context => {
+  const script = [read, read, read, call('glob', { pattern: '*.cjs' }), edit]
+  const { run, requests } = await fixture(context, (_, index) => script[index - 1] ?? 'done')
+  const result = await run('--agent')
+  assert.equal(result.code, 0, result.stderr)
+  assert.deepEqual(names(requests[3]), ['glob'])
+  assert.deepEqual(names(requests[4]), names(requests[0]))
+  assert.match(JSON.stringify(requests[5].messages.at(-1)), /independent boundary case/)
+})
+
+test('standard loop adds no steering message to successful ordinary edits', async context => {
+  const { run, requests } = await fixture(context, (_, index) => [read, edit][index - 1] ?? 'done')
+  const result = await run('--agent')
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(requests[2].messages.at(-1).role, 'tool')
+  assert.match(requests[2].messages.at(-1).content, /updated successfully/)
+})
+
+test('standard loop bounds bad subdivisions and returns to the parent', async context => {
+  const script = [split('read', 'edit'), split('missing'), split('missing'), read, edit]
+  const { run, requests } = await fixture(context, (_, index) => script[index - 1] ?? 'done')
+  const result = await run('--agent')
+  assert.equal(result.code, 0, result.stderr)
+  assert.deepEqual(names(requests[3]), ['read'])
+  assert.deepEqual(names(requests[4]), ['edit', 'rereact_split'])
+  assert.deepEqual(names(requests[5]), names(requests[0]))
+})
+
+test('standard loop rejects unknown tools, handles early stop, clears a plan and resumes the original session', async context => {
+  const script = [split('missing'), split('read', shell), 'premature', split(), 'kept-context', 'resumed']
+  const { run, requests } = await fixture(context, (_, index) => script[index - 1] ?? 'done')
+  const first = await run('--agent')
+  assert.equal(first.code, 0, first.stderr)
+  assert.equal(first.result.text, 'kept-context')
+  assert.match(JSON.stringify(requests[1].messages), /available native tool/)
+  assert.match(JSON.stringify(requests[3].messages), /unexecuted actions/)
+  assert.deepEqual(names(requests[3]), ['read', 'rereact_split'])
+  assert.deepEqual(names(requests[4]), names(requests[0]))
+  const resumed = await run('--agent', '--resume', first.result.sessionId)
+  assert.equal(resumed.code, 0, resumed.stderr)
+  assert.equal(resumed.result.sessionId, first.result.sessionId)
+  assert.deepEqual(names(requests[5]), names(requests[0]))
+  assert.match(JSON.stringify(requests[5].messages), /kept-context/)
+})
 
 test('stock DSH resumes the session, denies non-local reads and blocks excess calls', async context => {
   const { requests, run } = await fixture(context, (messages, index) => {
@@ -167,9 +282,22 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
   const { chromium } = await import('playwright-core')
   const pending = Promise.withResolvers()
   const started = Promise.withResolvers()
+  const nativePending = Promise.withResolvers()
+  const nativeStarted = Promise.withResolvers()
   let mode = 'investigate'
   let edits = 0
-  const { cwd, home, url, path } = await fixture(context, (messages, index) => {
+  const { cwd, home, url, path, requests } = await fixture(context, (messages, index) => {
+    if (mode === 'chat') return [split('read', 'edit', shell), read, edit, check][edits++] ?? 'chat-verified'
+    if (mode === 'followup') return JSON.stringify(messages).includes('chat-verified') ? 'chat-retained' : 'lost'
+    if (mode === 'cancel-plan') {
+      mode = 'wait-for-stop'
+      return split('read', 'edit')
+    }
+    if (mode === 'wait-for-stop') {
+      nativeStarted.resolve()
+      return nativePending.promise
+    }
+    if (mode === 'after-stop') return 'chat-reset'
     if (mode === 'pause') {
       started.resolve()
       return pending.promise
@@ -213,7 +341,8 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     await page.goto(address).catch(() => { throw Error('Unable to open DSH Web') })
     const button = name => page.getByRole('button', { name, exact: true })
     await button('Continue').click()
-    await button('Close').click()
+    await button('Select model, current fixture').waitFor()
+    assert.match(await button('Choose workspace').innerText(), /repo/)
     await button('ReReAct').click()
     const panel = page.locator('[data-rereact]')
     const state = value => panel.getByRole('status').locator('[data-phase="' + value + '"]').waitFor()
@@ -262,9 +391,40 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     await panel.getByRole('combobox').selectOption({ index: 3 })
     await state('read-only')
     assert.ok(await panel.evaluate(node => node.scrollWidth <= node.clientWidth))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await button('New session').first().click()
+    mode = 'chat'
+    edits = 0
+    const composer = page.getByRole('textbox', { name: /Describe what you want/ })
+    await composer.fill('Fix the failing check')
+    await button('Send message').click()
+    await page.getByText('chat-verified', { exact: true }).first().waitFor()
+    assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
+    assert.deepEqual(names(requests.at(-4)).filter(tool => tool !== 'cua_run_code'), ['read', 'rereact_split'])
+    assert.match(JSON.stringify(requests.at(-1).messages.at(-1)), /Plan actions exhausted/)
+    await page.reload()
+    mode = 'followup'
+    await page.getByText('chat-verified', { exact: true }).first().waitFor()
+    await page.getByRole('textbox').last().fill('Recall the result')
+    await button('Send message').click()
+    await page.getByText('chat-retained', { exact: true }).first().waitFor()
+    mode = 'cancel-plan'
+    const followup = page.getByRole('textbox').last()
+    await followup.fill('Start another change')
+    await button('Send message').click()
+    await nativeStarted.promise
+    assert.ok(!names(requests.at(-1)).includes('edit'))
+    await page.getByRole('button', { name: /^Stop/i }).first().click()
+    nativePending.resolve('late')
+    mode = 'after-stop'
+    await followup.fill('Check the session after cancellation')
+    await button('Send message').click()
+    await page.getByText('chat-reset', { exact: true }).first().waitFor()
+    assert.ok(names(requests.at(-1)).includes('edit'))
     assert.deepEqual(errors, [])
   } finally {
     pending.resolve('late')
+    nativePending.resolve('late')
     await browser?.close()
     stop(child)
     await done

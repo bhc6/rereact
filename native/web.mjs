@@ -6,7 +6,7 @@ import { execute, setup } from './run.mjs'
 import { transfer } from './workspace.mjs'
 
 export const name = 'rereact-panel'
-export const inject = ['webServer']
+export const inject = ['webServer', 'workspaceRegistry', 'sessions']
 const endpoint = '/rereact/panel'
 const read = path => JSON.parse(readFileSync(path, 'utf8'))
 const optional = path => existsSync(path) ? read(path) : undefined
@@ -50,7 +50,7 @@ export function panel(config, run = execute) {
     const row = id ? history.find(entry => entry.id === id) : history[0]
     if (id && !row) throw Error('unknown')
     const state = {
-      workspace: basename(root), model: model ?? 'DSH', limits, single: Boolean(config.single),
+      workspace: basename(root), model: model ?? 'DSH', strategy: config.strategy ?? 'auto', limits, single: Boolean(config.single),
       editable, checkId, busy: active?.id, history: history.map(({ id, task, status, started }) =>
         ({ id, title: task.slice(0, 72), status, started })),
     }
@@ -182,8 +182,9 @@ export function routeFor(service, server) {
   } }
 }
 
-export function apply(ctx, config) {
+export async function apply(ctx, config) {
   if (ctx.webServer.host !== '127.0.0.1') throw Error('ReReAct panel requires IPv4 loopback')
+  await ctx.workspaceRegistry.initializeDefault(async () => config.root)
   const service = panel(config)
   ctx.effect(() => {
     const remove = ctx.webServer.register(routeFor(service, ctx.webServer))

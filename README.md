@@ -60,17 +60,22 @@ pip install -e ".[dev]"
 
 ## Coding with DeepSeek Harness
 
-The [native CLI and Web release candidate](native/README.md) runs the official DSH loop
-with a ReReAct Cordis plugin. Investigators can claim and split read-only
-work on a shared board. The plugin delivers source references between steps
-and limits model requests across sessions. Edits run on a disposable copy
-of tracked files. Review a checked patch before applying it.
+The [native CLI and Web release candidate](native/README.md) extends the
+official DSH coding loop. Use the standard chat or `--agent` to work
+directly in your project. The model can break a step into smaller actions,
+use one tool at a time, and return to the original task. Ordinary requests
+can still use a batch of tools. DSH owns permissions, execution and history.
+
+The separate ReReAct review panel and positional CLI tasks retain their
+read-only default. They support shared investigations, asynchronous evidence,
+and an optional private copy for a patch you can inspect and apply.
 
 ```sh
 cd native
 npm ci --ignore-scripts
 node cli.mjs --help
 node cli.mjs --web --cwd ../project
+node cli.mjs --cwd ../project --agent "Find the failing tests, fix the bug and verify the result"
 node cli.mjs --cwd ../project "Explain the entry points"
 ```
 

@@ -17,7 +17,7 @@ function config(context) {
 }
 
 test('DSH requires the owner, matching origin and explicit request headers', async context => {
-  assert.throws(() => apply({ webServer: { host: '0.0.0.0' } }), /loopback/)
+  await assert.rejects(apply({ webServer: { host: '0.0.0.0' } }), /loopback/)
   const service = panel(config(context), async () => { throw Error('provider details') })
   let kind = 'owner'
   const route = routeFor(service, { getOrigin: () => origin })
