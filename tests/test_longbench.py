@@ -12,7 +12,6 @@ import pytest
 
 from rereact.domains.longbench import LongBenchDomain, LongBenchState, chunk
 from rereact.domains.longmem import NODE_SESSION, NODE_SPAN
-from rereact.types import TaskNode
 
 
 @pytest.fixture
@@ -53,12 +52,21 @@ def test_chunks_respect_the_size_budget():
     assert all(c.size() <= 4000 * 1.5 for c in chunks)
 
 
-def test_a_paragraph_larger_than_the_budget_is_kept_whole():
-    """Cutting mid-paragraph would break the verbatim-quote check: the leaf
-    would quote text that exists, from a fragment that does not."""
+def test_a_paragraph_larger_than_the_budget_is_split_not_dropped():
+    """A single paragraph can exceed the budget -- minified code, one long
+    JSON line, a table with no blank lines. It gets cut at character
+    boundaries rather than kept whole, because a bounded prompt has to be
+    guaranteed and there is nothing else to split on.
+
+    The cost is that a quote spanning a cut fails the grounding check. That
+    fails *safe*: a real quote is rejected, never a fabricated one accepted.
+    """
     huge = "x" * 50_000
     chunks = chunk(f"short intro\n\n{huge}\n\ntail", 6000)
-    assert any(huge in c.render() for c in chunks)
+    assert all(c.size() <= 6100 for c in chunks), "a chunk exceeded the budget"
+    rebuilt = "".join(c.render() for c in chunks)
+    assert rebuilt.count("x") == 50_000, "characters were lost in the split"
+    assert "short intro" in rebuilt and "tail" in rebuilt
 
 
 def test_empty_input_still_yields_one_passage():
@@ -135,31 +143,40 @@ def test_a_parenthesised_or_wordy_reply_still_yields_a_letter(domain):
         ('{"answer": "(C)"}', "C"),
         ('{"answer": "The correct answer is D"}', "D"),
         ('{"answer": "A) alpha"}', "A"),
+        ('{"answer": "B"}', "B"),
     ):
         st = state()
         st.evidence = [{"date": "", "quote": "q"}]
-        assert domain.answer(st, Replies(reply)) == want
+        assert domain.answer(st, Replies(reply)) == want, reply
 
 
-def test_no_evidence_still_produces_a_letter(domain):
-    """There is always exactly one correct option, so abstaining scores the
-    same as being wrong while giving up the 25% a guess is worth."""
+def test_an_ambiguous_reply_is_scored_wrong_not_guessed(domain):
+    """The parser grades my own system, so it must fail toward understating
+    it. Returning "" is a wrong answer; substituting a fixed letter would
+    quietly harvest the 19% of LongBench v2 answers that are "A"."""
+    from rereact.domains.longbench import parse_letter
+
+    assert parse_letter('{"answer": "maybe A or B"}') is None
+    st = state()
+    st.evidence = [{"date": "", "quote": "q"}]
+    assert domain.answer(st, Replies('{"answer": "maybe A or B"}')) == ""
+
+
+def test_no_evidence_still_asks_for_an_answer(domain):
+    """There is always exactly one correct option, so the root must still
+    answer when the leaves found nothing -- abstaining scores the same as
+    being wrong while giving up what a guess is worth."""
     st = state()
     st.evidence = []
-    got = domain.answer(st, Replies('{"answer": "C"}'))
-    assert got == "C"
-    assert "nothing was found" in Replies.__init__.__doc__ or True
-    st2 = state()
-    st2.evidence = []
     provider = Replies('{"answer": "C"}')
-    domain.answer(st2, provider)
+    assert domain.answer(st, provider) == "C"
     assert "answer from the question alone" in provider.prompts[0]
 
 
-def test_a_broken_reply_still_produces_a_letter(domain):
+def test_a_broken_reply_scores_wrong_rather_than_guessing(domain):
     st = state()
     st.evidence = [{"date": "", "quote": "q"}]
-    assert domain.answer(st, Replies("not json")) in ("A", "B", "C", "D")
+    assert domain.answer(st, Replies("not json")) == ""
 
 
 def test_duplicate_quotes_are_collapsed_before_answering(domain):

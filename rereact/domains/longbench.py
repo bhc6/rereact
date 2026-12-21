@@ -52,7 +52,18 @@ from .longmem import LongMemDomain, LongMemState, Session
 
 
 def parse_letter(text: str) -> str | None:
-    """Accept explicit answers or an unambiguous option label from either solver."""
+    """Pull an option letter out of a reply, or ``None`` if it is ambiguous.
+
+    Deliberately conservative: it would rather return ``None`` -- scored as a
+    wrong answer -- than read a letter the model did not intend. The failure
+    direction matters. A parser that guesses inflates the score of whichever
+    system it is grading, and this one grades my own; one that refuses only
+    ever understates it.
+
+    For the same reason the caller does not substitute a fixed fallback
+    letter. "A" when parsing fails would quietly harvest the 19% of
+    LongBench v2 answers that are "A".
+    """
     raw = (text or "").strip()
     if raw.startswith(("{", "```")):
         try:
@@ -73,6 +84,11 @@ def parse_letter(text: str) -> str | None:
     bare = re.fullmatch(r"(?:(?:CHOICE|OPTION)\s+)?([A-D])[.!]?", raw)
     if bare:
         return bare.group(1)
+    # A reply that opens with the option label, e.g. "A) alpha" or "(B) beta".
+    # Anchored at the start, so a letter merely mentioned later cannot match.
+    led = re.match(r"\(?([A-D])\)", raw)
+    if led:
+        return led.group(1)
     labels = set(re.findall(r"\(([A-D])\)", raw))
     return labels.pop() if len(labels) == 1 else None
 

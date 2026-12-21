@@ -254,6 +254,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--session-chars", type=int, default=6000)
     p.add_argument("--workers", type=int, default=8)
     p.add_argument(
+        "--baseline-timeout",
+        type=int,
+        default=1200,
+        help="seconds for one full-context baseline call. Must comfortably "
+        "exceed the real latency (~275s for 490K chars) or the baseline fails "
+        "as a timeout and is silently scored as a wrong answer.",
+    )
+    p.add_argument(
         "--baseline-workers",
         type=int,
         default=4,
@@ -302,11 +310,22 @@ def main(argv: list[str] | None = None) -> int:
     )
     key = os.environ.get("REREACT_API_KEY") or os.environ.get("QWEN_TOKEN_PLAN_API_KEY")
 
-    def make_provider(model: str):
-        return OpenAICompatProvider(model, base_url=base, api_key=key, timeout=180)
+    def make_provider(model: str, timeout: int = 180):
+        return OpenAICompatProvider(
+            model, base_url=base, api_key=key, timeout=timeout
+        )
 
     provider = make_provider(args.model)
     grader = make_provider(args.judge_model or args.model)
+    # The flat baseline sends the whole history in one call, and a
+    # 490,000-character call measures ~275s against ReReAct's ~1s leaves. At
+    # the leaf timeout it does not fail slowly -- it fails *silently*, as a
+    # provider error the judge then scores as a wrong answer. Measured: 39 of
+    # 40 baseline questions "wrong" at exactly 543s, which is three retries of
+    # a 180s timeout, not a model that cannot read.
+    #
+    # A baseline that times out is not a baseline. It gets its own budget.
+    baseline_provider = make_provider(args.model, timeout=args.baseline_timeout)
 
     domain = LongMemDomain(session_chars=args.session_chars)
     cache = PersistentCache(args.cache, namespace=f"longmem/{args.model}")
@@ -389,9 +408,9 @@ def main(argv: list[str] | None = None) -> int:
         def one(rec):
             t0 = time.perf_counter()
             answer, included = (
-                run_full(provider, rec)
+                run_full(baseline_provider, rec)
                 if full
-                else run_truncate(provider, rec, args.budget_chars)
+                else run_truncate(baseline_provider, rec, args.budget_chars)
             )
             return answer, included, time.perf_counter() - t0
 
