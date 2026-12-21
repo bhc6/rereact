@@ -5,7 +5,7 @@ export const checkpoint = message => message.role === 'user' &&
   textOf(message).startsWith('This is an automatically generated checkpoint condensing ') &&
   textOf(message).includes('<compacted-summary>')
 export const guidance = text => text.startsWith('<system-reminder>') ||
-  /^(One direct tool call|Focused step at depth|One focused action|Plan actions exhausted|After a change,|A tool |Repeated calls|The plan still|Plan abandoned|Planning failed|The requested action|The planned tool)/.test(text)
+  /^(One direct tool call|Focused step[. ]|One focused action|Plan actions exhausted|After a change,|A tool |Repeated calls|The plan still|Plan abandoned|Planning failed|The requested action|The planned tool)/.test(text)
 
 export const summaryRequest = messages => messages.at(-1)?.role === 'user' &&
   textOf(messages.at(-1)).trimStart().startsWith('You are performing a CONTEXT CHECKPOINT COMPACTION.')

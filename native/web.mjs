@@ -5,6 +5,7 @@ import { digest, integer, save } from './policy.mjs'
 import { execute, reviewAnswer, setup } from './run.mjs'
 import { catalog } from './models.mjs'
 import { transfer } from './workspace.mjs'
+import { initialize } from './host/bootstrap.mjs'
 
 export const name = 'rereact-panel'
 export const inject = ['webServer', 'workspaceRegistry', 'sessions', 'agentDefaultModel', 'llm', 'configEditor']
@@ -40,7 +41,8 @@ export function panel(config, run = execute) {
     })
     groups.push({ name: profile?.displayName ?? 'DeepSeek API', models })
   }
-  const initial = plan?.selection && plan.selection.provider + '/' + plan.selection.model
+  const selected = plan?.selection?.provider === 'rereact' ? plan.backing : plan?.selection
+  const initial = selected && selected.provider + '/' + selected.model
   const root = realpathSync.native(config.root)
   setup(root, home)
   if (Boolean(check?.trim()) !== Boolean(editable.length)) throw Error('Pair edits with a verification command')
@@ -211,19 +213,7 @@ export function routeFor(service, server) {
 
 export async function apply(ctx, config) {
   if (ctx.webServer.host !== '127.0.0.1') throw Error('ReReAct panel requires IPv4 loopback')
-  await ctx.workspaceRegistry.initializeDefault(async () => config.root)
-  const plan = config.plan
-  if (plan?.selection) {
-    const saved = ctx.agentDefaultModel.currentSelection()
-    const profile = plan.providers[saved.provider]
-    const configured = profile || (plan.official && saved.provider === 'deepseek-official')
-    const valid = configured && catalog(saved.provider, profile).some(entry => entry.id === saved.model)
-    if (valid && !config.chooseDefault) plan.selection = { provider: saved.provider, model: saved.model }
-    else if (saved.provider !== plan.selection.provider || saved.model !== plan.selection.model) {
-      void ctx.get('loader').await().then(() => ctx.agentDefaultModel.saveSelection(plan.selection))
-        .catch(() => ctx.logger.warn('Unable to set the initial model. Select a model in the DSH composer.'))
-    }
-  }
+  await initialize(ctx, config)
   const service = panel(config)
   ctx.effect(() => {
     const remove = ctx.webServer.register(routeFor(service, ctx.webServer))

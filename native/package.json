@@ -39,10 +39,12 @@
   },
   "files": [
     "cli.mjs",
+    "host",
+    "runtime.mjs",
+    "scaling.mjs",
     "agent.mjs",
     "choices.mjs",
     "compose.mjs",
-    "compaction.mjs",
     "window.mjs",
     "local.mjs",
     "models.mjs",

@@ -7,6 +7,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { generateSections } from './compose.mjs'
 import { digest } from './policy.mjs'
+import { currentTask, policyMessages, project } from './scaling.mjs'
 
 const hostContextOnly = { size: () => { throw Error('Local context window exceeded') } }
 
@@ -60,6 +61,86 @@ export async function generateLocal(chat, request, signal) {
   if (calls.some(call => !Object.hasOwn(functions, call.functionName))) throw Error('Tool unavailable')
   if (answer.metadata.stopReason === 'maxTokens') return { content: answer.response, truncated: true }
   return { content: answer.response, calls }
+}
+
+function focusTool(tool, keys, fields = {}) {
+  const { parameters } = tool.function
+  const properties = Object.fromEntries(Object.entries(parameters.properties ?? {}).filter(([key]) => keys.includes(key)))
+  if (parameters.required?.some(key => !Object.hasOwn(properties, key))) return tool
+  return { ...tool, function: { ...tool.function, parameters: { ...parameters, additionalProperties: false,
+    properties: { ...properties, ...fields } } } }
+}
+
+export async function automatic(request, infer, signal, count) {
+  const { messages, tools } = request
+  if (summaryRequest(messages)) return infer(request, signal)
+  const task = currentTask(messages)
+  if (!task) return infer(request, signal)
+  const cap = Math.min(request.max_completion_tokens ?? request.max_tokens ?? 3072, 3072)
+  const select = async prompt => {
+    const result = await infer({ model: request.model, max_tokens: 96,
+      messages: [...policyMessages(messages), { role: 'user', content: prompt }] }, signal)
+    return result.truncated ? '' : result.content ?? ''
+  }
+  const view = await project(messages, { select, signal, capacity: 9000, threshold: 16000 })
+  const step = { ...request, messages: view.messages }
+  const available = name => tools?.some(tool => tool.function.name === name)
+  const last = task.history.at(-1)
+  const fresh = task.history.length && task.history.every(item =>
+    item.role === 'user' && textOf(item).startsWith('<system-reminder>'))
+  if (fresh) {
+    step.messages = [...view.messages.slice(0, task.index), ...task.history, view.messages[task.index]]
+  }
+  if (view.stalled) {
+    step.tools = []
+    step.messages = [...view.messages, { role: 'user', content: 'Repeated identical observations. '
+      + 'Summarize the known evidence and report any unresolved blocker.' }]
+  } else if (request.tool_choice !== 'none' && available('rereact_split')) {
+    const { goal } = task
+    const listing = /^(?:请)?(?:列出|查看|看看)?(?:当前|这个|本)?(?:文件夹|目录)(?:里|下|中)?(?:有哪些|有什么|的)?(?:关键|主要|重要)?(?:文件|文件列表)?[?？。]?$/u.test(goal.trim())
+      || /^(?:please )?(?:list|show|what are)(?: the)?(?: main| key)? files in (?:this|the current) (?:folder|directory)[.?]?$/i.test(goal.trim())
+    if (listing && available('glob') && (fresh || !task.history.length)) {
+      step.tools = tools.filter(tool => tool.function.name === 'glob')
+        .map(tool => focusTool(tool, ['pattern'], { pattern: { type: 'string', enum: ['/*'] } }))
+      step.messages = [...step.messages, { role: 'user', content:
+        'Use glob to inspect the requested directory before answering. A root-only pattern is /*. Avoid dependency trees.' }]
+    } else if (listing && last?.role === 'tool' && !/^Error:/i.test(textOf(last)) && task.history.some(message =>
+      message.tool_calls?.some(call => call.id === last.tool_call_id && call.function.name === 'glob'))) {
+      const lines = textOf(last).split(/\r?\n/).filter(Boolean)
+      const paths = lines.filter(line => !/^(?:\(|rg:|Error:)/.test(line))
+      const projectFiles = paths.filter(path => !/(?:^|[\\/])(?:\.venv[^\\/]*|node_modules|\.git|__pycache__|site-packages)[\\/]/i.test(path))
+      if (projectFiles.length && !/\.venv|node_modules|\.git|site-packages/i.test(goal)) {
+        const excerpt = projectFiles.slice(0, 40)
+        const partial = excerpt.length !== lines.length
+        step.messages = [...step.messages.slice(0, -1), { ...last, content: excerpt.join('\n') },
+          { role: 'user', content: goal + '\nList the observed root files only. Do not infer file contents.'
+            + (partial ? ' The listing is partial.' : '') }]
+        step.tools = []
+      }
+    } else if ((fresh || !task.history.length) && available('read') && available('read_image') &&
+        /\b(?:read|inspect)\b|读取|阅读/i.test(goal) && /\.[a-z0-9]+(?:\s|$|[。，])/i.test(goal) &&
+        !/\.(?:png|jpe?g|webp|gif)|image|图片/i.test(goal)) {
+      step.tools = tools.filter(tool => tool.function.name !== 'read_image')
+        .map(tool => tool.function.name === 'read' && !/\d|offset|limit|line|行/i.test(goal) && !last?.tool_call_id
+          ? focusTool(tool, ['file_path']) : tool)
+    }
+  }
+  const result = await infer(step, signal)
+  if (!result.truncated || !result.content || result.calls?.length || cap <= 768) return result
+  let content = result.content
+  for (let part = 1; part < 4; part++) {
+    signal.throwIfAborted()
+    const remaining = cap - count(content)
+    if (remaining <= 0) break
+    const next = await infer({ model: request.model, max_tokens: Math.min(768, remaining),
+      messages: [...step.messages, { role: 'assistant', content }, { role: 'user',
+        content: 'Continue exactly where the answer stopped. Do not repeat the previous text or call tools.' }] }, signal)
+    if (!next.content?.trim() || next.calls?.length || content.includes(next.content.trim()) ||
+        count(content + next.content) > cap) break
+    content += next.content
+    if (!next.truncated) return { content }
+  }
+  return { content, truncated: true }
 }
 
 export async function localChat(runtime, weights, options = {}) {
@@ -161,6 +242,8 @@ export async function localChat(runtime, weights, options = {}) {
     if (menu && !menu.chat) result = await guided(request, menu, signal)
     else if (settings.sections) result = await generateSections(request, native, signal,
       text => model.tokenize(text).length, digest)
+    else if (request.model === 'rereact') result = await automatic(request, native, signal,
+      text => model.tokenize(text).length)
     else result = await native(request, signal)
     signal.throwIfAborted()
     const { usedInputTokens, usedOutputTokens } = sequence.tokenMeter.diff(before)
@@ -237,7 +320,7 @@ export function serial(infer) {
 
 export async function localServer(engine, external) {
   const key = external?.key ?? randomUUID()
-  const models = ['rereact-local', 'rereact-sections']
+  const models = ['rereact', 'rereact-local', 'rereact-sections']
   const lifetime = new AbortController()
   const server = createServer(async (req, res) => {
     if (req.headers.authorization !== 'Bearer ' + key) return res.writeHead(403).end()
@@ -259,6 +342,7 @@ export async function localServer(engine, external) {
       }
       const request = JSON.parse(body)
       request.tools ??= []
+      if (request.model === 'rereact') localHistory(request.messages)
       if (external) {
         const cap = request.max_completion_tokens ?? request.max_tokens ?? 768
         if (!models.includes(request.model) || !Array.isArray(request.messages) || !request.messages.length ||

@@ -97,13 +97,41 @@ export function gatewayPolicies(providers) {
   }))
 }
 
-export function modelPatch({ providers, selection }, web = false) {
+export function agentModels(values, env) {
+  const strategy = values.strategy ?? 'auto'
+  const named = values.model ?? env.REREACT_DEFAULT_MODEL?.trim()
+  const requested = named === 'rereact'
+  if (requested && (strategy !== 'auto' || values.guided)) throw Error('rereact requires the automatic runtime')
+  const base = modelPlan({ ...values, model: values.localId ?? (requested ? undefined : values.model) },
+    env.REREACT_DEFAULT_MODEL === 'rereact' ? { ...env, REREACT_DEFAULT_MODEL: '' } : env)
+  if (requested && !base.selection) throw Error('Configure a backing model for rereact')
+  if (!base.selection || strategy !== 'auto' || values.guided) return base
+  if (!values.gguf && base.selection.provider === 'rereact-gateway' && base.selection.model === 'rereact') return base
+  const local = Boolean(values.gguf)
+  const provider = local ? 'rereact-gateway' : 'rereact'
+  const alias = { provider, model: 'rereact' }
+  if (local) {
+    const models = base.providers[provider].models
+    if (models[0].id === alias.model) throw Error('The local model name rereact is reserved')
+    models.push({ ...models[0], id: alias.model, name: 'rereact (' + models[0].id + ')', maxTokens: 3072 })
+  }
+  const active = requested || (!named && !env.REREACT_DEFAULT_PROVIDER?.trim())
+  return { ...base, alias, backing: base.selection, selection: active ? alias : base.selection }
+}
+
+export function modelPatch({ providers, selection, alias, backing }, web = false) {
   const patch = []
   if (Object.keys(providers).length) patch.push({ id: 'llm-pi-ai', config: { providers } })
   if (selection) patch.push({ id: 'agent-default-model', config: selection })
   const modelPolicies = gatewayPolicies(providers)
+  if (alias?.provider === 'rereact') {
+    const policy = modelPolicies.find(item => item.provider === backing.provider && item.model === backing.model)
+    if (policy) modelPolicies.push({ ...policy, ...alias })
+    patch.push({ insert: [{ id: 'rereact-runtime', name: fileURLToPath(new URL('./runtime.mjs', import.meta.url)),
+      config: { backing } }] })
+  }
   if (modelPolicies.length) patch.push(web
-    ? { insert: [{ id: 'rereact-compaction', name: fileURLToPath(new URL('./compaction.mjs', import.meta.url)),
+    ? { insert: [{ id: 'dsh-model-headroom', name: fileURLToPath(new URL('./host/compaction.mjs', import.meta.url)),
       config: { modelPolicies } }] }
     : { id: 'compaction-basic', config: { modelPolicies } })
   return patch

@@ -24,6 +24,17 @@ node cli.mjs --cwd ../project --agent "Fix the failing tests and verify the chan
 
 ## Choose a model
 
+For automatic inference, select `rereact`. The picker shows its backing model in parentheses. To pin that choice over an existing profile, pass `--model rereact`. The launcher uses the configured provider and physical model as the backend. It never sends the alias to an unrelated online API. Explicit physical model choices retain the optional DSH split tool. Use `--strategy native` for the unextended control.
+
+For a paired Web trial, run one command with the paths for your environment.
+
+```sh
+node cli.mjs --web --model rereact --port 18848 --compare-port 18851 --env /path/to/private.env --cwd ../project
+node cli.mjs --web --model rereact --port 18849 --compare-port 18852 --gguf /path/to/model.gguf --runtime /path/to/runtime --cwd ../project
+```
+
+The second port runs DSH with its own settings and history under `native/` in the state directory. Both launchers set workspace and model defaults and preserve the small-window compaction policy. Local pairs share one GPU sequence. Closing either host stops the pair. For comparisons, use fresh sessions, matching permissions and sequential read-only requests. Both pages can edit the same working tree. Use separate copies for edit tests.
+
 1. Start `node cli.mjs --web --cwd ../project --env /path/to/private.env`. Use a trusted file outside the target repository. Omit `--env` for exported variables or DSH's own setup. The launcher never auto-loads a project's `.env`.
 2. Open **New session**. Click the current model in the composer, then the model name in the menu to open the picker. Choose the provider and model, check the workspace and permission mode, and send your task. You can change models between turns. The next provider can receive the conversation, file contents and tool results.
 3. For a separate task, click the magnifying glass with a check mark in the composer and choose **Review model**. Resuming a review keeps its original provider, model and endpoint. Start a new review to change any of them.
@@ -64,7 +75,11 @@ Use `--guided` with `auto` or `atomic` to opt into the experimental small-file w
 
 The standard chat and `--agent` have no ReReAct cap on total requests, edits or plans. A check may lead to further actions. Repeated identical results across three cycles of up to eight actions, or the same failed check three times, stop the guided loop with an incomplete report. A new instruction can restart work. Approval refusals end the attempted operation. Completed writes remain in place.
 
-Local inference uses a 32,768-token window, one GPU sequence, a queue of up to eight active and waiting requests, and a 120-second timeout per request. The loopback endpoint uses a generated bearer token. If the rendered history exceeds the window, the backend reports context overflow to DSH. Only `--guided` can construct a shorter view for a coding step.
+Local inference uses a 32,768-token window, one GPU sequence, a queue of up to eight active and waiting requests, and a 120-second timeout per request. The loopback endpoint uses a generated bearer token. If the rendered history exceeds the window, the backend reports context overflow to DSH.
+
+The automatic model builds a temporary inference view. It brings the user request after trailing host reminders on local turns and narrows local tool schemas for simple directory listings and text reads. Three consecutive identical single calls with identical results trigger a tool-free assessment. A new user instruction resets that check. These heuristics can miss intent. Check the actual tool results.
+
+For large text inputs and tool evidence, selection starts above 16,000 characters locally or 24,000 online. The runtime recursively processes up to 16 groups, using at most two concurrent online selection calls or one local call. Selectors receive the current goal, policy and numbered records without tools or depth. The merge checks offsets and preserves original text in source order, marking gaps. Selection can omit relevant facts. Requests beyond the grouping limit fall back to ordinary inference and may exceed the physical window. DSH stores the original messages. Internal text selection does not create DSH tool steps.
 
 DSH retains the session and owns automatic compaction and `/compact`. The launcher assigns a 4,096-token headroom to its 32K and 64K gateway routes so compaction has a usable threshold. Checkpoints summarize history and can lose details. Re-read evidence before editing. A summary cannot authorize a tool call. The independent review dialog has separate budgets.
 
@@ -78,7 +93,8 @@ node cli.mjs --serve --port 18850 --gguf ../local-llm/Qwen3-0.6B-Q8_0.gguf --run
 
 Use `http://127.0.0.1:18850/v1` as the base URL. Authenticated clients can call `GET /models` and `POST /chat/completions`. The server supports JSON or buffered SSE, text, and one completion at temperature zero. It does not implement the Responses API, image inputs, token-by-token streaming, or arbitrary sampling controls. Each process loads a model and one GPU sequence. For a small GPU, point DSH and other clients at this single process instead of also starting DSH with `--gguf`.
 
-- `rereact-local` preserves the native chat history and accepts function declarations with automatic selection or `tool_choice: "none"`. The client handles permissions, execution and all later turns. A model endpoint alone cannot install the ReReAct scheduler in a host.
+- `rereact` accepts ordinary messages and functions. It selects evidence automatically and can continue truncated text up to four calls and 3,072 output tokens in total, subject to the client's limit. Continuations have no tools. A repeated or incomplete continuation returns `length`. The endpoint cannot install a scheduler or grant host permissions.
+- `rereact-local` preserves the native chat history and accepts function declarations with automatic selection or `tool_choice: "none"`. The client handles permissions, execution and all later turns.
 - `rereact-sections` accepts one shared instruction followed by 2–16 independent text blocks in the **last user message**. It retains previous messages for every call. No tools are allowed. Each call must fit within the native context window and has at most 768 output tokens. A supplied output limit applies across the calls. A truncated section stops generation with `finish_reason: "length"`. One overall request has a 120-second deadline.
 
 ```json
@@ -111,8 +127,8 @@ node cli.mjs --cwd ../project --agent --resume SESSION_ID "Check for regressions
 node cli.mjs --cwd ../project --web --strategy native
 ```
 
-- `auto` keeps ordinary batches and passes the DSH message list through unchanged, including tool failures and repeated reads. A `rereact_split` call starts a plan of ordered goals and tool names. Each next action can expand recursively. A completed branch returns to its siblings. A failed action discards dependent steps. The model may finish early. The tree records unfinished steps.
-- `atomic` opts into one direct tool call per model step, planning reminders and up to two diagnostic steps per turn on repeated failures or identical results. A shell command or composite tool can still do multiple things. `native` omits the extension from standard chat and the headless loop. The Web review panel stays available.
+- `auto` keeps ordinary batches. A `rereact_split` call starts a plan of ordered goals and tool names. Each next action can expand recursively. A completed branch returns to its siblings. A failed action discards dependent steps. The model may finish early. The tree records unfinished steps.
+- `atomic` opts into one direct tool call per model step, planning reminders and up to two diagnostic steps per turn on repeated failures or identical results. A shell command or composite tool can still do multiple things. `native` omits the runtime, split tool, tree and Web review panel.
 - The planning tool accepts up to eight steps per split and six levels. Completed branches free space for more plans. Empty steps clear a plan. Normal coding relies on DSH limits. DSH retains approvals and sandboxing. A successful tool response does not establish correctness.
 - The optional `--guided` small-file workflow builds replacements from complete reads. After running a command, the model must read the target again for another guided replacement. Review the diff and test coverage, especially with sub-billion-parameter models.
 - Headless defaults to `workspace-write` and `ask`. Operations requiring an unavailable approval channel may fail. Use Web for interactive approval. With `--agent --json`, stdout is DSH JSON Lines, including a final event with a session ID. Resume within the same interface, directory and state home. Only the conversation persists across turns. In-memory plans expire on turn end or cancellation.

@@ -1,4 +1,4 @@
-export const name = 'rereact-compaction'
+export const name = 'dsh-model-headroom'
 
 export function apply(ctx, { modelPolicies }) {
   ctx.on('loader/patch-context', ({ options }, next) => {

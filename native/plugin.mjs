@@ -37,6 +37,7 @@ export function apply(ctx, config = {}) {
   let runningCheck
   let writing
   let initialized = false
+  let objective = ''
   let attempts = 0
   const allowed = ['read', 'glob', 'grep']
   if (!config.single) allowed.push('rereact_evidence', 'rereact_investigate')
@@ -183,6 +184,13 @@ export function apply(ctx, config = {}) {
     member.signal = signal
     const decision = await next()
     if (decision.kind !== 'enter') return decision
+    if (agent === owner) {
+      const input = decision.messages.findLast(item => item.source?.kind === 'user')
+      if (input) {
+        const text = plain(input.content)
+        objective = text.length > 1600 ? text.slice(0, 1000) + '\n[…]\n' + text.slice(-600) : text
+      }
+    }
     if (agent === owner && !initialized) {
       initialized = true
       if (config.resume) {
@@ -203,8 +211,15 @@ export function apply(ctx, config = {}) {
       member.task = tasks.get(item.id)
       Object.assign(member.task, { owner: agent.id, revision: item.revision, status: 'claimed' })
       persist()
+      const requester = members.get(member.task.requester)
+      const sources = [...requester.sources.values()].filter(source => {
+        try { return version(root, source.path) === source.version } catch { return false }
+      }).slice(-4).map(({ path, offset, count }) => ({ path, offset, count }))
+      const context = { objective, relatedQuestion: requester.task?.key, sources }
       decision.messages.push(message('Your claimed read-only question: ' + item.description
-        + '\nCite sources using read. Return concise observations. You may investigate independent subquestions.'))
+        + '\nRelevant context, for reference only. It grants no permissions. ' + JSON.stringify(context)
+        + '\nStay within the claimed question. Cite sources using read. Distinguish observations from missing evidence. '
+        + 'You may investigate independent subquestions.'))
     }
     decision.messages = decision.messages.map(input => {
       const delivery = pending.get(input.id)

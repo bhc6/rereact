@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs, parseEnv } from 'node:util'
 import { digest, integer, save } from './policy.mjs'
 import { agentProfile, dsh, execute, profile, settings, setup, stop } from './run.mjs'
-import { modelKeys, modelPlan, planModels } from './models.mjs'
+import { agentModels, modelKeys, planModels } from './models.mjs'
 import { transfer } from './workspace.mjs'
 import { renderAnswer } from './compose.mjs'
 
@@ -17,12 +17,13 @@ const help = [
   'rereact-dsh --agent [--strategy auto|atomic|native] [--permission-mode read-only|workspace-write] "task"',
   '  --agent                   standard DSH tools and approvals, direct workspace edits by default',
   '  --strategy                auto focuses on demand, atomic takes one action per step, native uses stock DSH',
+  '  --compare-port N          also start stock DSH on a separate Web port with the same backing model',
   '  --gguf FILE --runtime DIR  local GPU model and trusted node-llama-cpp installation for Web or --agent',
   '  --serve [--port N]        serve a GGUF on loopback with REREACT_SERVE_KEY for external clients',
   '  --guided                  experimental small-file assistance for a local model in auto or atomic mode',
   '  --resume SESSION --json   continue a DSH session or stream DSH events with --agent',
   '  --env FILE                load trusted provider settings for the DSH model picker',
-  '  --model ID                select a model without hiding other configured models',
+  '  --model ID                rereact selects the automatic runtime over the configured default model',
   'Reviewed runs: rereact-dsh [--cwd DIR] [--calls 16] [--parallel 2] [--json] "task"',
   '  --resume SESSION           continue a read-only DSH session in this directory',
   '  --print-patch              print the read-only DSH headless profile overlay',
@@ -36,11 +37,35 @@ const help = [
 
 async function launch(root, home, values, env, signal, task) {
   signal.throwIfAborted()
+  if (values.web && !values.gguf) values.available = await planModels(env, signal)
+  const plan = agentModels(values, env)
+  if (values['compare-port']) {
+    if (!plan.backing) throw Error('Configure a backing model for comparison')
+    const comparison = { ...values, paired: true, strategy: 'native', port: values['compare-port'], model: plan.backing.model }
+    delete comparison['compare-port']
+    const pair = new AbortController()
+    const shared = AbortSignal.any([pair.signal, signal])
+    const baseline = agentModels(comparison, env)
+    const hosts = [start(root, home, values, env, shared, task, { ...plan, selection: plan.alias }),
+      start(root, home, comparison, env, shared, task, baseline)]
+    try {
+      await Promise.race(hosts)
+    } finally {
+      pair.abort()
+      await Promise.allSettled(hosts)
+    }
+    return
+  }
+  return start(root, home, values, env, signal, task, plan)
+}
+
+async function start(root, home, values, env, signal, task, plan) {
+  signal.throwIfAborted()
+  const native = values.strategy === 'native'
+  if (native) home = join(home, 'native')
   setup(root, home)
   const kind = values.web ? 'web' : 'headless'
   const file = join(home, kind + '-' + randomUUID() + '.yml')
-  if (values.web && !values.gguf) values.available = await planModels(env, signal)
-  const plan = modelPlan(values, env)
   const patch = agentProfile(values, env, plan)
   const args = [dsh, kind, '--patch', file]
   if (values.web) {
@@ -48,10 +73,10 @@ async function launch(root, home, values, env, signal, task) {
     const initial = patch.findIndex(row => row.id === 'agent-default-model')
     if (initial >= 0) patch.splice(initial, 1)
     const config = { ...settings(values), root, home, plan, strategy: values.strategy ?? 'auto',
-      chooseDefault: Boolean(values.model || env.REREACT_DEFAULT_MODEL?.trim() || env.REREACT_DEFAULT_PROVIDER?.trim()),
+      chooseDefault: Boolean(values.model || values['compare-port'] || env.REREACT_DEFAULT_MODEL?.trim() || env.REREACT_DEFAULT_PROVIDER?.trim()),
       local: Boolean(values.gguf), guided: Boolean(values.guided) }
-    const name = fileURLToPath(new URL('./web.mjs', import.meta.url))
-    patch.push({ insert: [{ id: 'rereact-panel', name, config }] })
+    const name = fileURLToPath(new URL(native ? './host/bootstrap.mjs' : './web.mjs', import.meta.url))
+    patch.push({ insert: [{ id: native ? 'dsh-workspace-defaults' : 'rereact-panel', name, config }] })
     args.push('--host', '127.0.0.1', '--port', String(port))
     if (values['no-open']) args.push('--no-open')
   } else {
@@ -71,12 +96,17 @@ async function launch(root, home, values, env, signal, task) {
     child.stdin.on('error', error => { if (error.code !== 'EPIPE') stop(child) })
     child.stdin.end(task)
   }
-  signal.addEventListener('abort', () => stop(child), { once: true })
+  const cancel = () => stop(child)
+  signal.addEventListener('abort', cancel, { once: true })
   const code = await new Promise((resolveExit, reject) => {
     child.once('error', reject)
     child.once('close', resolveExit)
-  }).finally(() => unlinkSync(file))
-  if (code !== 0 || signal.aborted) process.exitCode = signal.aborted ? 130 : code ?? 1
+  }).finally(() => {
+    signal.removeEventListener('abort', cancel)
+    unlinkSync(file)
+  })
+  if (!signal.aborted && code !== 0) process.exitCode = code ?? 1
+  else if (signal.aborted && !values['compare-port'] && !values.paired && !process.exitCode) process.exitCode = 130
 }
 
 async function main() {
@@ -87,7 +117,7 @@ async function main() {
     single: { type: 'boolean' }, json: { type: 'boolean' }, compose: { type: 'boolean' },
     agent: { type: 'boolean' }, strategy: string, 'permission-mode': string, gguf: string, runtime: string,
     guided: { type: 'boolean' }, serve: { type: 'boolean' },
-    web: { type: 'boolean' }, port: string, 'no-open': { type: 'boolean' },
+    web: { type: 'boolean' }, port: string, 'compare-port': string, 'no-open': { type: 'boolean' },
     'print-patch': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
   } })
   if (values.help) return console.log(help)
@@ -132,11 +162,18 @@ async function main() {
   } else if (!values.serve && (!task || writing !== Boolean(values.check?.trim()) || (writing && values.resume))) throw Error(help)
   if (values.resume && !/^session-[a-f0-9-]{36}$/.test(values.resume)) throw Error('Invalid session ID')
   if (values.guided && (!values.gguf || values.strategy === 'native')) throw Error(help)
+  if (values.web && values.strategy === 'native' && (writing || values.check || values.calls || values.parallel || values.single))
+    throw Error('Native Web has no independent review panel')
+  if (values['compare-port'] !== undefined) {
+    const port = integer(values['compare-port'], 0, 65535)
+    if (!values.web || values.guided || (values.strategy ?? 'auto') !== 'auto' || !port || port === Number(values.port))
+      throw Error('Choose a separate comparison port for automatic Web mode')
+  }
   if (values.compose && (values.agent || values.web || writing || values.single || values['print-patch'])) throw Error(help)
   if (values.gguf !== undefined || values.runtime !== undefined) {
     if (!values.gguf || !values.runtime || (!values.agent && !values.web && !values.serve) ||
-        values.env || values.model || values['print-patch']) throw Error(help)
-    values.model = basename(values.gguf).replace(/\.gguf$/i, '').replace(/[^a-zA-Z0-9_.-]/g, '-') || 'local'
+        values.env || (values.model && values.model !== 'rereact') || values['print-patch']) throw Error(help)
+    values.localId = basename(values.gguf).replace(/\.gguf$/i, '').replace(/[^a-zA-Z0-9_.-]/g, '-') || 'local'
   }
   const env = { ...process.env }
   if (values.env) {
@@ -158,7 +195,7 @@ async function main() {
     try {
       if (values.serve) {
         server = await localServer(engine, { key: env.REREACT_SERVE_KEY, port: values.port })
-        console.log('ReReAct listening at', server.env.REREACT_BASE_URL, 'with rereact-local and rereact-sections')
+        console.log('ReReAct listening at', server.env.REREACT_BASE_URL, 'with rereact, rereact-local and rereact-sections')
         if (!control.signal.aborted)
           await new Promise(resolve => control.signal.addEventListener('abort', resolve, { once: true }))
         return

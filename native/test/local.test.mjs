@@ -281,5 +281,6 @@ test('local endpoint requires the generated key and keeps it out of the DSH over
   assert.equal(profile[0].config.providers['rereact-gateway'].models[0].contextWindow, 32768)
   assert.deepEqual(profile.find(row => row.id === 'compaction-basic').config.modelPolicies, [
     { provider: 'rereact-gateway', model: 'fixture', headroomTokens: 4096, maxTokens: 768 },
+    { provider: 'rereact-gateway', model: 'rereact', headroomTokens: 4096, maxTokens: 3072 },
   ])
 })

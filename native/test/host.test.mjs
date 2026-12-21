@@ -51,11 +51,11 @@ async function fixture(context, respond) {
   async function run(...args) {
     const action = ['--apply', '--undo'].includes(args[0])
     const task = typeof args.at(-1) === 'object' ? args.pop().task : 'solve this fixture'
-    const modelArgs = args.includes('--gguf') ? [] : ['--model', 'fixture']
+    const modelArgs = args.includes('--gguf') || args.includes('--model') ? [] : ['--model', 'fixture']
     const options = action ? args : [...modelArgs, '--json', ...args, task]
     const child = spawn(process.execPath, [cli, ...options], {
       cwd, windowsHide: true, timeout: 90000,
-      env: { ...process.env, REREACT_HOME: home, REREACT_API_KEY: 'offline',
+      env: { ...process.env, REREACT_HOME: home, REREACT_API_KEY: 'offline', REREACT_MODEL: 'fixture',
         REREACT_BASE_URL: 'http://127.0.0.1:' + server.address().port + '/v1' },
     })
     let stdout = ''
@@ -80,6 +80,29 @@ const edit = call('edit', { file_path: 'answer.cjs', old_string: '41', new_strin
 const split = (...tools) => call('rereact_split', { steps: tools.map(tool => ({ goal: 'Use ' + tool, tool })) })
 const names = request => request.tools.map(tool => tool.function.name).sort()
 
+test('rereact resolves a real adapter and preserves native tool results and ordinary chat', async context => {
+  const { requests, run } = await fixture(context, (_, index) => index === 1 ? read : 'confirmed')
+  const first = await run('--agent', '--model', 'rereact')
+  assert.equal(first.code, 0, first.stderr)
+  assert.equal(first.result.text, 'confirmed')
+  assert.deepEqual(requests.map(item => item.model), ['fixture', 'fixture'])
+  assert.ok(names(requests[0]).includes('rereact_split'))
+  assert.match(requests[1].messages.at(-1).content, /module.exports/)
+})
+
+test('rereact assesses identical observations without overwriting the durable DSH transcript', async context => {
+  const { requests, run } = await fixture(context, (_, index) => index <= 3 ? read : 'done')
+  const args = ['--agent', '--model', 'rereact']
+  const first = await run(...args)
+  assert.equal(first.code, 0, first.stderr)
+  assert.equal(first.events.filter(row => row.type === 'tool_result').length, 3)
+  assert.equal(requests.length, 3)
+  const resumed = await run(...args, '--resume', first.result.sessionId, { task: 'New request. Explain only.' })
+  assert.equal(resumed.code, 0, resumed.stderr)
+  assert.equal(requests.at(-1).messages.filter(item => item.role === 'tool').length, 3)
+  assert.doesNotMatch(JSON.stringify(requests.at(-1).messages), /Identical tool results repeated/)
+})
+
 test('standard loop subdivides a step, returns to its siblings and restores native tools', async context => {
   const script = [split('edit', shell), split('read', 'edit'), read, edit, check]
   const { requests, run, path } = await fixture(context, (_, index) => script[index - 1] ?? 'finished')
@@ -91,7 +114,8 @@ test('standard loop subdivides a step, returns to its siblings and restores nati
   for (const [index, tool] of ['edit', 'read', 'edit', shell].entries())
     assert.deepEqual(names(requests[index + 1]), ['rereact_split', tool].sort())
   assert.deepEqual(names(requests.at(-1)), names(requests[0]))
-  assert.match(requests[2].messages.findLast(item => item.role === 'tool').content, /depth 2/)
+  assert.match(requests[2].messages.findLast(item => item.role === 'tool').content, /Next proposed action.*Use read/)
+  assert.doesNotMatch(JSON.stringify(requests[2].messages), /depth [0-9]/)
   for (const request of requests.slice(1)) {
     assert.doesNotMatch(JSON.stringify(request.messages), /Focused step at depth|Plan actions exhausted|After a change,/)
     assert.match(JSON.stringify(request.messages), /solve this fixture/)
@@ -346,6 +370,8 @@ test('stock DSH team claims a task and asynchronously returns versioned evidence
   assert.equal(result.report.tasks[0].status, 'completed')
   assert.equal(result.report.deliveries, 1)
   assert.equal(result.report.receipts[0].status, 'admitted')
+  const peer = requests.find(request => JSON.stringify(request.messages).includes('Your claimed read-only question'))
+  assert.match(JSON.stringify(peer.messages), /Relevant context.*solve this fixture/)
   assert.ok(requests.length >= 4)
 })
 
@@ -377,6 +403,8 @@ test('a peer can split a second time and pass the underlying source to its reque
   assert.deepEqual(result.result.composition.issues, [])
   assert.deepEqual(result.result.composition.sections.map(section => section.number), ['1', '1.1'])
   assert.match(result.result.composition.sections[1].text, /end-of-section$/)
+  const leaf = requests.find(request => JSON.stringify(request.messages).includes('Your claimed read-only question: second-branch'))
+  assert.match(JSON.stringify(leaf.messages), /solve this fixture.*relatedQuestion.*first-branch/)
   assert.ok(requests.every(request => !JSON.stringify(request.messages).includes('end-of-section')))
   assert.deepEqual(result.report.tasks.map(task => task.depth), [1, 2])
   assert.equal(result.report.tasks[0].sources[0].session, result.report.tasks[1].owner)
@@ -409,6 +437,60 @@ test('DSH edits a disposable copy, reruns a failed check, applies once and undoe
   const undone = await run('--undo', fixed.result.run)
   assert.equal(undone.code, 0, undone.stderr)
   assert.equal(readFileSync(path, 'utf8'), source)
+})
+
+test('comparison Web uses isolated stock and enhanced DSH with one backend', {
+  skip: !process.env.REREACT_BROWSER, timeout: 95000,
+}, async context => {
+  const { chromium } = await import('playwright-core')
+  const { cwd, home, url, requests } = await fixture(context, () => 'pair-ok')
+  const portServer = createServer()
+  await new Promise(resolve => portServer.listen(0, '127.0.0.1', resolve))
+  const port = String(portServer.address().port)
+  await new Promise(resolve => portServer.close(resolve))
+  const child = spawn(process.execPath, [cli, '--web', '--no-open', '--model', 'rereact', '--compare-port', port], {
+    cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
+    env: { ...process.env, REREACT_HOME: home, REREACT_API_KEY: 'offline', REREACT_BASE_URL: url,
+      REREACT_MODEL: 'fixture', REREACT_DEFAULT_PROVIDER: '', REREACT_DEFAULT_MODEL: '' },
+  })
+  let browser
+  try {
+    const addresses = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error('Missing paired DSH URLs')), 32000)
+      child.once('close', () => { clearTimeout(timer); reject(Error('DSH Web pair exited')) })
+      let output = ''
+      child.stdout.on('data', chunk => {
+        output += chunk
+        const urls = output.match(/http:\/\/127\.0\.0\.1:\d+\/\S+(?=\s)/g)
+        if (urls?.length === 2) { clearTimeout(timer); resolve(urls) }
+      })
+    })
+    browser = await chromium.launch({ channel: process.env.REREACT_BROWSER, headless: true })
+    for (const address of addresses) {
+      const native = new URL(address).port === port
+      const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1440, height: 900 } })
+      page.setDefaultTimeout(16000)
+      await page.goto(address).catch(() => { throw Error('Unable to access DSH') })
+      const button = name => page.getByRole('button', { name, exact: true })
+      await button('Continue').click()
+      await button(native ? 'Select model, current fixture' : /Select model, current rereact/).waitFor()
+      assert.match(await button('Choose workspace').innerText(), /repo/)
+      assert.equal(await button('Independent review').count(), native ? 0 : 1)
+      const panel = await page.evaluate(async () =>
+        (await fetch('/rereact/panel', { headers: { 'X-ReReAct': '1' } })).headers.get('content-type'))
+      assert.equal(Boolean(panel?.includes('application/json')), !native)
+      await page.locator('[contenteditable=true]').last().fill('Reply pair-ok')
+      await button('Send message').click()
+      await page.getByText('pair-ok', { exact: true }).first().waitFor()
+      assert.equal(requests.at(-1).model, 'fixture')
+      assert.equal(names(requests.at(-1)).includes('rereact_split'), !native)
+      await page.close()
+    }
+    assert.equal(requests.length, 2)
+  } finally {
+    await browser?.close()
+    stop(child)
+  }
 })
 
 test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {

@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline'
 import { integer, save, version } from './policy.mjs'
 import { composeAnswer } from './compose.mjs'
 import { prepare, finalize } from './workspace.mjs'
-import { modelPatch, modelPlan } from './models.mjs'
+import { agentModels, modelPatch, modelPlan } from './models.mjs'
 
 export const dsh = fileURLToPath(import.meta.resolve('@deepseek-ai/dsh/lib/bin.js'))
 
@@ -26,11 +26,10 @@ export function setup(root, home) {
   if (!isAbsolute(path) && path.split(sep)[0] !== '..') throw Error('Set REREACT_HOME outside the target workspace')
 }
 
-export function agentProfile(values, env, plan = modelPlan(values, env)) {
+export function agentProfile(values, env, plan = agentModels(values, env)) {
   const strategy = values.strategy ?? 'auto'
   if (!['auto', 'atomic', 'native'].includes(strategy)) throw Error('Choose auto, atomic or native')
   const patch = modelPatch(plan, values.web)
-  if (values.gguf) patch.push({ id: 'session-title-llm', disabled: true })
   if (strategy !== 'native') patch.push({ insert: [{
     id: 'rereact-agent', name: fileURLToPath(new URL('./agent.mjs', import.meta.url)),
     config: { strategy, ...(values.web && { trace: true }) },

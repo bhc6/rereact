@@ -92,7 +92,7 @@ test('section mode rejects tools, stops on cancellation and signals partial outp
   assert.deepEqual(partial, { content: 'four', truncated: true })
 })
 
-test('external client can authenticate, list the two models and select the right dispatch path', async context => {
+test('external client can authenticate, list models and select the right dispatch path', async context => {
   const key = randomUUID()
   const server = await localServer({ async respond(body, response, signal, settings) {
     response.end(JSON.stringify(settings))
@@ -102,7 +102,7 @@ test('external client can authenticate, list the two models and select the right
   const headers = { Authorization: 'Bearer ' + key }
   assert.equal((await fetch(url + '/models')).status, 403)
   const catalog = await (await fetch(url + '/models', { headers })).json()
-  assert.deepEqual(catalog.data.map(entry => entry.id), ['rereact-local', 'rereact-sections'])
+  assert.deepEqual(catalog.data.map(entry => entry.id), ['rereact', 'rereact-local', 'rereact-sections'])
   const invoke = model => fetch(url + '/chat/completions', {
     method: 'POST', headers, body: JSON.stringify({ ...request, model }),
   })

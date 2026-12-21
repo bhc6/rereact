@@ -31,8 +31,9 @@ test('web profiles register configured catalog routes and a usable default model
   const llm = profile.find(row => row.id === 'llm-pi-ai')
   const defaults = profile.find(row => row.id === 'agent-default-model')
   assert.deepEqual(Object.keys(llm.config.providers), ['qwen-token-plan-cn', 'openrouter', 'openai', 'google'])
-  assert.equal(defaults.config.provider, 'qwen-token-plan-cn')
-  assert.equal(defaults.config.model, 'qwen4-max')
+  assert.deepEqual(defaults.config, { provider: 'rereact', model: 'rereact' })
+  assert.deepEqual(profile.find(row => row.insert?.[0].id === 'rereact-runtime').insert[0].config.backing,
+    { provider: 'qwen-token-plan-cn', model: 'qwen4-max' })
   assert.equal(llm.config.providers['qwen-token-plan-cn'].baseURL, 'https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1')
   assert.ok(!JSON.stringify(profile).includes('qwen-secret'))
   assert.ok(!JSON.stringify(profile).includes('openai-secret'))
