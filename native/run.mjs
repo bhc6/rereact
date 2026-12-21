@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createInterface } from 'node:readline'
 import { integer, save } from './policy.mjs'
 import { prepare, finalize } from './workspace.mjs'
+import { modelPatch, modelPlan } from './models.mjs'
 
 export const dsh = fileURLToPath(import.meta.resolve('@deepseek-ai/dsh/lib/bin.js'))
 
@@ -24,31 +25,10 @@ export function setup(root, home) {
   if (!isAbsolute(path) && path.split(sep)[0] !== '..') throw Error('Set REREACT_HOME outside the target workspace')
 }
 
-function modelPatch(model, env, local = false) {
-  const patch = []
-  if (model) {
-    const endpoint = env.REREACT_BASE_URL ?? env.QWEN_TOKEN_PLAN_BASE_URL
-    if (!endpoint) throw Error('Set REREACT_BASE_URL or QWEN_TOKEN_PLAN_BASE_URL for --model')
-    const url = new URL(endpoint)
-    if (url.username || url.password || url.search || url.hash || (url.protocol !== 'https:' &&
-      !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))))
-      throw Error('Use an HTTPS endpoint or local HTTP server without inline credentials')
-    const provider = 'rereact-gateway'
-    const apiKeyEnv = env.REREACT_BASE_URL ? 'REREACT_API_KEY' : 'QWEN_TOKEN_PLAN_API_KEY'
-    if (!env[apiKeyEnv]) throw Error('Missing ' + apiKeyEnv)
-    patch.push({ id: 'llm-pi-ai', config: { providers: { [provider]: {
-      apiKeyEnv, baseURL: url.href, api: 'openai-completions',
-      models: [{ id: model, contextWindow: local ? 32768 : 65536, maxTokens: local ? 768 : 4096 }],
-      retryPolicy: { mode: 'normal', maxRetries: 0 },
-    } } } }, { id: 'agent-default-model', config: { provider, model } })
-  }
-  return patch
-}
-
-export function agentProfile(values, env) {
+export function agentProfile(values, env, plan = modelPlan(values, env)) {
   const strategy = values.strategy ?? 'auto'
   if (!['auto', 'atomic', 'native'].includes(strategy)) throw Error('Choose auto, atomic or native')
-  const patch = modelPatch(values.model, env, Boolean(values.gguf))
+  const patch = modelPatch(plan)
   if (values.gguf) patch.push({ id: 'session-title-llm', disabled: true })
   if (strategy !== 'native') patch.push({ insert: [{
     id: 'rereact-agent', name: fileURLToPath(new URL('./agent.mjs', import.meta.url)), config: { strategy },
@@ -56,10 +36,10 @@ export function agentProfile(values, env) {
   return patch
 }
 
-export function profile(settings, model, env, local = false) {
+export function profile(settings, model, env, local = false, plan = modelPlan({ model, local }, env)) {
   return [
     ...['session-title-llm', 'skill-filesystem'].map(id => ({ id, disabled: true })),
-    ...modelPatch(model, env, local),
+    ...modelPatch(plan),
     { insert: [{ id: 'rereact', name: fileURLToPath(new URL('./plugin.mjs', import.meta.url)), config: settings }] },
   ]
 }
@@ -111,7 +91,7 @@ export async function execute({ root, home, task, values, env, signal, id = rand
   setup(root, home)
   const dir = join(home, id)
   const report = join(dir, 'report.json')
-  const overlay = profile({ ...config, report }, values.model, env, values.local)
+  const overlay = profile({ ...config, report }, values.model, env, values.local, values.plan)
   const childEnv = { ...env, DSH_HOME: join(home, 'profile'), DSH_TELEMETRY_DISABLED: '1',
     DSH_PERMISSION_MODE: writing ? 'workspace-write' : 'read-only' }
   mkdirSync(dir, { mode: 0o700 })

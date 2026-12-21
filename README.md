@@ -71,13 +71,16 @@ and an optional private copy for a patch you can inspect and apply.
 cd native
 npm ci --ignore-scripts
 node cli.mjs --help
-node cli.mjs --web --cwd ../project
+node cli.mjs --web --cwd ../project --env /path/to/private.env
 node cli.mjs --cwd ../project --agent "Find the failing tests, fix the bug and verify the result"
 node cli.mjs --cwd ../project "Explain the entry points"
 ```
 
-Use Node 24.22.3 and set `DEEPSEEK_API_KEY` or configure a compatible
-provider as described in the [CLI guide](native/README.md). See the
+Use Node 24.22.3. In **New session**, click the current model in the
+composer, open the model list, select a model and send a task. You can
+switch models between messages. The review panel has a separate picker.
+Use a trusted credentials file or omit `--env` to use exported variables
+or DSH setup. See [model selection](native/README.md#choose-a-model), the
 [integration notes](docs/dsh-integration.zh.md) for verification boundaries
 and [local GPU results](docs/local-gpu.zh.md) for a separate 0.6B experiment
 using the Python research harness. The preview targets trusted repositories

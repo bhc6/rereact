@@ -315,10 +315,15 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     }
     return prompt.includes('peer-saw-41') ? '**confirmed**' : 'working'
   })
-  const child = spawn(process.execPath, [cli, '--web', '--no-open', '--model', 'fixture',
+  const envFile = join(cwd, '..', 'trusted.env')
+  writeFileSync(envFile, [
+    'REREACT_BASE_URL=' + url, 'REREACT_API_KEY=offline', 'REREACT_MODELS=fixture,secondary',
+    'QWEN_TOKEN_PLAN_BASE_URL=' + url, 'QWEN_TOKEN_PLAN_API_KEY=second-key',
+  ].join('\n'))
+  const child = spawn(process.execPath, [cli, '--web', '--no-open', '--env', envFile, '--model', 'fixture',
     '--edit', 'answer.cjs', '--check', 'node check.cjs'], {
     cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
-    env: { ...process.env, REREACT_HOME: home, REREACT_BASE_URL: url, REREACT_API_KEY: 'offline' },
+    env: { ...process.env, REREACT_HOME: home, REREACT_MODEL: '', REREACT_DEFAULT_PROVIDER: '', REREACT_DEFAULT_MODEL: '' },
   })
   let browser
   const done = new Promise(resolve => child.once('close', resolve))
@@ -343,23 +348,32 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     await button('Continue').click()
     await button('Select model, current fixture').waitFor()
     assert.match(await button('Choose workspace').innerText(), /repo/)
+    await button('Select model, current fixture').click()
+    await page.getByRole('menu').getByText('fixture', { exact: true }).click()
+    await page.getByRole('menuitemradio', { name: 'secondary', exact: true }).click()
+    await button('Select model, current secondary').waitFor()
     await button('ReReAct').click()
     const panel = page.locator('[data-rereact]')
     const state = value => panel.getByRole('status').locator('[data-phase="' + value + '"]').waitFor()
     const task = panel.getByRole('textbox', { name: 'Task' })
+    const picker = panel.getByRole('combobox', { name: 'Review model' })
+    await picker.selectOption('qwen-token-plan/qwen3.6-flash')
     await button('Trace in parallel').click()
     assert.ok((await task.inputValue()).includes('rereact_investigate'))
     await task.press('Control+Enter')
     await state('read-only')
+    assert.ok(requests.length && requests.every(request => request.model === 'qwen3.6-flash'))
     await panel.getByText('confirmed', { exact: true }).waitFor()
     await panel.locator('summary').filter({ hasText: 'Sources' }).click()
     await panel.getByText('peer-saw-41').waitFor()
     if (process.env.REREACT_SCREENSHOT) await page.screenshot({ path: process.env.REREACT_SCREENSHOT })
     await button('Resume').click()
+    assert.ok(await picker.isDisabled())
     mode = 'resume'
     await task.fill('recall')
     await button('Continue').click()
     await panel.getByText('retained').waitFor()
+    await picker.selectOption('rereact-gateway/fixture')
     mode = 'pause'
     await task.fill('pause')
     await button('Run').click()
@@ -388,7 +402,7 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     await state('reverted')
     assert.equal(readFileSync(path, 'utf8'), source)
     await page.setViewportSize({ width: 420, height: 800 })
-    await panel.getByRole('combobox').selectOption({ index: 3 })
+    await panel.getByRole('combobox', { name: 'Run history' }).selectOption({ index: 3 })
     await state('read-only')
     assert.ok(await panel.evaluate(node => node.scrollWidth <= node.clientWidth))
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -399,6 +413,7 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     await composer.fill('Fix the failing check')
     await button('Send message').click()
     await page.getByText('chat-verified', { exact: true }).first().waitFor()
+    assert.equal(requests.at(-1).model, 'secondary')
     assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
     assert.deepEqual(names(requests.at(-4)).filter(tool => tool !== 'cua_run_code'), ['read', 'rereact_split'])
     assert.match(JSON.stringify(requests.at(-1).messages.at(-1)), /Plan actions exhausted/)
@@ -408,6 +423,7 @@ test('DSH Web runs, resumes, cancels, reviews and undoes in Chrome', {
     await page.getByRole('textbox').last().fill('Recall the result')
     await button('Send message').click()
     await page.getByText('chat-retained', { exact: true }).first().waitFor()
+    assert.equal(requests.at(-1).model, 'secondary')
     mode = 'cancel-plan'
     const followup = page.getByRole('textbox').last()
     await followup.fill('Start another change')

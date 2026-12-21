@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs, parseEnv } from 'node:util'
 import { digest, integer, save } from './policy.mjs'
 import { agentProfile, dsh, execute, profile, settings, setup, stop } from './run.mjs'
+import { modelKeys, modelPlan, planModels } from './models.mjs'
 import { transfer } from './workspace.mjs'
 
 const help = [
@@ -18,8 +19,9 @@ const help = [
   '  --gguf FILE --runtime DIR  local GPU model and trusted node-llama-cpp installation for Web or --agent',
   '  --guided                  experimental small-file assistance for a local model in auto or atomic mode',
   '  --resume SESSION --json   continue a DSH session or stream DSH events with --agent',
+  '  --env FILE                load trusted provider settings for the DSH model picker',
+  '  --model ID                select a model without hiding other configured models',
   'Reviewed runs: rereact-dsh [--cwd DIR] [--calls 16] [--parallel 2] [--json] "task"',
-  '  --env FILE --model ID      use REREACT_BASE_URL + REREACT_API_KEY or Qwen token plan',
   '  --resume SESSION           continue a read-only DSH session in this directory',
   '  --print-patch              print the read-only DSH headless profile overlay',
   '  --single                   disable investigations for a single-session baseline',
@@ -34,12 +36,17 @@ async function launch(root, home, values, env, signal, task) {
   setup(root, home)
   const kind = values.web ? 'web' : 'headless'
   const file = join(home, kind + '-' + randomUUID() + '.yml')
-  const patch = agentProfile(values, env)
+  if (values.web && !values.gguf) values.available = await planModels(env, signal)
+  const plan = modelPlan(values, env)
+  const patch = agentProfile(values, env, plan)
   const args = [dsh, kind, '--patch', file]
   if (values.web) {
     const port = values.port === undefined ? 0 : integer(values.port, 0, 65535)
     const guided = Boolean(values.guided || (values.gguf && (values.strategy ?? 'auto') !== 'native'))
-    const config = { ...settings(values), root, home, model: values.model, strategy: values.strategy ?? 'auto',
+    const initial = patch.findIndex(row => row.id === 'agent-default-model')
+    if (initial >= 0) patch.splice(initial, 1)
+    const config = { ...settings(values), root, home, plan, strategy: values.strategy ?? 'auto',
+      chooseDefault: Boolean(values.model || env.REREACT_DEFAULT_MODEL?.trim() || env.REREACT_DEFAULT_PROVIDER?.trim()),
       local: Boolean(values.gguf), guided }
     const name = fileURLToPath(new URL('./web.mjs', import.meta.url))
     patch.push({ insert: [{ id: 'rereact-panel', name, config }] })
@@ -112,7 +119,7 @@ async function main() {
     if (task || values.resume || values.json || values['print-patch'] || writing !== Boolean(values.check?.trim()))
       throw Error(help)
   } else if (values['print-patch']) {
-    if (task || writing || values.resume || values.check || values.env) throw Error(help)
+    if (task || writing || values.resume || values.check) throw Error(help)
   } else if (!task || writing !== Boolean(values.check?.trim()) || (writing && values.resume)) throw Error(help)
   if (values.resume && !/^session-[a-f0-9-]{36}$/.test(values.resume)) throw Error('Invalid session ID')
   if (values.guided && (!values.gguf || values.strategy === 'native')) throw Error(help)
@@ -124,8 +131,7 @@ async function main() {
   const env = { ...process.env }
   if (values.env) {
     const parsed = parseEnv(readFileSync(values.env, 'utf8'))
-    for (const key of ['REREACT_BASE_URL', 'REREACT_API_KEY', 'QWEN_TOKEN_PLAN_BASE_URL', 'QWEN_TOKEN_PLAN_API_KEY', 'DEEPSEEK_API_KEY'])
-      if (parsed[key]) env[key] = parsed[key]
+    for (const key of modelKeys) if (parsed[key]?.trim()) env[key] = parsed[key].trim()
   }
   if (values['print-patch']) return console.log(JSON.stringify(values.agent
     ? agentProfile(values, env) : profile(settings(values), values.model, env), null, 2))

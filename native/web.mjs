@@ -3,10 +3,11 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { digest, integer, save } from './policy.mjs'
 import { execute, setup } from './run.mjs'
+import { catalog } from './models.mjs'
 import { transfer } from './workspace.mjs'
 
 export const name = 'rereact-panel'
-export const inject = ['webServer', 'workspaceRegistry', 'sessions']
+export const inject = ['webServer', 'workspaceRegistry', 'sessions', 'agentDefaultModel', 'llm', 'configEditor']
 const endpoint = '/rereact/panel'
 const read = path => JSON.parse(readFileSync(path, 'utf8'))
 const optional = path => existsSync(path) ? read(path) : undefined
@@ -26,7 +27,20 @@ function view(report) {
 }
 
 export function panel(config, run = execute) {
-  const { home, model, check, editable = [] } = config
+  const { home, plan, check, editable = [] } = config
+  const choices = new Map()
+  const groups = []
+  for (const [provider, profile] of Object.entries(plan?.providers ?? {})
+    .concat(plan?.official ? [['deepseek-official', undefined]] : [])) {
+    const models = catalog(provider, profile).map(({ id, name }) => {
+      const key = provider + '/' + id
+      const destination = digest(JSON.stringify([key, profile?.baseURL]))
+      choices.set(key, { destination, selection: { provider, model: id }, providers: profile ? { [provider]: profile } : {} })
+      return { key, name: name ?? id }
+    })
+    groups.push({ name: profile?.displayName ?? 'DeepSeek API', models })
+  }
+  const initial = plan?.selection && plan.selection.provider + '/' + plan.selection.model
   const root = realpathSync.native(config.root)
   setup(root, home)
   if (Boolean(check?.trim()) !== Boolean(editable.length)) throw Error('Pair edits with a verification command')
@@ -42,6 +56,12 @@ export function panel(config, run = execute) {
   }
   const store = () => save(file, { schema: 1, runs: history })
   let active
+  function canResume(row) {
+    if (row?.status !== 'read-only' || !row.session) return false
+    if (!row.choice) return !initial && row.model === (config.model ?? 'DSH')
+    const route = choices.get(row.choice)
+    return Boolean(route && route.destination === row.destination && route.selection.model === row.model)
+  }
   function permitted(row, plan) {
     return Boolean(row.write && check && row.check === check && plan.root === root &&
       plan.editable.length && plan.editable.every(path => editable.includes(path)))
@@ -50,7 +70,8 @@ export function panel(config, run = execute) {
     const row = id ? history.find(entry => entry.id === id) : history[0]
     if (id && !row) throw Error('unknown')
     const state = {
-      workspace: basename(root), model: model ?? 'DSH', strategy: config.strategy ?? 'auto',
+      workspace: basename(root), model: config.plan?.selection?.model ?? config.model ?? 'DSH', groups, initial,
+      strategy: config.strategy ?? 'auto',
       guided: Boolean(config.guided), local: Boolean(config.local), limits, single: Boolean(config.single),
       editable, checkId, busy: active?.id, history: history.map(({ id, task, status, started }) =>
         ({ id, title: task.slice(0, 72), status, started })),
@@ -62,7 +83,8 @@ export function panel(config, run = execute) {
     const status = ['verified', 'applied', 'reverted'].includes(row.status) ? plan?.status ?? 'interrupted' : row.status
     const { task, started, finished, calls, parallel, single, write, text } = row
     const current = state.current = { id: row.id, task, started, finished, calls, parallel, single, write, text,
-      model: row.model, status, report: view(report), checkId: row.check && digest(row.check).slice(0, 12) }
+      model: row.model, choice: row.choice, status, report: view(report), checkId: row.check && digest(row.check).slice(0, 12) }
+    current.canResume = canResume(row)
     if (!active || active.id !== row.id) {
       if (current.report) Object.assign(current.report, { active: 0, queued: 0 })
     }
@@ -87,8 +109,11 @@ export function panel(config, run = execute) {
         ['calls', 'parallel'].some(key => key in input && !Number.isSafeInteger(input[key])) ||
         ('resume' in input && !uuid.test(input.resume))) throw Error('invalid')
     const previous = input.resume && history.find(row => row.id === input.resume)
-    if (input.resume && (previous?.status !== 'read-only' || !previous.session ||
-        previous.model !== (model ?? 'DSH'))) throw Error('invalid')
+    const choice = input.choice ?? previous?.choice ?? initial
+    const route = choices.get(choice)
+    if (('choice' in input && typeof input.choice !== 'string') || (choice !== undefined && !route)) throw Error('invalid')
+    const model = route?.selection.model ?? config.model
+    if (input.resume && (!canResume(previous) || previous.choice !== choice)) throw Error('invalid')
     if (input.write && (!check || !editable.length || previous)) throw Error('invalid')
     const id = randomUUID()
     const row = {
@@ -96,9 +121,9 @@ export function panel(config, run = execute) {
       calls: integer(input.calls, limits.calls, limits.calls),
       parallel: integer(input.parallel, limits.parallel, limits.parallel),
       single: Boolean(config.single || input.single), write: Boolean(input.write),
-      model: model ?? 'DSH', check: input.write ? check : undefined,
+      model: model ?? 'DSH', choice, destination: route?.destination, check: input.write ? check : undefined,
     }
-    const values = { calls: row.calls, parallel: row.parallel, single: row.single, model, local: Boolean(config.local),
+    const values = { calls: row.calls, parallel: row.parallel, single: row.single, model, plan: route, local: Boolean(config.local),
       check: row.check, edit: row.write ? editable : [], resume: previous?.session }
     const controller = new AbortController()
     history.unshift(row)
@@ -173,7 +198,7 @@ export function routeFor(service, server) {
       }
       const input = JSON.parse(body)
       if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key =>
-        !['id', 'action', 'task', 'single', 'parallel', 'calls', 'write', 'resume', 'digest'].includes(key)))
+        !['id', 'action', 'task', 'single', 'parallel', 'calls', 'write', 'resume', 'digest', 'choice'].includes(key)))
         return send(400, { error: 'input' })
       const id = service.change(input)
       send(200, service.snapshot(id))
@@ -186,6 +211,18 @@ export function routeFor(service, server) {
 export async function apply(ctx, config) {
   if (ctx.webServer.host !== '127.0.0.1') throw Error('ReReAct panel requires IPv4 loopback')
   await ctx.workspaceRegistry.initializeDefault(async () => config.root)
+  const plan = config.plan
+  if (plan?.selection) {
+    const saved = ctx.agentDefaultModel.currentSelection()
+    const profile = plan.providers[saved.provider]
+    const configured = profile || (plan.official && saved.provider === 'deepseek-official')
+    const valid = configured && catalog(saved.provider, profile).some(entry => entry.id === saved.model)
+    if (valid && !config.chooseDefault) plan.selection = { provider: saved.provider, model: saved.model }
+    else if (saved.provider !== plan.selection.provider || saved.model !== plan.selection.model) {
+      void ctx.get('loader').await().then(() => ctx.agentDefaultModel.saveSelection(plan.selection))
+        .catch(() => ctx.logger.warn('Unable to set the initial model. Select a model in the DSH composer.'))
+    }
+  }
   const service = panel(config)
   ctx.effect(() => {
     const remove = ctx.webServer.register(routeFor(service, ctx.webServer))

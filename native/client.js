@@ -124,6 +124,8 @@ window.__ModuleLoader__.load({
       const [single, setSingle] = useState(state.single)
       const [calls, setCalls] = useState(state.limits.calls)
       const [parallel, setParallel] = useState(state.limits.parallel)
+      const [choice, setChoice] = useState(state.initial)
+      const selected = resume ? state.current?.choice : choice
       useEffect(() => { if (resume) field.current?.focus() }, [resume])
       const check = (text, value, setter) => el(Checkbox, { label: text, checked: value, onChange: setter, disabled: locked })
       const preset = (name, prompt) => button(name, () => { setTask(prompt); field.current.focus() })
@@ -133,7 +135,7 @@ window.__ModuleLoader__.load({
         event.preventDefault()
         if (locked || !task.trim()) return
         const ok = await act({ action: 'start', task, single, calls: Number(calls), parallel: Number(parallel),
-          write: !resume && write, resume })
+          write: !resume && write, resume, choice: selected })
         if (ok) { setTask(''); setWrite(false); reset() }
       }
       return el('form', { onSubmit: submit },
@@ -151,6 +153,12 @@ window.__ModuleLoader__.load({
           preset(label('Explore project', '熟悉项目'), label('Trace the main entry point and explain how the pieces fit together. Cite files.', '从入口开始梳理项目结构，给出关键文件和调用关系。')),
           preset(label('Review tests', '检查测试覆盖'), label('Compare implementation and tests. Identify an uncovered behavior with file references.', '对照实现和测试，找出一个未覆盖的具体行为，标注文件。')),
           !single && preset(label('Trace in parallel', '并行调查'), label('Use rereact_investigate for independent questions about entry points and tests. Reconcile the evidence.', '用 rereact_investigate 分别调查入口和测试，核对证据后总结。'))),
+        state.groups?.length > 0 && el('label', null, label('Review model', '复核模型'),
+          el('select', { value: selected, disabled: locked || Boolean(resume),
+            onChange: event => setChoice(event.target.value) },
+          ...state.groups.map(group => el('optgroup', { key: group.name, label: group.name },
+            ...group.models.map(model => el('option', { key: model.key, value: model.key },
+              group.name + ' / ' + model.name)))))),
         section(label('Execution settings', '执行设置'),
           el('div', { className: 'rr-settings' },
           !state.single && check(label('Single session', '单会话'), single, setSingle),
@@ -220,7 +228,7 @@ window.__ModuleLoader__.load({
       return el('section', { className: 'rrp', 'aria-label': 'ReReAct', 'data-rereact': '' },
         el('style', null, styles),
         bar(el('div', null, full && el('h1', null, 'ReReAct'),
-          state && muted(state.workspace, ' / ', state.model)),
+          state && muted(state.workspace, !state.initial && ' / ', !state.initial && state.model)),
           button(label('Refresh', '刷新'), () => refresh(), posting)),
         error && el('div', { role: 'alert' }, error),
         !state && !error && muted(label('Connecting…', '正在连接…')),
@@ -249,10 +257,13 @@ window.__ModuleLoader__.load({
           ...state.history.map(row => el('option', { key: row.id, value: row.id },
             new Date(row.started).toLocaleTimeString() + ' · ' + row.title))),
           bar(el('span', { role: 'status' }, badge(current.status)),
-            muted(current.model, ' · ', current.id.slice(0, 8)),
-            current.status === 'read-only' && button(label('Resume', '接续'), () => setResume(current.id), locked),
+            muted(current.choice ?? current.model, ' · ', current.id.slice(0, 8)),
+            current.status === 'read-only' && button(label('Resume', '接续'), () => setResume(current.id), locked || !current.canResume),
             state.busy === current.id && button(label('Cancel', '取消'), () => act({ action: 'cancel', id: current.id }),
               posting || current.status === 'canceling')),
+          current.status === 'read-only' && !current.canResume &&
+            muted(label('The original model or endpoint is unavailable. Start a new task.',
+              '原模型或服务地址不可用，请新建任务。')),
           current.status === 'failed' && el('div', { role: 'alert' },
             label('Check model, budget and verification logs.', '请检查模型、预算和验证日志。')),
           section(label('Task', '任务'), showText(current.task)),

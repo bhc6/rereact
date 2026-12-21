@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
 import { panel, routeFor, apply } from '../web.mjs'
+import { modelPlan } from '../models.mjs'
 
 function config(context) {
   const dir = mkdtempSync(join(tmpdir(), 'rr-web-'))
@@ -84,6 +85,33 @@ test('the launcher owns budgets, resume identity, edit scope and the verificatio
   const other = join(options.home, '..', 'another')
   mkdirSync(other)
   assert.deepEqual(panel({ ...options, root: other }, run).snapshot().history, [])
+})
+
+test('review selection binds the provider, model and endpoint through resume', async context => {
+  const env = { QWEN_TOKEN_PLAN_API_KEY: 'private', OPENROUTER_API_KEY: 'other',
+    QWEN_TOKEN_PLAN_BASE_URL: 'https://example.org/v1' }
+  const options = { ...config(context), plan: modelPlan({}, env) }
+  const calls = []
+  const run = async ({ values }) => {
+    calls.push(values)
+    return { result: { status: 'read-only', session: 'session-' + randomUUID(), text: 'done' } }
+  }
+  const service = panel(options, run)
+  const start = { action: 'start', task: 'inspect', choice: 'qwen-token-plan/qwen3.6-flash' }
+  assert.throws(() => service.change({ ...start, choice: 'unknown/model' }), /invalid/)
+  const resume = service.change(start)
+  await setImmediate()
+  assert.deepEqual(calls[0].plan.selection, { provider: 'qwen-token-plan', model: 'qwen3.6-flash' })
+  assert.deepEqual(Object.keys(calls[0].plan.providers), ['qwen-token-plan'])
+  assert.doesNotMatch(JSON.stringify(service.snapshot()), /example\.org|private|API_KEY/)
+  assert.throws(() => service.change({ ...start, resume, choice: 'openrouter/openai/gpt-4o-mini' }), /invalid/)
+  const moved = panel({ ...options, plan: modelPlan({}, { ...env, QWEN_TOKEN_PLAN_BASE_URL: 'https://other.test' }) }, run)
+  assert.equal(moved.snapshot(resume).current.canResume, false)
+  assert.equal(service.snapshot(resume).current.canResume, true)
+  assert.throws(() => moved.change({ ...start, resume }), /invalid/)
+  service.change({ action: 'start', task: 'continue', resume })
+  await setImmediate()
+  assert.deepEqual(calls[1].plan.selection, calls[0].plan.selection)
 })
 
 test('cancel, shutdown and interrupted history cannot turn late replies into successful runs', async context => {

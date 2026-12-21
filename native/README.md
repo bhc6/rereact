@@ -22,7 +22,32 @@ node cli.mjs --cwd ../project
 node cli.mjs --cwd ../project --agent "Fix the failing tests and verify the change"
 ```
 
-Set `DEEPSEEK_API_KEY` for the default DSH route. For a compatible chat-completions endpoint supporting streaming and tool calls, supply `REREACT_BASE_URL` and `REREACT_API_KEY` with `--model ID`. The Qwen token-plan pair `QWEN_TOKEN_PLAN_BASE_URL` and `QWEN_TOKEN_PLAN_API_KEY` also works. `--env FILE` reads these variables from a trusted file. Choose a provider permitted to see the task, workspace content, check output and session history. One custom route is configured with a 65,536 token context and a 4,096 token output limit. Check your endpoint's capacity.
+## Choose a model
+
+1. Start `node cli.mjs --web --cwd ../project --env /path/to/private.env`. Use a trusted file outside the target repository. Omit `--env` for exported variables or DSH's own setup. The launcher never auto-loads a project's `.env`.
+2. Open **New session**. Click the current model in the composer, then the model name in the menu to open the picker. Choose the provider and model, check the workspace and permission mode, and send your task. You can change models between turns. The next provider can receive the conversation, file contents and tool results.
+3. For an independent review, open **ReReAct** and choose **Review model**. Resuming a review keeps its original provider, model and endpoint. Start a new review to change any of them.
+
+Set one or more of these credentials. Only nonempty provider settings from the file override the process environment. The exported patch refers to key names. Keep credentials available to DSH when using the patch separately.
+
+| Provider ID | Credential | Optional model setting |
+| --- | --- | --- |
+| `rereact-gateway` | `REREACT_API_KEY` and `REREACT_BASE_URL` | `REREACT_MODEL` or comma-separated `REREACT_MODELS` |
+| `deepseek-official` | `DEEPSEEK_API_KEY` | `DEEPSEEK_MODEL` |
+| `qwen-token-plan` or `qwen-token-plan-cn` | `QWEN_TOKEN_PLAN_API_KEY` | `QWEN_MODEL` |
+| `openrouter` | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL` |
+| `openai` | `OPENAI_API_KEY` | `OPENAI_MODEL` |
+| `google` | `GEMINI_API_KEY` | `GEMINI_MODEL` |
+
+For Qwen Token Plan, set `QWEN_TOKEN_PLAN_BASE_URL` to your account's compatible API base, including the version path. The mainland China endpoint selects `qwen-token-plan-cn`. With either official URL, Web checks the account listing against the installed chat catalog. A failed lookup falls back to the installed catalog. A successful empty intersection hides that provider. Other catalogs show supported models and do not establish account access or credit.
+
+On a fresh launch, the first configured provider in the table wins. Qwen prefers `qwen4-max` when available. Web remembers a valid selection for the same workspace. To override it at launch, use `--model ID` or `REREACT_DEFAULT_MODEL` (the flag wins). `REREACT_DEFAULT_PROVIDER` limits the default selection to one provider and resolves ambiguous IDs. These options keep the other configured models in the Web picker. For a compatible gateway, list all desired IDs in `REREACT_MODELS`. Use HTTPS or loopback HTTP. For example, a private file can contain these settings with your own values.
+
+```dotenv
+REREACT_BASE_URL=http://127.0.0.1:8000/v1
+REREACT_API_KEY=replace-with-your-key
+REREACT_MODELS=small-coder,large-coder
+```
 
 For a local GGUF model, install a trusted node-llama-cpp runtime beside the model and use the loop through the same DSH launcher.
 
@@ -71,11 +96,11 @@ node cli.mjs --cwd ../project --undo RUN_ID
 Open **ReReAct** in the DSH sidebar for a reviewed run. The same workspace is available in a conversation's session panel. Both views target the directory passed to the launcher. Selecting a different DSH chat leaves that target unchanged. The panel's budget and read-only setting apply only to its own jobs.
 
 ```sh
-node cli.mjs --web --cwd ../project --env /path/to/private.env --model MODEL_ID
+node cli.mjs --web --cwd ../project --env /path/to/private.env
 node cli.mjs --web --cwd ../project --edit src/price.js --check "node test/price.js"
 ```
 
-1. Choose a suggested task or write your own. Adjust the call limit, concurrent streams and single-session option under **Execution settings**. The launcher sets the maximums. Submit with **Run** or Ctrl/Command + Enter.
+1. Choose a suggested task or write your own. Check **Review model** and adjust the call limit, concurrent streams and single-session option under **Execution settings**. The launcher sets the maximums. Submit with **Run** or Ctrl/Command + Enter.
 2. Watch the request count, token usage, parallel streams and delivery counts. Expand an investigation to see its summary, paths and file versions. These observations may be incomplete.
 3. **Cancel** stops the headless process. **Resume** starts another turn on a completed read-only session. The history selector shows the last 50 runs in this workspace. Each new run has its own budget.
 4. To propose changes, start with approved paths and a check, then enable **Edit private copy**. Inspect the baseline, final check and exact diff. **Apply** and **Undo** each require confirmation. A check identifier is the first 12 hexadecimal characters of the command's SHA-256 digest. Patches over 512 KiB require terminal review.
@@ -97,6 +122,6 @@ On Windows PowerShell 5.1, write the overlay as UTF-8 with `node cli.mjs --print
 
 ## Validate
 
-`npm test` runs the policy, Web route and full-host tests against a local streaming fixture. The latter needs a working native sandbox and Git. Set `REREACT_BROWSER=chrome` to include the Chrome test. It exercises the DSH sidebar, investigations, session history, cancellation and patch review without live tokens.
+`npm test` runs the policy, Web route and full-host tests against a local streaming fixture. The latter needs a working native sandbox and Git. Set `REREACT_BROWSER=chrome` to include the Chrome test. It exercises model selection in chat and review, investigations, session history, cancellation and patch review without live tokens.
 
 Run `npm pack --ignore-scripts` here to create the standalone tarball. Test the installed CLI and Web surface from a fresh directory. The release channel is `next`. Packing never publishes to npm. The Python research harness has a separate entry point.
