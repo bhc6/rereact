@@ -2,16 +2,15 @@
 
 [LongMemEval](https://arxiv.org/abs/2410.10813) (ICLR 2025) asks 500 questions
 against chat histories of ~50 sessions and **~490,000 characters** -- about
-122K tokens. That size is the point. A flat harness has two options, and both
-are the thing this project exists to avoid:
+122K tokens. If a flat harness cannot fit the entire input, it can
 
 * **truncate** -- drop sessions until the history fits, and lose the answer
   whenever it was in a dropped one
 * **retrieve** -- embed, rank, and read the top-k, which turns the task into
   a retrieval benchmark and inherits the retriever's recall ceiling
 
-ReReAct takes the third option: recurse until each leaf is one session, read
-every session, and merge. No session is ever truncated and no retriever
+ReReAct recurses until each leaf is one session or a slice of its turns, reads
+every session, and merges the quotes. No session is ever truncated and no retriever
 decides what the model is allowed to see.
 
 The tree is::
@@ -55,7 +54,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..context import GlobalGoal
@@ -118,13 +117,15 @@ class Session:
         it. Size is handled by splitting, which is the whole premise.
         """
         lo, hi = turns if turns else (0, len(self.turns))
-        body = "\n".join(f"{r}: {c}".lstrip(": ") for r, c in self.turns[lo:hi])
+        body = "\n".join(
+            f"{role}: {content}" if role else content for role, content in self.turns[lo:hi]
+        )
         part = "" if turns is None or (lo, hi) == (0, len(self.turns)) else (
             f"(part {lo + 1}-{hi} of {len(self.turns)})"
         )
         # An undated passage -- a slice of a plain document rather than a chat
         # session -- gets no "[]" marker. Same splitting, same grounding.
-        head = f"[{self.date}]{part}" if self.date else part
+        head = f"[{self.date}] {part}".rstrip() if self.date else part
         return f"{head}\n{body}" if head else body
 
     def size(self, turns: tuple[int, int] | None = None) -> int:
@@ -146,6 +147,13 @@ class LongMemState(EnvState):
     #: Largest leaf prompt, in characters. A session over this is split into
     #: turn-chunks rather than truncated.
     session_chars: int = 6000
+
+    def apply_delta(self, delta: Mapping[str, Any]) -> None:
+        """Publish a directly executed root only after verification, including on reuse."""
+        changes = dict(delta)
+        if "evidence" in changes:
+            self.evidence = [dict(item) for item in changes.pop("evidence")]
+        EnvState.apply_delta(self, changes)
 
 
 def _state(env: EnvState) -> LongMemState:
@@ -240,6 +248,8 @@ class LongMemDomain(BaseDomain):
 
     def root(self, task: str, env: EnvState) -> TaskNode:
         state = _state(env)
+        state.evidence = []
+        state.answer = None
         return TaskNode(
             node_type=NODE_HISTORY,
             goal=task,
@@ -310,7 +320,7 @@ class LongMemDomain(BaseDomain):
             )
         start, end = self._range(node, state)
         n = end - start
-        if n <= 1:
+        if n <= 1 and self.fits(node, env):
             return None
         chunks = self._groups(n)
         child = NODE_SESSION if len(chunks) == n else NODE_SPAN
@@ -367,7 +377,10 @@ class LongMemDomain(BaseDomain):
             # to split, and the alternative is dropping it.
             return hi - lo <= 1 or session.size(turns) <= state.session_chars
         start, end = self._range(node, state)
-        return end - start <= 1
+        if end - start != 1:
+            return start == end
+        session = state.sessions[start]
+        return len(session.turns) <= 1 or session.size() <= state.session_chars
 
     def siblings_are_independent(self, node: TaskNode, env: EnvState) -> bool:
         """Sessions are read independently; one unreadable session must not
@@ -387,20 +400,18 @@ class LongMemDomain(BaseDomain):
             if single:
                 s = state.sessions[a]
                 out.append(
-                    TaskNode(
+                    node.child(
                         node_type=NODE_SESSION,
                         goal=f"Find evidence in the session of {s.date}",
                         inputs={"index": a, "date": s.date},
-                        constraints=node.constraints,
                     )
                 )
             else:
                 out.append(
-                    TaskNode(
+                    node.child(
                         node_type=NODE_SPAN,
                         goal=f"Find evidence in sessions {a + 1}-{b}",
                         inputs={"span": (a, b)},
-                        constraints=node.constraints,
                     )
                 )
         return out
@@ -421,11 +432,10 @@ class LongMemDomain(BaseDomain):
         lo, hi = self._turns(node, state) or (0, len(session.turns))
         idx = int(node.inputs["index"])
         return [
-            TaskNode(
+            node.child(
                 node_type=NODE_CHUNK,
                 goal=f"Find evidence in turns {lo + a + 1}-{lo + b} of {session.date}",
                 inputs={"index": idx, "date": session.date, "turns": (lo + a, lo + b)},
-                constraints=node.constraints,
             )
             for a, b in self._groups(hi - lo)
         ]
@@ -454,27 +464,42 @@ class LongMemDomain(BaseDomain):
             question=state.question, asked=asked, session=rendered
         )
 
+    def _session_prompt(self, state: LongMemState, rendered: str) -> str:
+        asked = (
+            f"(The question is being asked on {state.question_date}.)\n"
+            if state.question_date
+            else ""
+        )
+        return self._extract_prompt(state, asked, rendered)
+
+    def cache_inputs(self, node: TaskNode, env: EnvState) -> Any:
+        state = _state(env)
+        if node.node_type in (NODE_SESSION, NODE_CHUNK):
+            session = self._session(node, state)
+        else:
+            start, end = self._range(node, state)
+            if end - start != 1:
+                return None
+            session = state.sessions[start]
+        turns = self._turns(node, state)
+        return self._session_prompt(state, session.render(turns)), session.turns if turns else None
+
     def execute_session(
         self, node: TaskNode, env: EnvState, executor: Provider, context: Any
     ) -> NodeResult:
         state = _state(env)
         session = self._session(node, state)
         turns = self._turns(node, state)
-        asked = (
-            f"(The question is being asked on {state.question_date}.)\n"
-            if state.question_date
-            else ""
-        )
         data = self._ask(
             executor,
-            self._extract_prompt(state, asked, session.render(turns)),
+            self._session_prompt(state, session.render(turns)),
             tokens=400,
         )
         quotes = data.get("quotes")
         if isinstance(quotes, str):
             quotes = [quotes]
         if not isinstance(quotes, list):
-            quotes = []
+            raise ProviderError("expected a list of quotes")
         found = [
             {"date": session.date, "quote": str(q).strip()}
             for q in quotes
@@ -496,12 +521,11 @@ class LongMemDomain(BaseDomain):
         state = _state(env)
         start, end = self._range(node, state)
         if end - start == 1:
-            child = TaskNode(
-                node_type=NODE_SESSION,
-                goal=node.goal,
-                inputs={"index": start, "date": state.sessions[start].date},
-            )  # whole session: no "turns" key, so render() takes all of it
-            return self.execute_session(child, env, executor, context)
+            direct = replace(node, inputs={"index": start, "date": state.sessions[start].date})
+            result = self.execute_session(direct, env, executor, context)
+            if node.node_type == NODE_HISTORY:
+                result.state_delta = {"evidence": result.result}
+            return result
         raise ProviderError(
             f"{node.node_type} covering {end - start} sessions cannot be executed; "
             "it must be split"
@@ -587,6 +611,8 @@ class LongMemDomain(BaseDomain):
         unresolved: list[str] = []
         for child in children:
             unresolved.extend(child.unresolved)
+            if child.status not in (Status.SUCCESS, Status.PARTIAL):
+                continue
             evidence.extend(child.evidence)
             if isinstance(child.result, list):
                 gathered.extend(

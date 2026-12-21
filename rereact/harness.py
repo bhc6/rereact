@@ -18,6 +18,7 @@ Two invariants hold everywhere:
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -36,21 +37,12 @@ from .types import Decision, NodeResult, Status, TaskNode, Verdict
 
 @dataclass(frozen=True, slots=True)
 class Run:
-    """The three things that are constant for a whole run.
-
-    ``env``, ``run`` and ``goal`` were threaded through every private method as
-    separate parameters, which made each signature four lines long and each
-    call site repeat the same three names. They are set once in :meth:`run` and
-    never rebound, so they travel as one value.
-
-    Deliberately not a place to put node state: anything that varies per node
-    stays an explicit argument, so it is still obvious what a method depends
-    on.
-    """
+    """Shared run state and the worker budget available to this subtree."""
 
     env: EnvState
     ctx: RunContext
     goal: GlobalGoal
+    workers: int = 1
 
 
 @dataclass(slots=True)
@@ -101,7 +93,7 @@ class Harness:
         run = RunContext(self.budget, trace=self.trace)
         goal = self.domain.global_goal(task, env)
         root = self.domain.root(task, env)
-        state = Run(env=env, ctx=run, goal=goal)
+        state = Run(env=env, ctx=run, goal=goal, workers=self.parallelism.max_workers)
         error: str | None = None
 
         try:
@@ -155,7 +147,7 @@ class Harness:
         # unreadable -- retrying or buying a bigger model at the same window
         # does not help. Splitting is the only move, so EXECUTE is taken off
         # the table entirely rather than priced and lost on cost.
-        fits = self.domain.fits(node, r.env)
+        fits = self.policy.force_flat or self.domain.fits(node, r.env)
         if not fits and signature is None:
             return NodeResult(
                 status=Status.FAILURE,
@@ -330,6 +322,17 @@ class Harness:
             candidate.detail = verdict.detail or "verification failed"
         return verdict
 
+    def _cache_key(self, model_id: str, context: NodeContext, env: EnvState) -> str:
+        """Include the source and verification inputs added outside NodeContext."""
+        node = context.node
+        extra = getattr(self.domain, "cache_inputs", None)
+        identity = json.dumps(
+            (self.domain.name, context.render(), extra(node, env) if extra else None),
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+        return ResultCache.key(model_id, node.node_type, identity)
+
     def _reuse(
         self,
         node: TaskNode,
@@ -398,7 +401,7 @@ class Harness:
             # a similar-looking goal string.
             cache_key: str | None = None
             if self.cache is not None and last_failure is None:
-                cache_key = ResultCache.key(model_id, node.node_type, context.render())
+                cache_key = self._cache_key(model_id, context, r.env)
                 hit, cached = self.cache.get(cache_key)
                 r.ctx.count("cache_hits" if hit else "cache_misses")
                 if hit:
@@ -553,9 +556,9 @@ class Harness:
 
         cached: list[NodeResult | None] = [None] * len(group)
         if self.cache is not None:
-            for i, (node, ctx) in enumerate(zip(group, contexts, strict=True)):
-                key = ResultCache.key(model_id, node.node_type, ctx.render())
-                hit, value = self.cache.get(key)
+            keys = [self._cache_key(model_id, ctx, r.env) for ctx in contexts]
+            for i, node in enumerate(group):
+                hit, value = self.cache.get(keys[i])
                 r.ctx.count("cache_hits" if hit else "cache_misses")
                 if hit:
                     cached[i] = self._reuse(node, value, r, model_id)
@@ -612,10 +615,7 @@ class Harness:
                 r.ctx.count("calls_saved")
                 cached[slot] = answer
                 if self.cache is not None:
-                    key = ResultCache.key(
-                        model_id, node.node_type, contexts[slot].render()
-                    )
-                    self.cache.put(key, answer)
+                    self.cache.put(keys[slot], answer)
 
         # The batch itself cost one call, so the first success it delivered is
         # not a saving -- only the rest are.
@@ -662,7 +662,9 @@ class Harness:
         # and can run concurrently. Wall-clock then tracks tree *depth* rather
         # than node count. Order is preserved either way, so a parallel run and
         # a sequential one produce the same tree.
-        parallel = self.parallelism.enabled and len(children) >= self.parallelism.min_batch
+        concurrent_group = self.parallelism.enabled and len(children) >= self.parallelism.min_batch
+        width = min(r.workers, len(children)) if concurrent_group else 1
+        child_run = replace(r, workers=r.workers // width)
         completed: list[NodeResult] = []
 
         def solve_child(child: TaskNode) -> NodeResult:
@@ -670,10 +672,10 @@ class Harness:
             # they have not finished yet. That is a real constraint, not an
             # oversight: a domain whose children depend on each other must
             # keep ``max_workers=1`` or express the dependency as depth.
-            seen = () if parallel else tuple(completed)
+            seen = () if concurrent_group else tuple(completed)
             return self._solve(
                 child,
-                r,
+                child_run,
                 parent_result=parent_result,
                 siblings=seen,
             )
@@ -697,10 +699,11 @@ class Harness:
         if batched is not None:
             results = batched
             completed = list(results)
-        elif parallel:
+        elif width > 1:
             r.ctx.count("parallel_batches")
-            r.ctx.log("parallel", node, f"{len(children)} siblings concurrently")
-            results = map_siblings(children, solve_child, self.parallelism, stop_early=halt)
+            r.ctx.log("parallel", node, f"{len(children)} siblings on {width} workers")
+            limits = replace(self.parallelism, max_workers=width)
+            results = map_siblings(children, solve_child, limits, stop_early=halt)
             completed = list(results)
         else:
             results = []

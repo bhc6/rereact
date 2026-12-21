@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 from .capability import CapabilityTable, Ladder
 from .types import Decision, DecompositionSignature
@@ -130,6 +131,7 @@ class Policy:
     expressed in the ladder's cost unit.
     """
 
+    force_flat: ClassVar[bool] = False
     ladder: Ladder
     capability: CapabilityTable
     budget: Budget = field(default_factory=Budget)

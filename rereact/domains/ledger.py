@@ -22,6 +22,7 @@ suite stop discriminating.
 
 from __future__ import annotations
 
+import math
 import random
 import re
 from collections.abc import Mapping, Sequence
@@ -127,6 +128,17 @@ class LedgerDomain(BaseDomain):
 
     def node_types(self) -> Mapping[str, float]:
         return {NODE_QUERY: 0.25, NODE_COMPUTE: 0.60, NODE_LOOKUP: 0.85}
+
+    def cache_inputs(self, node: TaskNode, env: EnvState) -> Any:
+        state = _state(env)
+        expr = self._expr_for(node, env)
+        return (
+            state.document,
+            state.quantities,
+            state.tolerance,
+            repr(expr),
+            node.inputs.get("quantity"),
+        )
 
     def root(self, task: str, env: EnvState) -> TaskNode:
         state = _state(env)
@@ -301,7 +313,7 @@ class LedgerDomain(BaseDomain):
         expected = state.quantities.get(name)
         if expected is None:
             return Verdict.failed(f"no quantity named {name!r} in this document")
-        if abs(value - expected) > state.tolerance:
+        if not math.isfinite(expected) or abs(value - expected) > state.tolerance:
             return Verdict.failed(f"{name}: read {value:g}, document says {expected:g}")
         return Verdict.passed(f"{name} = {value:g}", evidence=(f"{name}={value:g}",))
 
@@ -318,7 +330,9 @@ class LedgerDomain(BaseDomain):
         if expr is None:
             return Verdict.failed("no expression to check against")
         expected = expr.evaluate(state.quantities)
-        if abs(value - expected) > max(state.tolerance, abs(expected) * 1e-9):
+        if not math.isfinite(expected) or abs(value - expected) > max(
+            state.tolerance, abs(expected) * 1e-9
+        ):
             return Verdict.failed(f"{expr.describe()} = {expected:g}, but got {value:g}")
         return Verdict.passed(
             f"{expr.describe()} = {value:g}", evidence=(f"{expr.describe()}={value:g}",)
@@ -418,7 +432,7 @@ def _as_number(result: NodeResult) -> float | None:
     v = result.result
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return None
-    return float(v)
+    return float(v) if math.isfinite(v) else None
 
 
 def _not_a_number(result: NodeResult) -> Verdict:

@@ -26,6 +26,8 @@ from ..types import Decision, DecompositionSignature
 class FlatPolicy(Policy):
     """Always execute on the base tier. The "just ask the model" control."""
 
+    force_flat = True
+
     #: No as-needed fallback: a flat baseline that silently decomposes on
     #: failure is not flat, and stops being a control.
     adaptive: bool = False

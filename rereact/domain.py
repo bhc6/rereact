@@ -174,6 +174,10 @@ class BaseDomain:
 
     name: str = "base"
 
+    def cache_inputs(self, node: TaskNode, env: EnvState) -> Any:
+        """Return JSON-serializable prompt or verifier inputs absent from the context."""
+        return None
+
     def _dispatch(self, verb: str, node: TaskNode):
         handler = getattr(self, f"{verb}_{node.node_type}", None)
         if handler is None:

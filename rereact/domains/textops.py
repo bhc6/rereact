@@ -213,6 +213,15 @@ class TextOpsDomain(BaseDomain):
     def tools_for(self, node: TaskNode, env: EnvState) -> Sequence[ToolSpec]:
         return ()  # leaves answer with JSON; no tool calls needed
 
+    def cache_inputs(self, node: TaskNode, env: EnvState) -> Any:
+        state = _state(env)
+        source, _ = self._source(node, state)
+        specs = [
+            (spec.name, spec.description, spec.grounded, repr(spec.kind), spec.required)
+            for spec in self._fields_for(node, state)
+        ]
+        return source, specs, self.max_section_chars
+
     def siblings_are_independent(self, node: TaskNode, env: EnvState) -> bool:
         """Always true here: extraction is map-style.
 
@@ -619,7 +628,9 @@ class TextOpsDomain(BaseDomain):
         state = _state(env)
         values = _as_mapping(result) or {}
         missing = [
-            f.name for f in state.fields if f.required and values.get(f.name) is None
+            spec.name
+            for spec in self._fields_for(node, state)
+            if spec.required and values.get(spec.name) is None
         ]
         if missing:
             return Verdict.failed(f"required field(s) not found: {', '.join(missing)}")
@@ -731,12 +742,14 @@ class TextOpsDomain(BaseDomain):
         return tuple(f"{f.name}: {f.description}" for f in self._fields_for(node, state))
 
     def _fields_for(self, node: TaskNode, state: TextOpsState) -> list[FieldSpec]:
-        """The fields a non-leaf node is responsible for.
+        """The fields this node is responsible for.
 
         Defaults to all of them; a node carrying a ``fields`` binding owns
         just that slice, which is how a schema wider than ``max_fan_out`` gets
         divided up instead of being repeated whole at every node.
         """
+        if node.node_type == NODE_FIELD:
+            return [_field(state, str(node.inputs["field"]))]
         if "fields" in node.inputs and isinstance(node.inputs["fields"], tuple):
             wanted = set(node.inputs["fields"])
             return [f for f in state.fields if f.name in wanted]
