@@ -176,77 +176,57 @@ def judge(provider, rec: dict, response: str) -> bool:
     return reply.text.strip().lower().startswith("yes")
 
 
-def run_truncate(provider, rec: dict, budget_chars: int) -> tuple[str, int]:
-    """Baseline: fill ``budget_chars`` with history, most recent first.
-
-    Models what a harness does when the history exceeds the model's window.
-    **It is only a fair baseline when the budget really is the model's
-    limit** -- see ``run_full`` and the warning in ``main``.
-    """
-    kept: list[str] = []
+def _history(rec: dict, budget_chars: int | None) -> tuple[str, int]:
+    """Pack whole sessions and count the turn content actually included."""
+    sessions = list(zip(rec["haystack_dates"], rec["haystack_sessions"], strict=True))
+    if budget_chars is not None:
+        sessions.reverse()
+    blocks: list[str] = []
     used = 0
-    for date, turns in zip(
-        reversed(rec["haystack_dates"]), reversed(rec["haystack_sessions"]), strict=False
-    ):
-        body = "\n".join(f"{t.get('role')}: {t.get('content')}" for t in turns)
+    included = 0
+    for date, turns in sessions:
+        body = "\n".join(f"{turn.get('role')}: {turn.get('content')}" for turn in turns)
         block = f"[{date}]\n{body}"
-        if used + len(block) > budget_chars:
+        size = len(block) + (2 if blocks else 0)
+        if budget_chars is not None and used + size > budget_chars:
             break
-        kept.append(block)
-        used += len(block)
+        blocks.append(block)
+        used += size
+        included += sum(len(turn.get("content", "")) for turn in turns)
+    return "\n\n".join(blocks), included
+
+
+def _baseline(provider, rec: dict, budget_chars: int | None) -> tuple[str, int]:
+    """Return the response and the number of history content characters supplied."""
+    history, included = _history(rec, budget_chars)
+    order = " (most recent first)" if budget_chars is not None else ""
     prompt = (
         "Answer the question using the chat history below.\n\n"
         f"QUESTION: {rec['question']}\n"
         f"(The question is being asked on {rec.get('question_date', '')}.)\n\n"
-        "HISTORY (most recent first):\n"
-        + "\n\n".join(kept)
-        + "\n\nIf the history does not contain the answer, say so. "
-        'Reply with JSON only: {"answer": "<short answer>"}'
-    )
-    try:
-        raw = provider.complete(prompt, max_tokens=400, temperature=0.0).text
-    except Exception as exc:  # noqa: BLE001
-        return f"(provider error: {type(exc).__name__})", 1
-    try:
-        data = json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
-        return str(data.get("answer", raw)).strip(), 1
-    except (ValueError, KeyError):
-        return raw.strip(), 1
-
-
-def run_full(provider, rec: dict) -> tuple[str, int]:
-    """Baseline: put the ENTIRE history in one call.
-
-    The fair comparison, and the one that was missing. ``qwen3.6-flash``
-    accepts 4,000,000 characters and finds a planted needle at 90% depth in
-    1,000,000 -- so on a 490,000-character haystack the flat baseline does not
-    have to truncate at all. Measuring against a 24,000-character budget
-    compared this harness to a handicapped opponent and inflated the gap.
-
-    This is the baseline a reader should hold the harness to: same model, same
-    question, the whole document, one call.
-    """
-    history = "\n\n".join(
-        f"[{date}]\n" + "\n".join(f"{t.get('role')}: {t.get('content')}" for t in turns)
-        for date, turns in zip(rec["haystack_dates"], rec["haystack_sessions"], strict=False)
-    )
-    prompt = (
-        "Answer the question using the chat history below.\n\n"
-        f"QUESTION: {rec['question']}\n"
-        f"(The question is being asked on {rec.get('question_date', '')}.)\n\n"
-        f"HISTORY:\n{history}\n\n"
+        f"HISTORY{order}:\n{history}\n\n"
         "If the history does not contain the answer, say so. "
         'Reply with JSON only: {"answer": "<short answer>"}'
     )
     try:
         raw = provider.complete(prompt, max_tokens=400, temperature=0.0).text
-    except Exception as exc:  # noqa: BLE001
-        return f"(provider error: {type(exc).__name__})", 1
+    except Exception:
+        return "", 0
     try:
         data = json.loads(raw[raw.index("{") : raw.rindex("}") + 1])
-        return str(data.get("answer", raw)).strip(), 1
-    except (ValueError, KeyError):
-        return raw.strip(), 1
+        return str(data.get("answer", raw)).strip(), included
+    except ValueError:
+        return raw.strip(), included
+
+
+def run_truncate(provider, rec: dict, budget_chars: int) -> tuple[str, int]:
+    """Return the response and included content length for the most recent sessions."""
+    return _baseline(provider, rec, budget_chars)
+
+
+def run_full(provider, rec: dict) -> tuple[str, int]:
+    """Return the response and included content length for the full history."""
+    return _baseline(provider, rec, None)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -284,6 +264,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--save", metavar="PATH")
     p.add_argument("--list", action="store_true", help="describe the data and exit")
     args = p.parse_args(argv)
+    if args.baseline_workers < 1 or args.workers < 1 or args.budget_chars < 0:
+        p.error("worker counts must be positive and budget must be nonnegative")
 
     if not Path(args.data).exists():
         print(f"benchmark not found: {args.data}", file=sys.stderr)
@@ -292,6 +274,9 @@ def main(argv: list[str] | None = None) -> int:
 
     kinds = set(args.types.split(",")) if args.types else None
     records = load(args.data, args.limit, kinds, stratified=args.stratified)
+    if not records:
+        print("0 questions matched the filters")
+        return 0 if args.list else 2
 
     if args.list:
         import statistics
@@ -332,6 +317,7 @@ def main(argv: list[str] | None = None) -> int:
     print("-" * 96)
 
     rows: list[dict] = []
+    solver_seconds: list[float] = []
     t_all = time.perf_counter()
     for i, rec in enumerate(records, 1):
         state = state_for(rec, args.session_chars)
@@ -351,6 +337,7 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:  # noqa: BLE001 -- one bad question must not stop the sweep
             answer, calls = f"(harness error: {type(exc).__name__}: {exc})", 0
         dt = time.perf_counter() - t0
+        solver_seconds.append(dt)
 
         ok = judge(grader, rec, answer)
         rows.append(
@@ -373,10 +360,12 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     elapsed = time.perf_counter() - t_all
+    solve_time = sum(solver_seconds)
     hits = sum(r["correct"] for r in rows)
     print("-" * 96)
     print(f"ReReAct: {hits}/{len(rows)} = {hits / max(1, len(rows)):.1%}  "
-          f"({sum(r['calls'] for r in rows)} calls, {elapsed:.0f}s)")
+          f"({sum(row['calls'] for row in rows)} calls, {solve_time:.1f}s solving, "
+          f"{elapsed:.1f}s including grading)")
 
     by_type: dict[str, list[bool]] = {}
     for r in rows:
@@ -399,25 +388,30 @@ def main(argv: list[str] | None = None) -> int:
 
         def one(rec):
             t0 = time.perf_counter()
-            answer, _ = (
+            answer, included = (
                 run_full(provider, rec)
                 if full
                 else run_truncate(provider, rec, args.budget_chars)
             )
-            return answer, time.perf_counter() - t0
+            return answer, included, time.perf_counter() - t0
 
         b_t0 = time.perf_counter()
         with ThreadPoolExecutor(max_workers=args.baseline_workers) as pool:
             outcomes = list(pool.map(one, records))
+        b_wall = time.perf_counter() - b_t0
 
         b_hits = 0
         b_secs = []
-        for i, (rec, (answer, dt)) in enumerate(zip(records, outcomes, strict=True), 1):
-            ok = judge(grader, rec, answer)
+        seen = 0
+        for i, (rec, outcome) in enumerate(zip(records, outcomes, strict=True), 1):
+            answer, included, dt = outcome
+            seen += included
+            ok = bool(answer) and judge(grader, rec, answer)
             b_hits += ok
             b_secs.append(dt)
             rows[i - 1]["baseline_correct"] = ok
             rows[i - 1]["baseline_answer"] = answer
+            rows[i - 1]["baseline_content_chars"] = included
             rows[i - 1]["baseline_seconds"] = round(dt, 1)
             print(f"{i:>3} {'Y' if ok else '.':>3} {dt:>6.0f}s  "
                   f"{rec['question'][:52]}", flush=True)
@@ -425,20 +419,15 @@ def main(argv: list[str] | None = None) -> int:
             sum(len(t.get("content", "")) for s in r["haystack_sessions"] for t in s)
             for r in records
         ]
-        seen = sum(total_chars) if full else sum(
-            min(args.budget_chars, c) for c in total_chars
-        )
-        b_wall = time.perf_counter() - b_t0
         b_mean = sum(b_secs) / max(1, len(b_secs))
         label = "flat (full ctx)" if full else "flat (truncate)"
         print(
             f"\n{label}: {b_hits}/{len(rows)} = {b_hits / max(1, len(rows)):.1%}"
-            f"   reading {seen / sum(total_chars):.0%} of the history"
+            f"   reading {seen / max(1, sum(total_chars)):.0%} of the history"
             f"   {b_mean:.0f}s/question (per call; {b_wall:.0f}s wall)"
         )
         print(f"ReReAct:        {hits}/{len(rows)} = {hits / max(1, len(rows)):.1%}"
-              f"   reading 100% of the history"
-              f"   {elapsed / max(1, len(rows)):.0f}s/question")
+              f"   {solve_time / len(solver_seconds):.0f}s/question")
 
     if args.save:
         Path(args.save).parent.mkdir(parents=True, exist_ok=True)

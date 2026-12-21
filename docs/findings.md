@@ -97,7 +97,8 @@ dependency as depth.
 
 ## 4. Caching: 50% hit rate, half the calls
 
-Keyed on `(model, node_type, assembled context)` — not on the goal string.
+Cache keys now include the model, domain, node type, assembled context and
+the domain's additional source and verification inputs.
 
 The first measurement showed **0%**, correctly: one pass over distinct tasks
 has nothing to reuse. Measuring the thing caching is actually for (repeated
@@ -531,11 +532,9 @@ costs what he says it costs.
 
 ---
 
-## 11. LongMemEval: the accuracy claim, finally measured
+## 11. LongMemEval with a 24,000-character baseline
 
-§9 recorded three negative results and named what was missing: *genuinely long
-context, real documents, a task the flat model cannot already do*.
-[LongMemEval](https://arxiv.org/abs/2410.10813) (ICLR 2025) supplies all three.
+[LongMemEval](https://arxiv.org/abs/2410.10813) (ICLR 2025) contains
 500 questions over chat histories of ~50 sessions and **~490,000 characters** --
 about 122K tokens of real, human-written conversation.
 
@@ -552,22 +551,13 @@ solver and judge, official grading prompts from the benchmark repo:
 | temporal-reasoning | **12/20** | 0/20 |
 | **total** | **94/120 = 78%** | **7/120 = 6%** |
 
-95 calls and 12.9s per question, reading **100%** of the history against the
-baseline's 5%. Zero harness errors. 95% CI on the ReReAct figure:
-**70.1% to 84.8%** (Wilson).
+### Limits of this historical comparison
 
-### Why this is a fair comparison and not a rigged one
-
-The flat baseline gets the same model, the same judge and the same questions.
-Its disadvantage is not a handicap imposed on it -- it is the actual constraint:
-490,000 characters do not fit in the window, so something must be dropped. The
-baseline keeps the **most recent** 24,000 characters, which is the strongest
-ordering available for a benchmark where later information overrides earlier.
-It still sees 5% of the history.
-
-That is what makes this different from §9's negative results. There the flat
-model could already do the task, so recursion had nothing to add. Here it
-structurally cannot, and the gap is 69 points.
+The original run imposed a 24,000-character limit on the baseline. The reported
+5% coverage came from that limit and overstated the content when whole sessions
+did not fit. This run also predates corrections to cache isolation, quote
+validation and solver timing. Use `--baseline full` for a new comparison if
+the model can accept the entire history. The table does not measure that case.
 
 ### The retrieval ceiling
 
@@ -581,12 +571,9 @@ file carries BM25 session-level recall, measured over all 500 questions:
 | @10 | 79.2% |
 | @50 | 85.6% |
 
-**A retrieval system cannot exceed its recall.** At top-5 -- a typical setting
--- the gold session is absent from the reader's input 24% of the time, and no
-amount of reader quality recovers it. Recursion has no such ceiling: every
-session is read, so recall is 100% by construction. That is the structural
-argument for the approach, and it is the one that survives He 2026 -- it is a
-claim about *what the model can see*, not about retention.
+At top-5 the retriever omitted the gold session 24% of the time. Recursion
+schedules all sessions, but failed extraction and verification can still
+leave the answerer without the relevant information.
 
 ### Where it still fails, and why
 

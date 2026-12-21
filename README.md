@@ -27,11 +27,10 @@ inside that envelope.
              +-----> reduce <--------+
 ```
 
-- **Status:** alpha, and honest about it. The kernel, three domain packs,
-  baselines, an MCP server and benchmark runners work, with 168 tests.
-- **On LongMemEval** (ICLR 2025, 490,000-character chat histories):
-  **78% vs 6%** for the same model reading what fits in its window.
-  120 stratified questions, official grading. [§11](docs/findings.md)
+- **Status** is alpha. The package includes four domain packs, baselines,
+  an MCP server and offline tests.
+- **LongMemEval** supports full-history and truncated baselines. The
+  [historical run](docs/findings.md) capped the baseline at 24,000 characters.
 - **On speed:** **4.29x faster** live (concurrency, caching, batching) at
   identical accuracy, and **zero-call** reuse across processes.
 - **On context:** the per-call prompt stays **flat (1.06x) while the task
@@ -246,12 +245,9 @@ the full record, including two bugs the hunt exposed in the task generator.
 **That hunt pointed at the right answer by elimination.** Every one of those
 probes made the *reasoning* harder while keeping the input small enough to
 read. Flat never broke, because reasoning was never the binding constraint.
-The constraint is **what fits in the window** -- and on LongMemEval, where the
-input is 490,000 characters and no amount of reasoning recovers a session the
-model never saw, the same flat baseline scores 6% against this harness's 78%.
-
-Recursion buys coverage, not reasoning. The negative results above are what
-established that, and they are worth more than the positive one.
+For long inputs, compare both approaches with the same model and document how
+much text the baseline actually receives. A truncated comparison alone cannot
+establish an advantage over a model that can read the full document.
 
 ### Latency, live models
 
@@ -303,32 +299,32 @@ harness = build_harness(
 A parallel run and a sequential one produce byte-identical trees
 (`test_parallel_run_gives_the_same_answer_as_sequential`).
 
-The cache is keyed on `(model, node_type, assembled context)`. That works here
-and not in a flat agent: a flat trajectory's context grows monotonically, so no
-two steps ever share a key, while a node's context is assembled from bounded
-projections -- so the same sub-problem yields the same key across retries,
-parents and runs. Two rules keep it correct: only **verified successes** are
-stored, and the **model is part of the key**.
+The cache key includes the model, domain, node type, rendered context and
+domain-specific inputs. Implement `cache_inputs(node, env)` when a custom
+domain uses extra source text or verifier settings. Only verified successes
+are stored. The updated keys invalidate entries from older runs.
 
-Constraint, stated plainly: parallel siblings cannot see each other's results.
+`max_workers` caps concurrent execution across the entire run.
+Parallel siblings cannot see each other's results.
 A domain whose children depend on one another must keep `max_workers=1` or
 express the dependency as depth.
 
-## LongMemEval: 78% vs 6%
+## LongMemEval comparisons
 
 [LongMemEval](https://arxiv.org/abs/2410.10813) (ICLR 2025) asks 500 questions
 against chat histories of ~50 sessions and **~490,000 characters** -- about
-122K tokens of real conversation. It is the task this harness was built for,
-because a flat harness has only two options and both lose information:
-truncate, or retrieve and inherit the retriever's recall.
+122K tokens of real conversation. Use the full baseline when the provider
+supports the input. The runner measures each solver's time before grading.
 
 ```bash
 python examples/longmemeval.py --model qwen3.6-flash -n 120 --stratified \
-    --baseline truncate --data /path/to/longmemeval_s
+    --baseline full --data /path/to/longmemeval_s
 ```
 
-120 stratified questions (20 per type), `qwen3.6-flash` solving and judging,
-official grading prompts from the benchmark repo:
+**Historical results** used `--baseline truncate --budget-chars 24000` on
+120 stratified questions (20 per type), with `qwen3.6-flash` solving and
+judging. These numbers predate the cache and evidence fixes. A new full-history
+comparison is still needed.
 
 | question type | ReReAct | flat (truncate) |
 |---|---|---|
@@ -340,15 +336,12 @@ official grading prompts from the benchmark repo:
 | temporal-reasoning | **12/20** | 0/20 |
 | **total** | **94/120 = 78%** | **7/120 = 6%** |
 
-95 calls and 12.9s per question, reading **100%** of the history against the
-baseline's 5%. Zero harness errors. 95% CI on the ReReAct figure:
-**70.1% to 84.8%** (Wilson). Same model, same judge, same questions.
+The previous coverage estimate counted the entire budget even when a
+session did not fit. The runner now records the content characters actually
+included in each baseline prompt as `baseline_content_chars`.
 
-**The ceiling this is really against is retrieval.** BM25 session-level recall
-on this benchmark is 60% @1, 76% @5, 86% @50. A retrieval system cannot exceed
-its recall -- at top-5 the gold session is simply absent from the reader's
-input a quarter of the time. Recursion reads every session, so recall is 100%
-by construction. That is the structural argument for the approach.
+The recursive solver schedules every session for extraction. Failed model
+calls or rejected quotes can still reduce the evidence available to the answerer.
 
 **Where it still fails:** the weak types are temporal reasoning and
 multi-session (12/20 each), and the recurring cause is the same thing -- counting
@@ -490,6 +483,7 @@ rereact/
   providers/      OpenAI-compatible client; scripted fakes for tests
   domains/        textops.py (extraction), ledger.py (arithmetic composition),
                   longmem.py (QA over very long chat histories)
+                  longbench.py (multiple-choice QA over long documents)
   baselines/      flat and fixed-depth controls
   bench/          A/B runner over seeded tasks, with difficulty knobs
 examples/
@@ -497,7 +491,8 @@ examples/
   latency_experiment.py  what concurrency, caching and batching are worth
   context_experiment.py  does per-node context stay bounded as tasks grow?
   retention_experiment.py  per-level retention C, with verification on and off
-  longmemeval.py         LongMemEval (ICLR 2025), vs a truncating baseline
+  longmemeval.py         LongMemEval with full or truncated history
+  longbench.py           LongBench v2 with optional flat comparison
 ```
 
 ## Running against real models

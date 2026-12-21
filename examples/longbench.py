@@ -28,14 +28,10 @@ Usage::
     python examples/longbench.py --data ... --model qwen3.6-flash -n 12 --stratified
     python examples/longbench.py --data ... --model qwen3.6-flash -n 12 --length long
 
-The baseline reads up to the model's **measured** limit -- 4,000,000
-characters for qwen3.6-flash, which retrieves a planted needle from a
-1,000,000-character context at 90% depth. At the 2,000,000-character default
-it reads 90% of LongBench v2 contexts in full. A baseline given less than the
-model can take is not a baseline, and the number it produces is worthless.
+The flat baseline reads up to 2,000,000 characters by default. Set
+--budget-chars to a size supported by the model and report the coverage.
 
-**Cost.** A long-split question is ~150 leaf calls at the default chunk size,
-and the largest single question is ~1,300. Start with ``-n 4``.
+**Cost.** Large questions can take thousands of calls. Start with ``-n 4``.
 """
 
 from __future__ import annotations
@@ -57,6 +53,7 @@ from rereact.domains.longbench import (  # noqa: E402
     LongBenchDomain,
     LongBenchState,
     chunk,
+    parse_letter,
 )
 from rereact.policy import Budget, RetryPolicy  # noqa: E402
 from rereact.providers import OpenAICompatProvider  # noqa: E402
@@ -141,42 +138,8 @@ def state_for(rec: dict, chunk_chars: int) -> LongBenchState:
     )
 
 
-def parse_letter(text: str) -> str | None:
-    """Pull the answer letter out of a free-text reply.
-
-    Prefers the official "The correct answer is (X)" form, then a bare
-    parenthesised letter, then a standalone letter. Returns ``None`` rather
-    than guessing, so the caller decides what an unparseable reply scores.
-    """
-    import re
-
-    up = (text or "").upper()
-    for pattern in (
-        r"CORRECT ANSWER IS[:\s]*\(?([ABCD])\)?",
-        r"ANSWER[:\s]*\(?([ABCD])\)?",
-        r"\(([ABCD])\)",
-        r"\b([ABCD])\b",
-    ):
-        m = re.search(pattern, up)
-        if m:
-            return m.group(1)
-    return None
-
-
 def run_flat(provider, rec: dict, budget_chars: int) -> str:
-    """Baseline: read up to the model's real limit, then answer.
-
-    **This baseline must not be handicapped.** It was, once: the LongMemEval
-    runner gave it 24,000 characters against a model that accepts 4,000,000
-    and retrieves a needle from 1,000,000, which turned a measurement into an
-    advertisement. The default budget here is the measured ceiling, so on 90%
-    of LongBench v2 this baseline reads the entire context and the comparison
-    is between two ways of using a window that is big enough either way.
-
-    Keeps the **head** when it must truncate -- for documents, papers and
-    repositories the opening carries more answerable content than a middle
-    slice.
-    """
+    """Answer from the longest prefix permitted by the configured budget."""
     prompt = _FLAT.format(
         context=rec["context"][:budget_chars],
         question=rec["question"],
@@ -205,11 +168,7 @@ def main(argv: list[str] | None = None) -> int:
         "--budget-chars",
         type=int,
         default=2_000_000,
-        help="how much the flat baseline may read. The DEFAULT IS THE MODEL'S "
-        "MEASURED LIMIT, not a handicap: qwen3.6-flash accepts 4,000,000 "
-        "characters and finds a planted needle at 90%% depth in 1,000,000. "
-        "2M covers 90%% of LongBench v2 contexts in full. Setting this low "
-        "produces a flattering comparison, not a meaningful one.",
+        help="maximum context characters for the flat baseline (default 2,000,000)",
     )
     p.add_argument("--workers", type=int, default=12)
     p.add_argument("--max-chars", type=int, default=0, help="skip larger contexts")
@@ -218,6 +177,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--save", metavar="PATH")
     p.add_argument("--list", action="store_true")
     args = p.parse_args(argv)
+    if args.chunk_chars < 1 or args.workers < 1 or args.budget_chars < 0:
+        p.error("chunk size and workers must be positive and budget must be nonnegative")
+    compare = args.baseline == "flat"
 
     if not Path(args.data).exists():
         print(f"not found: {args.data}", file=sys.stderr)
@@ -235,6 +197,10 @@ def main(argv: list[str] | None = None) -> int:
         stratified=args.stratified,
         seed=args.seed,
     )
+
+    if not records:
+        print("0 questions matched the filters")
+        return 0 if args.list else 2
 
     if args.list:
         import statistics
@@ -260,7 +226,8 @@ def main(argv: list[str] | None = None) -> int:
     cache = PersistentCache(args.cache, namespace=f"longbench/{args.model}")
 
     print(f"LongBench v2  model={args.model}  {len(records)} questions")
-    print(f"{'#':>3} {'len':<7}{'diff':<6}{'got':>4}{'ref':>4} {'flat':>5} "
+    flat_heading = f" {'flat':>5}" if compare else ""
+    print(f"{'#':>3} {'len':<7}{'diff':<6}{'got':>4}{'ref':>4}{flat_heading} "
           f"{'calls':>6}{'sec':>7}  domain")
     print("-" * 92)
 
@@ -277,16 +244,21 @@ def main(argv: list[str] | None = None) -> int:
             cache=cache,
         )
         t0 = time.perf_counter()
+        calls = 0
+        got = ""
+        status = "error"
         try:
             report = harness.run(rec["question"], state)
-            got = domain.answer(state, provider)
-            calls = report.stats.calls + 1
+            status = report.result.status.value
+            calls = report.stats.calls
+            if any(leaf.ok for leaf in report.leaves()):
+                calls += 1
+                got = domain.answer(state, provider)
         except Exception as exc:  # noqa: BLE001
-            got, calls = "", 0
+            status = "error"
             print(f"    error: {type(exc).__name__}: {exc}", flush=True)
         dt = time.perf_counter() - t0
 
-        flat = run_flat(provider, rec, args.budget_chars) if args.baseline == "flat" else ""
         rows.append(
             {
                 "_id": rec["_id"],
@@ -297,28 +269,31 @@ def main(argv: list[str] | None = None) -> int:
                 "chunks": len(state.sessions),
                 "answer": rec["answer"],
                 "got": got,
-                "correct": got == rec["answer"],
-                "flat": flat,
-                "flat_correct": flat == rec["answer"],
+                "correct": bool(got) and got == rec["answer"],
+                "extraction_status": status,
                 "calls": calls,
                 "seconds": round(dt, 1),
                 "evidence": len(state.evidence),
             }
         )
-        r = rows[-1]
+        flat_column = ""
+        if compare:
+            flat = run_flat(provider, rec, args.budget_chars)
+            rows[-1].update(flat=flat, flat_correct=bool(flat) and flat == rec["answer"])
+            flat_column = f" {flat or '-':>5}"
         print(
             f"{i:>3} {rec['length']:<7}{rec['difficulty']:<6}"
-            f"{got or '-':>4}{rec['answer']:>4} {flat or '-':>5} "
+            f"{got or '-':>4}{rec['answer']:>4}{flat_column} "
             f"{calls:>6}{dt:>7.1f}  {rec['domain'][:30]}",
             flush=True,
         )
 
     n = len(rows)
     hits = sum(r["correct"] for r in rows)
-    fhits = sum(r["flat_correct"] for r in rows)
     print("-" * 92)
     print(f"ReReAct:  {hits}/{n} = {hits / max(1, n):.1%}")
-    if args.baseline == "flat":
+    if compare:
+        fhits = sum(row["flat_correct"] for row in rows)
         seen = sum(min(args.budget_chars, r["context_chars"]) for r in rows)
         total = sum(r["context_chars"] for r in rows)
         print(f"flat:     {fhits}/{n} = {fhits / max(1, n):.1%}"
@@ -336,9 +311,11 @@ def main(argv: list[str] | None = None) -> int:
             print()
             for k, v in sorted(groups.items()):
                 a = sum(x["correct"] for x in v)
-                b = sum(x["flat_correct"] for x in v)
-                print(f"  {k:<10} rereact {a}/{len(v)} = {a / len(v):>5.0%}"
-                      f"   flat {b}/{len(v)} = {b / len(v):>5.0%}")
+                label = f"  {k:<10} rereact {a}/{len(v)} = {a / len(v):>5.0%}"
+                if compare:
+                    flat_hits = sum(row["flat_correct"] for row in v)
+                    label += f"   flat {flat_hits}/{len(v)} = {flat_hits / len(v):>5.0%}"
+                print(label)
 
     if args.save:
         Path(args.save).parent.mkdir(parents=True, exist_ok=True)

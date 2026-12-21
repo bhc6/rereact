@@ -15,8 +15,7 @@ guess, and guessing scores 25%. Any claimed gain has to clear that floor,
 which is a much harder bar than beating a baseline that cannot answer at all.
 
 **It is genuinely enormous.** The median context is 417,000 characters and the
-largest is **16.2 million** -- roughly 4M tokens, thirty times what any
-current model's window holds. On the long split (128k-2M words) the published
+largest is **16.2 million**. On the long split (128k-2M words) the published
 numbers show small models sitting at chance:
 
     Llama 3.1 8B    25.9%        (random = 25.0%)
@@ -44,17 +43,38 @@ read, that a quote can be checked against.
 
 from __future__ import annotations
 
-import json
 import re
 from typing import Any
 
 from ..errors import ProviderError
-from ..providers.base import Provider
+from ..providers.base import Provider, parse_json_loose
 from .longmem import LongMemDomain, LongMemState, Session
 
-#: Paragraph break, the preferred chunk boundary.
-_PARA = re.compile(r"\n\s*\n")
-_LETTER = re.compile(r"\b([ABCD])\b")
+
+def parse_letter(text: str) -> str | None:
+    """Accept explicit answers or an unambiguous option label from either solver."""
+    raw = (text or "").strip()
+    if raw.startswith(("{", "```")):
+        try:
+            data = parse_json_loose(raw)
+        except ProviderError:
+            return None
+        if not isinstance(data, dict) or not isinstance(data.get("answer"), str):
+            return None
+        raw = data["answer"].strip()
+    raw = raw.upper().replace("*", "")
+    explicit = re.search(
+        r"\bANSWER\b(?:\s+IS\b)?\s*[:=]?\s*(?:(?:CHOICE|OPTION)\s+)?"
+        r"\(?([A-D])(?=\)|[.,!]|$|\s+BECAUSE\b)",
+        raw,
+    )
+    if explicit:
+        return explicit.group(1)
+    bare = re.fullmatch(r"(?:(?:CHOICE|OPTION)\s+)?([A-D])[.!]?", raw)
+    if bare:
+        return bare.group(1)
+    labels = set(re.findall(r"\(([A-D])\)", raw))
+    return labels.pop() if len(labels) == 1 else None
 
 _EXTRACT_MC = """You are reading ONE excerpt from a very long document, looking
 for anything that bears on a question. You are NOT answering the question.
@@ -99,40 +119,23 @@ Reply with JSON only: {{"answer": "<A, B, C or D>", "why": "<one short line>"}}"
 
 
 def chunk(text: str, size: int = 6000) -> list[Session]:
-    """Cut a document into passages of about ``size`` characters.
-
-    Splits on paragraph breaks and packs whole paragraphs together, so a chunk
-    boundary never lands mid-sentence. A single paragraph longer than ``size``
-    is emitted whole rather than cut: the harness splits it further if it must,
-    and the rule everywhere in this project is that oversized input gets
-    **split, never clipped**.
-
-    Chunks are numbered from 1 so a leaf can say where it is reading, which is
-    the only ordering signal a plain document has in place of a date.
-    """
+    """Split losslessly at paragraph, line, word or hard character boundaries."""
+    if size < 1:
+        raise ValueError("chunk size must be positive")
     out: list[Session] = []
-    buf: list[str] = []
-    used = 0
-
-    def flush() -> None:
-        nonlocal buf, used
-        if buf:
-            body = "\n\n".join(buf)
-            out.append(
-                Session(date="", turns=(("", body),), session_id=f"chunk{len(out) + 1}")
-            )
-            buf, used = [], 0
-
-    for para in _PARA.split(text or ""):
-        para = para.strip()
-        if not para:
-            continue
-        if used and used + len(para) > size:
-            flush()
-        buf.append(para)
-        used += len(para) + 2
-    flush()
-    return out or [Session(date="", turns=(("", text or ""),), session_id="chunk1")]
+    start = 0
+    while start < len(text):
+        end = min(start + size, len(text))
+        if end < len(text):
+            for delimiter in ("\n\n", "\n", " "):
+                boundary = text.rfind(delimiter, start + 1, end)
+                if boundary >= 0:
+                    end = boundary + len(delimiter)
+                    break
+        body = text[start:end]
+        out.append(Session(date="", turns=(("", body),), session_id=f"chunk{len(out) + 1}"))
+        start = end
+    return out or [Session(date="", turns=(("", ""),), session_id="chunk1")]
 
 
 class LongBenchState(LongMemState):
@@ -156,7 +159,7 @@ class LongBenchDomain(LongMemDomain):
 
     def _opts(self, state: LongBenchState) -> dict[str, str]:
         c = state.choices
-        return {k.lower(): str(c.get(k, ""))[:300] for k in ("A", "B", "C", "D")}
+        return {key.lower(): str(c.get(key, "")) for key in ("A", "B", "C", "D")}
 
     def _extract_prompt(self, state: LongMemState, asked: str, rendered: str) -> str:
         """Show the leaf the options, not just the question.
@@ -173,13 +176,7 @@ class LongBenchDomain(LongMemDomain):
         )
 
     def answer(self, env: Any, executor: Provider) -> str:
-        """One call over the gathered evidence, returning a letter.
-
-        Unlike the free-text case there is no abstention: every question has
-        exactly one correct option, so an empty evidence set still gets an
-        answer. Refusing would score identically to being wrong while giving
-        up the 25% a guess is worth.
-        """
+        """Return the selected option, or an empty response on failure."""
         state = env
         assert isinstance(state, LongBenchState)
 
@@ -192,24 +189,18 @@ class LongBenchDomain(LongMemDomain):
             seen.add(key)
             lines.append(item["quote"])
 
-        evidence = "\n".join(f"- {q}" for q in lines[:80]) or (
+        evidence = "\n".join(f"- {quote}" for quote in lines) or (
             "(nothing was found in the document; answer from the question alone)"
         )
         try:
-            data = self._ask(
-                executor,
+            reply = executor.complete(
                 _ANSWER_MC.format(
                     question=state.question, evidence=evidence, **self._opts(state)
                 ),
-                tokens=300,
+                max_tokens=300,
+                temperature=0.0,
             )
-            raw = str(data.get("answer", ""))
-        except (ProviderError, ValueError, json.JSONDecodeError):
-            raw = ""
-
-        match = _LETTER.search(raw.upper())
-        # A blank or unparseable reply still has to be a letter. "A" is as
-        # good as any fixed choice and keeps the scorer's arithmetic honest --
-        # it is a wrong answer, not a missing one.
-        state.answer = match.group(1) if match else "A"
+            state.answer = parse_letter(reply.text) or ""
+        except (ProviderError, ValueError):
+            state.answer = ""
         return state.answer
