@@ -144,6 +144,9 @@ class LongMemState(EnvState):
     answer: str | None = None
     #: Quotes gathered from the leaves, in session order.
     evidence: list[dict[str, str]] = field(default_factory=list)
+    #: Per-span summaries, when the domain runs with ``synthesise=True``.
+    #: Each entry is one intermediate reasoning step's output.
+    summaries: list[str] = field(default_factory=list)
     #: Largest leaf prompt, in characters. A session over this is split into
     #: turn-chunks rather than truncated.
     session_chars: int = 6000
@@ -196,6 +199,25 @@ List every distinct item that the question is asking about. Rules:
 
 Reply with JSON only: {{"items": ["...", "..."]}}"""
 
+_SYNTHESISE = """Summarise what this slice of a chat history says about one
+question. You are NOT giving the final answer -- other slices are being read
+in parallel and your summary will be combined with theirs.
+
+QUESTION: {question}
+
+QUOTES FROM THIS SLICE (each from a dated session):
+{evidence}
+
+Write what these quotes establish, so that someone who never sees them can
+use your summary. Rules:
+- Keep every date and every number. They are what later steps compute with.
+- Name each distinct thing once. The same item quoted twice is one item.
+- Do not guess at anything outside these quotes, and do not answer the
+  question if these quotes are only part of the story.
+- If the quotes establish nothing relevant, say exactly: nothing relevant.
+
+Reply with JSON only: {{"summary": "<two or three sentences>"}}"""
+
 _ANSWER = """Answer a question using evidence gathered from a long chat history.
 Each item below was quoted verbatim from a dated session with this user.
 
@@ -233,9 +255,35 @@ class LongMemDomain(BaseDomain):
 
     name = "longmem"
 
-    def __init__(self, max_fan_out: int = 8, session_chars: int = 6000) -> None:
+    def __init__(
+        self,
+        max_fan_out: int = 8,
+        session_chars: int = 6000,
+        *,
+        synthesise: bool = False,
+        synthesis_slice: int = 4,
+    ) -> None:
         self.max_fan_out = max_fan_out
         self.session_chars = session_chars
+        #: Summarise each span's quotes with a model call before they reach
+        #: the root, instead of concatenating them.
+        #:
+        #: Off by default, and the default is the measured one. Turning it on
+        #: adds a reasoning step per span -- which is what the architecture
+        #: otherwise lacks, since leaves only quote and reduction is
+        #: deterministic, leaving exactly one reasoning call at the root. It
+        #: also puts a model in the reduction path, which is the step a small
+        #: model fails hardest, and every tier it passes through multiplies
+        #: He 2026's per-level retention C < 1.
+        #:
+        #: `examples/synthesis_experiment.py` measures both sides.
+        self.synthesise = synthesise
+        #: Quotes per summarised slice. Tied to the evidence, not to the tree:
+        #: measured on the 120-question run, the questions that most need
+        #: aggregation gather a median of 3 quotes, so slicing at the tree's
+        #: fan-out of 8 would leave synthesis inactive on 34 of 40 of them.
+        #: Four is small enough to fire where it matters.
+        self.synthesis_slice = max(1, synthesis_slice)
 
     def node_types(self) -> Mapping[str, float]:
         # Leaves are easy (quote or decline); the root is the hard call.
@@ -670,6 +718,8 @@ class LongMemDomain(BaseDomain):
             else ""
         )
         evidence = "\n".join(lines[:60])
+        if self.synthesise and len(lines) > 1:
+            evidence = self._synthesise(state, executor, lines) or evidence
         if _counts(state.question) and len(lines) > 1:
             evidence = self._enumerate(state, executor, evidence) or evidence
         try:
@@ -689,6 +739,65 @@ class LongMemDomain(BaseDomain):
             # answer verbatim.
             state.answer = " ".join(lines[:3])
         return state.answer
+
+    def _synthesise(
+        self, state: LongMemState, executor: Provider, lines: Sequence[str]
+    ) -> str | None:
+        """Summarise each slice of the evidence before the root answers it.
+
+        The architecture's shape without this: leaves are told to quote and
+        *not* to answer, reduction is deterministic, so the root's single call
+        is the only reasoning step in the whole tree however deep it goes.
+        Recursion then buys what the answerer can *see*, not how many steps it
+        gets -- which is exactly what the benchmarks showed. On LongBench v2,
+        where the direct baseline could already read every word, recursion
+        matched it on accuracy (22 vs 23, p = 1) while doubling citable
+        grounding.
+
+        This adds one reasoning step per slice. It is off by default and the
+        default is the measured one: a model in the reduction path is the step
+        a small model fails hardest, and He 2026's per-level retention C < 1
+        compounds with every tier a finding passes through. Whether the extra
+        step pays for that is a question for measurement, not for argument --
+        see ``examples/synthesis_experiment.py``.
+
+        Returns ``None`` if nothing useful came back, so a failed synthesis
+        costs calls but never evidence.
+        """
+        slices = [
+            lines[i : i + self.synthesis_slice]
+            for i in range(0, min(len(lines), 60), self.synthesis_slice)
+        ]
+        if len(slices) < 2:
+            return None  # one slice is just the answering call with extra steps
+
+        summaries: list[str] = []
+        for group in slices:
+            try:
+                data = self._ask(
+                    executor,
+                    _SYNTHESISE.format(
+                        question=state.question, evidence="\n".join(group)
+                    ),
+                    tokens=300,
+                )
+            except (ProviderError, ValueError, json.JSONDecodeError):
+                continue
+            text = str(data.get("summary", "")).strip()
+            if text and "nothing relevant" not in text.lower():
+                summaries.append(text)
+
+        state.summaries = list(summaries)
+        if not summaries:
+            return None
+        digest = "\n".join(f"- {s}" for s in summaries)
+        # The quotes stay. A summary can drop a date or round a number, and
+        # the answering step must still be able to check it against the
+        # source text rather than trusting an intermediate paraphrase.
+        return (
+            f"Summaries of each part of the history:\n{digest}\n\n"
+            f"The quotes they came from:\n" + "\n".join(lines[:60])
+        )
 
     def _enumerate(
         self, state: LongMemState, executor: Provider, evidence: str

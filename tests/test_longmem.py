@@ -368,3 +368,104 @@ def test_failed_enumeration_keeps_the_raw_quotes(domain):
     provider = Replies("not json at all", '{"answer": "2"}')
     assert domain.answer(st, provider) == "2"
     assert "Revell F-15" in provider.prompts[1], "the quotes must survive"
+
+
+# -- intermediate synthesis --------------------------------------------
+
+
+class Scripted:
+    """A provider that answers from a queue and records every prompt."""
+
+    def __init__(self, *texts: str):
+        self.texts = list(texts)
+        self.prompts: list[str] = []
+
+    def complete(self, prompt, **kw):
+        self.prompts.append(prompt)
+
+        class R:
+            text = self.texts.pop(0) if self.texts else '{"answer": "x"}'
+
+        return R()
+
+
+def _with_quotes(n: int) -> LongMemState:
+    st = state(4)
+    st.question = "what happened?"
+    st.evidence = [
+        {"date": f"2023/01/{i + 1:02d}", "quote": f"finding number {i}"} for i in range(n)
+    ]
+    return st
+
+
+def test_synthesis_is_off_by_default(domain):
+    """The default is the configuration the benchmarks measured."""
+    assert domain.synthesise is False
+    provider = Scripted('{"answer": "done"}')
+    domain.answer(_with_quotes(12), provider)
+    assert len(provider.prompts) == 1, "only the root's answering call"
+
+
+def test_synthesis_summarises_each_slice_before_answering():
+    d = LongMemDomain(synthesise=True, synthesis_slice=4)
+    st = _with_quotes(12)
+    provider = Scripted(
+        '{"summary": "part one"}',
+        '{"summary": "part two"}',
+        '{"summary": "part three"}',
+        '{"answer": "done"}',
+    )
+    assert d.answer(st, provider) == "done"
+
+    assert len(provider.prompts) == 4, "three slices plus the answer"
+    assert st.summaries == ["part one", "part two", "part three"]
+    final = provider.prompts[-1]
+    assert "part one" in final and "part three" in final
+
+
+def test_the_quotes_survive_synthesis():
+    """A summary can drop a date or round a number. The answering step must
+    still be able to check it against the source rather than trusting an
+    intermediate paraphrase."""
+    d = LongMemDomain(synthesise=True, synthesis_slice=4)
+    st = _with_quotes(8)
+    provider = Scripted(
+        '{"summary": "a"}', '{"summary": "b"}', '{"answer": "done"}'
+    )
+    d.answer(st, provider)
+
+    final = provider.prompts[-1]
+    for i in range(8):
+        assert f"finding number {i}" in final, f"quote {i} was lost to its summary"
+
+
+def test_a_single_slice_skips_synthesis():
+    """One slice is the answering call with extra steps and extra cost."""
+    d = LongMemDomain(synthesise=True, synthesis_slice=8)
+    provider = Scripted('{"answer": "done"}')
+    d.answer(_with_quotes(5), provider)
+    assert len(provider.prompts) == 1
+
+
+def test_a_failed_synthesis_costs_calls_but_not_evidence():
+    d = LongMemDomain(synthesise=True, synthesis_slice=4)
+    st = _with_quotes(8)
+    provider = Scripted("not json", "also not json", '{"answer": "done"}')
+    assert d.answer(st, provider) == "done"
+
+    final = provider.prompts[-1]
+    assert "finding number 0" in final and "finding number 7" in final
+    assert "Summaries of each part" not in final
+
+
+def test_an_empty_summary_is_dropped_not_echoed():
+    """A slice that genuinely holds nothing must not add a line saying so."""
+    d = LongMemDomain(synthesise=True, synthesis_slice=4)
+    st = _with_quotes(8)
+    provider = Scripted(
+        '{"summary": "nothing relevant"}',
+        '{"summary": "the real finding"}',
+        '{"answer": "done"}',
+    )
+    d.answer(st, provider)
+    assert st.summaries == ["the real finding"]

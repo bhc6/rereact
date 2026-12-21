@@ -268,6 +268,20 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--budget-chars", type=int, default=24_000)
     p.add_argument("--session-chars", type=int, default=6000)
+    p.add_argument(
+        "--synthesise",
+        action="store_true",
+        help="summarise each slice of the gathered evidence before the root "
+        "answers. Adds one reasoning step per slice -- without it the root's "
+        "single call is the only reasoning in the whole tree. Costs calls and "
+        "puts a model in the reduction path; measure before believing it.",
+    )
+    p.add_argument(
+        "--synthesis-slice",
+        type=int,
+        default=4,
+        help="quotes per summarised slice (default 4)",
+    )
     p.add_argument("--workers", type=int, default=8)
     p.add_argument(
         "--baseline-timeout",
@@ -343,7 +357,11 @@ def main(argv: list[str] | None = None) -> int:
     # A baseline that times out is not a baseline. It gets its own budget.
     baseline_provider = make_provider(args.model, timeout=args.baseline_timeout)
 
-    domain = LongMemDomain(session_chars=args.session_chars)
+    domain = LongMemDomain(
+        session_chars=args.session_chars,
+        synthesise=args.synthesise,
+        synthesis_slice=args.synthesis_slice,
+    )
     cache = PersistentCache(args.cache, namespace=f"longmem/{args.model}")
 
     print(f"LongMemEval  model={args.model}  judge={args.judge_model or args.model}")

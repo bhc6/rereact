@@ -39,3 +39,6 @@ capability.json
 .rereact-longmem.db-*
 .rereact-longbench.db
 .rereact-longbench.db-*
+.lme_weak40.jsonl
+.rereact-syn.db
+.rereact-syn.db-*
