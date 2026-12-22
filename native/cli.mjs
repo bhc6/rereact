@@ -21,6 +21,8 @@ const help = [
   '  --gguf FILE --runtime DIR  local GPU model and trusted node-llama-cpp installation for Web or --agent',
   '  --serve [--port N]        serve a GGUF on loopback with REREACT_SERVE_KEY for external clients',
   '  --guided                  experimental small-file assistance for a local model in auto or atomic mode',
+  '  --repository-repair       experimental Python repository repair for local rereact with pytest',
+  '  --zero-domain             local rereact with model-directed reasoning and host tools only',
   '  --resume SESSION --json   continue a DSH session or stream DSH events with --agent',
   '  --env FILE                load trusted provider settings for the DSH model picker',
   '  --model ID                rereact selects the automatic runtime over the configured default model',
@@ -118,6 +120,8 @@ async function main() {
     single: { type: 'boolean' }, json: { type: 'boolean' }, compose: { type: 'boolean' },
     agent: { type: 'boolean' }, strategy: string, 'permission-mode': string, gguf: string, runtime: string,
     guided: { type: 'boolean' }, serve: { type: 'boolean' }, 'select-evidence': { type: 'boolean' },
+    'repository-repair': { type: 'boolean' },
+    'zero-domain': { type: 'boolean' },
     web: { type: 'boolean' }, port: string, 'compare-port': string, 'no-open': { type: 'boolean' },
     'print-patch': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
   } })
@@ -163,6 +167,11 @@ async function main() {
   } else if (!values.serve && (!task || writing !== Boolean(values.check?.trim()) || (writing && values.resume))) throw Error(help)
   if (values.resume && !/^session-[a-f0-9-]{36}$/.test(values.resume)) throw Error('Invalid session ID')
   if (values.guided && (!values.gguf || values.strategy === 'native')) throw Error(help)
+  if (values['zero-domain'] && (!values.gguf || values.guided || values['repository-repair'] ||
+      values['select-evidence'] || (values.strategy ?? 'auto') !== 'auto')) throw Error(help)
+  if (values['repository-repair'] && (!values.gguf || values.guided || values.serve ||
+      (values.strategy ?? 'auto') !== 'auto' || values['permission-mode'] === 'read-only' ||
+      !(values.agent || values.web))) throw Error(help)
   if (values['select-evidence'] && (values.guided || (values.strategy ?? 'auto') !== 'auto' ||
       !(values.web || values.agent || values.serve)))
     throw Error('--select-evidence requires the automatic rereact model in Web, --agent or --serve')
@@ -194,6 +203,7 @@ async function main() {
     const { localChat, localServer } = await import('./local.mjs')
     const engine = await localChat(realpathSync.native(values.runtime), realpathSync.native(values.gguf),
       { ground: Boolean(values.guided), selectEvidence: values['select-evidence'],
+        zeroDomain: Boolean(values['zero-domain']),
         readOnly: values['permission-mode'] === 'read-only' })
     let server
     try {

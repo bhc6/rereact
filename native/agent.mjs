@@ -1,6 +1,8 @@
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { digest } from './policy.mjs'
+import { textOf } from './window.mjs'
+import { checkRequested, repositoryIssue, Verification } from './verification.mjs'
 
 export const name = 'rereact-agent'
 export const inject = ['agents', 'tools']
@@ -95,7 +97,7 @@ function failed(result) {
     (Number.isInteger(value?.exitCode) && value.exitCode !== 0)
 }
 
-export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
+export function apply(ctx, { strategy = 'auto', trace = false, localRepair = false, repositoryRepair = false } = {}) {
   if (!['auto', 'atomic'].includes(strategy)) throw Error('Unknown ReReAct strategy')
   const atomic = strategy === 'atomic'
   const states = new WeakMap()
@@ -159,7 +161,7 @@ export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
     if (state.changed)
       state.note = [state.note, verification].filter(Boolean).join(' ')
   })
-  ctx.on('agent/pre-step', async ({ agent, turn, signal, messages }, next) => {
+  ctx.on('agent/pre-step', async ({ agent, turn, signal, messages, modelSelection }, next) => {
     let state = states.get(agent)
     release(state)
     const decision = await next()
@@ -170,7 +172,11 @@ export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
       reset(agent)
       const plan = new Plan(trace ? changes => agent.session.append('rereact/plan', { turn, changes }) : undefined)
       if (state?.turn === turn) plan.total = state.plan.total
-      state = { turn, plan, note: atomic ? guidance : '',
+      const user = messages.findLast(item => item.source?.kind === 'user')
+      const watch = !atomic && modelSelection?.model === 'rereact' && user &&
+        (checkRequested(textOf(user)) || localRepair && repositoryRepair && repositoryIssue(textOf(user)))
+        ? new Verification(agent.session.header?.cwd ?? process.cwd(), textOf(user), localRepair, repositoryRepair) : undefined
+      state = { turn, plan, note: atomic ? guidance : '', watch,
         warned: false, failures: 0, repeats: 0, recoveries: 0, invalid: 0 }
       states.set(agent, state)
       sessions.set(agent.session, agent)
@@ -183,8 +189,8 @@ export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
     state.proposal = undefined
     state.diagnostic = undefined
     state.changed = false
-    if (!atomic) return decision
-    const note = state.note || (state.plan.current && state.plan.prompt())
+    if (modelSelection?.model !== 'rereact') state.watch = undefined
+    const note = atomic ? state.note || (state.plan.current && state.plan.prompt()) : state.watch?.note()
     state.note = ''
     return note ? { ...decision, messages: [...decision.messages, message(note)] } : decision
   })
@@ -192,6 +198,9 @@ export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
   ctx.on('tools/pre-execute', async (exec, next) => {
     const state = states.get(exec.agent)
     if (!state || exec.parent || !exec.toolStep) return next()
+    if (state.watch?.local && (state.watch.repository || exec.name === 'edit' && exec.arguments?.file_path === state.watch.target.path ||
+      exec.arguments?.command === state.watch.target.command) && state.watch.staleTarget())
+      return { kind: 'deny', reason: 'The repair target changed outside the verified steps. Recheck the current file.' }
     if (state.expected && exec.name !== split && exec.name !== state.expected.tool)
       return { kind: 'deny', reason: 'Outside the focused step. Use the planned tool or revise the plan.' }
     if (state.calls.size && (state.single || state.splitting || exec.name === split))
@@ -205,8 +214,9 @@ export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
 
   ctx.on('tools/execute', (exec, next) => {
     const state = states.get(exec.agent)
-    if (state?.calls.has(exec.token) && (atomic || state.expected)) {
+    if (state?.calls.has(exec.token) && (atomic || state.expected || state.watch)) {
       state.dispatched.add(exec.token)
+      state.watch?.start(exec)
       if (state.expected && exec.name === state.expected.tool) state.plan.running()
     }
     return next()
@@ -215,7 +225,9 @@ export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
   ctx.on('tools/result', (exec, result) => {
     const { agent } = exec
     const state = states.get(agent)
-    if (!state || exec.parent || !exec.toolStep || exec.signal.aborted) return
+    if (!state || exec.parent || !exec.toolStep) return
+    if (exec.name !== split) state.watch?.observe(exec, result, state.dispatched.has(exec.token))
+    if (exec.signal.aborted) return
     if (!state.calls.has(exec.token)) {
       if (!state.calls.size && state.plan.current) {
         state.plan.clear('failed')
@@ -265,17 +277,31 @@ export function apply(ctx, { strategy = 'auto', trace = false } = {}) {
         + 'Consider rereact_split for a smaller diagnostic step. Do not blindly repeat writes.'
     } else if (state.plan.current) {
       state.plan.advance()
+      state.warned = false
       focus(agent, state)
     }
     if (state.failures >= 2 || state.repeats >= 3) state.diagnostic = exec
   })
 
-  if (atomic) ctx.on('agent/turn-stopping', ({ agent, signal }) => {
+  ctx.on('agent/turn-stopping', ({ agent, signal }) => {
     const state = states.get(agent)
-    if (!state?.plan.current || state.plan.current.diagnostic || state.warned || signal.aborted || agent.inbox.nextStep.length) return
+    if (!state || signal.aborted || agent.inbox.nextStep.length) return
+    if (!state.plan.current) {
+      const note = state.watch?.reminder()
+      if (note) agent.steer(message(note))
+      return
+    }
+    if (state.plan.current.diagnostic) return
+    if (state.warned) {
+      state.plan.clear('stopped')
+      release(state)
+      return
+    }
     state.warned = true
     focus(agent, state)
-    agent.steer(message('The plan still has unexecuted actions. Continue if appropriate, or state what remains incomplete.'))
+    if (!state.plan.current) return
+    agent.steer(message('The plan still has unexecuted actions. Recheck the original request. Continue only if needed '
+      + 'and permitted, or state what remains incomplete.' + (atomic ? '' : ' ' + state.note)))
   })
 
   ctx.tools.register(defineTool({

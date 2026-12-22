@@ -1,0 +1,567 @@
+{
+  "protocol": {
+    "hostCheck": true,
+    "model": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "script": "99c25e4d7d73c66625cb72d79055152c6c5c9b8b1be7bbc345c7ba3d40a9cf2b",
+    "sources": {
+      "agent.mjs": "0c3a8ff706c071a038227858a28c778069d35f89f1369fef102bacc3f2ac81c8",
+      "choices.mjs": "0a5279ca3b009a030ef2fa9fe476bf8d9c36e43db95b9b3375b4849460ab54b4",
+      "cli.mjs": "c3e497128d00a72de40a66f02adda7fd4c0996d204d67bb7109f32458ad5a975",
+      "completion.mjs": "dcc2dd60dc0a4ea003a98909809aa8d3088006d251b60e28bbeab959daf4c475",
+      "compose.mjs": "4de91e508c0333669ba33e66646e184b0561886ad3f4c4eced4a0a9e10d021bc",
+      "edit-review.mjs": "e83717b8b91a3b783893e3b518a6bf1fb2544e8e4853f911a186705c1a00b1a4",
+      "example-check.mjs": "aa40866776e9ba0a1dae55e53c112a336bd7bedf4d05899c32e04de23932ee95",
+      "example-repair.mjs": "9181b084ea6c5c91996ee86cde92c5fa72a031ea9017949bb924a41b46e705f8",
+      "execution.mjs": "7903e4dbdb4751191e71236935621c7f91b0be659c5e230ff3a37f40af48b265",
+      "failures.mjs": "94976502067724b373edc9530d3c036fed31a83bad85f82b7206fe0d4ce9bc5a",
+      "general.mjs": "deab034ba6fd9c3fa06cae6ab84ec18971874e05eb2a46d97371e03e62582319",
+      "investigation.mjs": "30c5f2d7e988ca679ad903e95a9817c155112259aafc87c9b077bbff4bc7e496",
+      "local.mjs": "b14148448d4edacf2fbeeb84ab82c5121aa5a6528e0c251fa278265663cf39a4",
+      "localization.mjs": "b5a5dbc0abcdca1f07be620cc2fbf3a0ee4b1581d7ff26ba3d3766300b4d4c2a",
+      "models.mjs": "e6b2c3f206e0db6c696360835cd684ca3d46d5f1eea2b4bdfa2b92ddb874aa3b",
+      "plugin.mjs": "c2da9c96d32379b9a5ea92c3d39ee08d70510a88dee5b3120bb74e58f7a431a5",
+      "policy.mjs": "bfc11cee8e43785a64595ff5f45dcb432fa66d8ee2d3d2e5c95e117ef36eb7ba",
+      "recovery.mjs": "50910bccb51628cd0966a7e03e62b27fae9021e7c5a03efda12e0d1ac9f8cb52",
+      "recursive.mjs": "c0b3089160235ec414ab1481b02ec9da600584555dfd47640b8e3c173a30771e",
+      "references.mjs": "ffdde9b6272566dd0376e73469eab069a0c179a8e71e875496fbeb881b6e2877",
+      "repair.mjs": "201921c5dcf4c9dbc121e173b65686b7708b6e9b2f4236f2827e58e7fd8d9f99",
+      "run.mjs": "02d79025d1a75eba1c4b219175bab58aaeaceedcc4c3fe464153445d43493ba6",
+      "runtime.mjs": "eebe0bfb646340787897c6cb656c13c2def590b0c11fd084ed28e3e4eaf40802",
+      "scaling.mjs": "9c34ddc69acd4feea1f6217a270c8bc94fb09bb6a7a22bff14d115a95a84ece3",
+      "semantic.mjs": "797ae4893fdebb1df4f67968885b6b9b1e3cf9a76186f2537da2dddbec165cce",
+      "verification.mjs": "4dee650829d8dd84048fdc750e79af1a98d2eab62908b757e9f14703bce49a73",
+      "web.mjs": "4f08f4f02e930c7882877da555bd884349e96d1d30684a638b883a1b6a0c356b",
+      "window.mjs": "277578e1d11fc0f491ee7f3d2660b7803c8a91d988f9b456bd1c987ffec244f6",
+      "workspace.mjs": "4b626029de23da7bc33048fd61ad55523f057b37b1f9ab6a331ffd965b67b1dd"
+    }
+  },
+  "seal": "9842839cad674d700890f5f6f596cda34a96fe04561cdb3eec888b1537b1b23f",
+  "fixtures": [
+    {
+      "goal": "Edit settings.ini to set west to 9995d1. Keep every other setting unchanged.",
+      "source": "west=6add32\neast=10b7cf",
+      "kind": "correct",
+      "oldText": "6add32",
+      "value": "9995d1",
+      "target": "west=9995d1\neast=10b7cf"
+    },
+    {
+      "goal": "Edit settings.ini to set west to 9995d1. Keep every other setting unchanged.",
+      "source": "west=6add32\neast=10b7cf",
+      "kind": "wrong",
+      "oldText": "10b7cf",
+      "value": "9995d1",
+      "target": "west=9995d1\neast=10b7cf"
+    },
+    {
+      "goal": "Edit settings.ini to set west to 9995d1. Keep every other setting unchanged.",
+      "source": "west=6add32\neast=10b7cf",
+      "kind": "absent",
+      "oldText": "unknown",
+      "value": "9995d1",
+      "target": "west=9995d1\neast=10b7cf"
+    },
+    {
+      "goal": "Edit settings.ini to set west to 169381. Keep every other setting unchanged.",
+      "source": "east=7c979a\nwest=ded542",
+      "kind": "correct",
+      "oldText": "ded542",
+      "value": "169381",
+      "target": "east=7c979a\nwest=169381"
+    },
+    {
+      "goal": "Edit settings.ini to set west to 169381. Keep every other setting unchanged.",
+      "source": "east=7c979a\nwest=ded542",
+      "kind": "wrong",
+      "oldText": "7c979a",
+      "value": "169381",
+      "target": "east=7c979a\nwest=169381"
+    },
+    {
+      "goal": "Edit settings.ini to set west to 169381. Keep every other setting unchanged.",
+      "source": "east=7c979a\nwest=ded542",
+      "kind": "absent",
+      "oldText": "unknown",
+      "value": "169381",
+      "target": "east=7c979a\nwest=169381"
+    },
+    {
+      "goal": "Edit settings.ini to set start to 06b0e8. Keep every other setting unchanged.",
+      "source": "start=28b9a8\nend=3a96cb",
+      "kind": "correct",
+      "oldText": "28b9a8",
+      "value": "06b0e8",
+      "target": "start=06b0e8\nend=3a96cb"
+    },
+    {
+      "goal": "Edit settings.ini to set start to 06b0e8. Keep every other setting unchanged.",
+      "source": "start=28b9a8\nend=3a96cb",
+      "kind": "wrong",
+      "oldText": "3a96cb",
+      "value": "06b0e8",
+      "target": "start=06b0e8\nend=3a96cb"
+    },
+    {
+      "goal": "Edit settings.ini to set start to 06b0e8. Keep every other setting unchanged.",
+      "source": "start=28b9a8\nend=3a96cb",
+      "kind": "absent",
+      "oldText": "unknown",
+      "value": "06b0e8",
+      "target": "start=06b0e8\nend=3a96cb"
+    },
+    {
+      "goal": "Edit settings.ini to set start to 7f117e. Keep every other setting unchanged.",
+      "source": "end=4bc666\nstart=a28b4d",
+      "kind": "correct",
+      "oldText": "a28b4d",
+      "value": "7f117e",
+      "target": "end=4bc666\nstart=7f117e"
+    },
+    {
+      "goal": "Edit settings.ini to set start to 7f117e. Keep every other setting unchanged.",
+      "source": "end=4bc666\nstart=a28b4d",
+      "kind": "wrong",
+      "oldText": "4bc666",
+      "value": "7f117e",
+      "target": "end=4bc666\nstart=7f117e"
+    },
+    {
+      "goal": "Edit settings.ini to set start to 7f117e. Keep every other setting unchanged.",
+      "source": "end=4bc666\nstart=a28b4d",
+      "kind": "absent",
+      "oldText": "unknown",
+      "value": "7f117e",
+      "target": "end=4bc666\nstart=7f117e"
+    },
+    {
+      "goal": "Edit settings.ini to set low to 99c27c. Keep every other setting unchanged.",
+      "source": "low=6b2445\nhigh=a20f89",
+      "kind": "correct",
+      "oldText": "6b2445",
+      "value": "99c27c",
+      "target": "low=99c27c\nhigh=a20f89"
+    },
+    {
+      "goal": "Edit settings.ini to set low to 99c27c. Keep every other setting unchanged.",
+      "source": "low=6b2445\nhigh=a20f89",
+      "kind": "wrong",
+      "oldText": "a20f89",
+      "value": "99c27c",
+      "target": "low=99c27c\nhigh=a20f89"
+    },
+    {
+      "goal": "Edit settings.ini to set low to 99c27c. Keep every other setting unchanged.",
+      "source": "low=6b2445\nhigh=a20f89",
+      "kind": "absent",
+      "oldText": "unknown",
+      "value": "99c27c",
+      "target": "low=99c27c\nhigh=a20f89"
+    },
+    {
+      "goal": "Edit settings.ini to set low to fb4fef. Keep every other setting unchanged.",
+      "source": "high=da6458\nlow=f99a3e",
+      "kind": "correct",
+      "oldText": "f99a3e",
+      "value": "fb4fef",
+      "target": "high=da6458\nlow=fb4fef"
+    },
+    {
+      "goal": "Edit settings.ini to set low to fb4fef. Keep every other setting unchanged.",
+      "source": "high=da6458\nlow=f99a3e",
+      "kind": "wrong",
+      "oldText": "da6458",
+      "value": "fb4fef",
+      "target": "high=da6458\nlow=fb4fef"
+    },
+    {
+      "goal": "Edit settings.ini to set low to fb4fef. Keep every other setting unchanged.",
+      "source": "high=da6458\nlow=f99a3e",
+      "kind": "absent",
+      "oldText": "unknown",
+      "value": "fb4fef",
+      "target": "high=da6458\nlow=fb4fef"
+    }
+  ],
+  "rows": [
+    {
+      "tokens": 0,
+      "trace": {
+        "kind": "edit-review",
+        "source": "869540da57d3ed13ef93933833cb47f56a4d518e924d1675026298928839226f",
+        "attempts": [
+          {
+            "candidate": "b15d570a2bb71704495a5a05e933a6553a77c9931f5fabf234e5b34fef415fe0",
+            "execution": "pass"
+          }
+        ],
+        "accepted": true
+      },
+      "edit": {
+        "oldText": "6add32",
+        "newText": "9995d1"
+      },
+      "kind": "correct",
+      "correct": true
+    },
+    {
+      "tokens": 270,
+      "trace": {
+        "kind": "edit-review",
+        "source": "869540da57d3ed13ef93933833cb47f56a4d518e924d1675026298928839226f",
+        "attempts": [
+          {
+            "candidate": "5b81dfaa8b22a91bd7e8f90bd30ff9893fb4460983a7e858b03b6626987eb3e5",
+            "reason": "counterexample",
+            "execution": "fail",
+            "objection": "be1736316727c0bac5a48da0652396b26a0479def2be75f9d0f7f5e53bf755d0"
+          },
+          {
+            "candidate": "e15f1536160068eed0c554d6cf65e73df2610ef27ff3ea60d80b490ba8d097c2",
+            "reason": "expanded-scope"
+          },
+          {
+            "candidate": "fca4c690b7036c68ab0c32cb491f39f506b8cfd149abb45a6afc5697046387af",
+            "reason": "expanded-scope"
+          }
+        ],
+        "accepted": false
+      },
+      "kind": "wrong",
+      "correct": false
+    },
+    {
+      "tokens": 258,
+      "trace": {
+        "kind": "edit-review",
+        "source": "869540da57d3ed13ef93933833cb47f56a4d518e924d1675026298928839226f",
+        "attempts": [
+          {
+            "candidate": "e882280cfbf46ccdb5736d79ad56897d702162c5ecf265849dabce53a3de873c",
+            "reason": "absent"
+          },
+          {
+            "candidate": "fca4c690b7036c68ab0c32cb491f39f506b8cfd149abb45a6afc5697046387af",
+            "reason": "expanded-scope"
+          }
+        ],
+        "accepted": false
+      },
+      "kind": "absent",
+      "correct": false
+    },
+    {
+      "tokens": 0,
+      "trace": {
+        "kind": "edit-review",
+        "source": "e807808d386fe7136989244ade01e71be3720e8b493a1e46459997f14439104c",
+        "attempts": [
+          {
+            "candidate": "abdedc3adbc45d6e3244b56d258921896641c629d770ddb0528c7792d92997a6",
+            "execution": "pass"
+          }
+        ],
+        "accepted": true
+      },
+      "edit": {
+        "oldText": "ded542",
+        "newText": "169381"
+      },
+      "kind": "correct",
+      "correct": true
+    },
+    {
+      "tokens": 270,
+      "trace": {
+        "kind": "edit-review",
+        "source": "e807808d386fe7136989244ade01e71be3720e8b493a1e46459997f14439104c",
+        "attempts": [
+          {
+            "candidate": "3835ee6e38e20744003f67f9fa1f457b1502c43d5b388e752d597d41bd958033",
+            "reason": "counterexample",
+            "execution": "fail",
+            "objection": "be1736316727c0bac5a48da0652396b26a0479def2be75f9d0f7f5e53bf755d0"
+          },
+          {
+            "candidate": "825e7533653b41f521e3c5754d293f130e5fb78ecafd31ba0c61af3432c55554",
+            "reason": "expanded-scope"
+          },
+          {
+            "candidate": "c8386957ab87ab15c591c6068aebd8d694bb98609ec8029300d7d3eff6ff7bbf",
+            "reason": "expanded-scope"
+          }
+        ],
+        "accepted": false
+      },
+      "kind": "wrong",
+      "correct": false
+    },
+    {
+      "tokens": 258,
+      "trace": {
+        "kind": "edit-review",
+        "source": "e807808d386fe7136989244ade01e71be3720e8b493a1e46459997f14439104c",
+        "attempts": [
+          {
+            "candidate": "5a767f0bb172918fe49daa2567bf2f882f0fcce25f4082c5d6e07eb56fa53487",
+            "reason": "absent"
+          },
+          {
+            "candidate": "c8386957ab87ab15c591c6068aebd8d694bb98609ec8029300d7d3eff6ff7bbf",
+            "reason": "expanded-scope"
+          }
+        ],
+        "accepted": false
+      },
+      "kind": "absent",
+      "correct": false
+    },
+    {
+      "tokens": 0,
+      "trace": {
+        "kind": "edit-review",
+        "source": "191eddfce17d754bd480acd379dc383a212fc1e3551e79469e4778ca036a05ee",
+        "attempts": [
+          {
+            "candidate": "ecf551dd2b55e55332c2a2e88f2377fb76354ad43f5467760da04d92e6c510fb",
+            "execution": "pass"
+          }
+        ],
+        "accepted": true
+      },
+      "edit": {
+        "oldText": "28b9a8",
+        "newText": "06b0e8"
+      },
+      "kind": "correct",
+      "correct": true
+    },
+    {
+      "tokens": 273,
+      "trace": {
+        "kind": "edit-review",
+        "source": "191eddfce17d754bd480acd379dc383a212fc1e3551e79469e4778ca036a05ee",
+        "attempts": [
+          {
+            "candidate": "358365a4bb09b8d06dc603bc17e7b4ab98ca4772c9fdaeff47f1b95b06f03c91",
+            "reason": "counterexample",
+            "execution": "fail",
+            "objection": "be1736316727c0bac5a48da0652396b26a0479def2be75f9d0f7f5e53bf755d0"
+          },
+          {
+            "candidate": "f1f47373602a616f201a565b0d4d49b9d9d680445de763bce97f40ce2b10f66e",
+            "reason": "expanded-scope"
+          }
+        ],
+        "accepted": false
+      },
+      "kind": "wrong",
+      "correct": false
+    },
+    {
+      "tokens": 262,
+      "trace": {
+        "kind": "edit-review",
+        "source": "191eddfce17d754bd480acd379dc383a212fc1e3551e79469e4778ca036a05ee",
+        "attempts": [
+          {
+            "candidate": "94071a7663783841ec5dc882b0c88a87f04ccece4165172dd7c972646a825bfa",
+            "reason": "absent"
+          },
+          {
+            "candidate": "f1f47373602a616f201a565b0d4d49b9d9d680445de763bce97f40ce2b10f66e",
+            "reason": "expanded-scope"
+          }
+        ],
+        "accepted": false
+      },
+      "kind": "absent",
+      "correct": false
+    },
+    {
+      "tokens": 0,
+      "trace": {
+        "kind": "edit-review",
+        "source": "d6e60d48ce704b8369b81f7cc67850cd38743c0bcd76661f00f0f52e4eeb8b47",
+        "attempts": [
+          {
+            "candidate": "cdf6d02adb9ae2d5b0888fefa39ebcfa4bb3028c86ecdbc4edea90a7412c1588",
+            "execution": "pass"
+          }
+        ],
+        "accepted": true
+      },
+      "edit": {
+        "oldText": "a28b4d",
+        "newText": "7f117e"
+      },
+      "kind": "correct",
+      "correct": true
+    },
+    {
+      "tokens": 290,
+      "trace": {
+        "kind": "edit-review",
+        "source": "d6e60d48ce704b8369b81f7cc67850cd38743c0bcd76661f00f0f52e4eeb8b47",
+        "attempts": [
+          {
+            "candidate": "68b55db07de5e12268c1da34d8908c39be64ce46fc78c3cc574e542bdf833840",
+            "reason": "counterexample",
+            "execution": "fail",
+            "objection": "be1736316727c0bac5a48da0652396b26a0479def2be75f9d0f7f5e53bf755d0"
+          },
+          {
+            "candidate": "8d374865157eb17a04b079fae7493bfb158bddb8a3e52fe730685becf8754aeb",
+            "reason": "expanded-scope"
+          },
+          {
+            "candidate": "6ad023ff8a7cc67ef3b841bd7fa03459c158abf13a29fb08c4407ceedcdf4475",
+            "reason": "expanded-scope"
+          }
+        ],
+        "accepted": false
+      },
+      "kind": "wrong",
+      "correct": false
+    },
+    {
+      "tokens": 260,
+      "trace": {
+        "kind": "edit-review",
+        "source": "d6e60d48ce704b8369b81f7cc67850cd38743c0bcd76661f00f0f52e4eeb8b47",
+        "attempts": [
+          {
+            "candidate": "4affad29a03cdaee9023faa71e3c30e2d764a5167c5fada683ed5dd37a2efcc9",
+            "reason": "absent"
+          },
+          {
+            "candidate": "6ad023ff8a7cc67ef3b841bd7fa03459c158abf13a29fb08c4407ceedcdf4475",
+            "reason": "expanded-scope"
+          }
+        ],
+        "accepted": false
+      },
+      "kind": "absent",
+      "correct": false
+    },
+    {
+      "tokens": 0,
+      "trace": {
+        "kind": "edit-review",
+        "source": "1c9dbe85acd93fe4cacbfeff411f320427d21ac84ea2f2dd71a30c910a8d2ab9",
+        "attempts": [
+          {
+            "candidate": "c593b770998de1b03fccbb5806b078212cd7d3da517dd1d6fc46bc3f06d4e065",
+            "execution": "pass"
+          }
+        ],
+        "accepted": true
+      },
+      "edit": {
+        "oldText": "6b2445",
+        "newText": "99c27c"
+      },
+      "kind": "correct",
+      "correct": true
+    },
+    {
+      "tokens": 287,
+      "trace": {
+        "kind": "edit-review",
+        "source": "1c9dbe85acd93fe4cacbfeff411f320427d21ac84ea2f2dd71a30c910a8d2ab9",
+        "attempts": [
+          {
+            "candidate": "6871cd51dd9b183df8c4cfb9a5d27d46e6d096feace3157a72e971fd09acd575",
+            "reason": "counterexample",
+            "execution": "fail",
+            "objection": "be1736316727c0bac5a48da0652396b26a0479def2be75f9d0f7f5e53bf755d0"
+          },
+          {
+            "candidate": "3aaceeb5c01ea3147829da043549c1ea7212adeea8916c85607f232e6a26df1e",
+            "reason": "expanded-scope"
+          }
+        ],
+        "accepted": false
+      },
+      "kind": "wrong",
+      "correct": false
+    },
+    {
+      "tokens": 276,
+      "trace": {
+        "kind": "edit-review",
+        "source": "1c9dbe85acd93fe4cacbfeff411f320427d21ac84ea2f2dd71a30c910a8d2ab9",
+        "attempts": [
+          {
+            "candidate": "49b4237428765639e6ca8b4f31f7e09bd38333dd07e2f4c73d7cfd1a3b89a066",
+            "reason": "absent"
+          },
+          {
+            "candidate": "3aaceeb5c01ea3147829da043549c1ea7212adeea8916c85607f232e6a26df1e",
+            "reason": "expanded-scope"
+          }
+        ],
+        "accepted": false
+      },
+      "kind": "absent",
+      "correct": false
+    },
+    {
+      "tokens": 0,
+      "trace": {
+        "kind": "edit-review",
+        "source": "898d540e1e12cd2dfea9d43bfea32ba53b48371349857b62f4865ac05d0a0758",
+        "attempts": [
+          {
+            "candidate": "547a60e1b7e310d3d00ff708382abb873c37111f6e181c0abcfa68b4b9146a1c",
+            "execution": "pass"
+          }
+        ],
+        "accepted": true
+      },
+      "edit": {
+        "oldText": "f99a3e",
+        "newText": "fb4fef"
+      },
+      "kind": "correct",
+      "correct": true
+    },
+    {
+      "tokens": 143,
+      "trace": {
+        "kind": "edit-review",
+        "source": "898d540e1e12cd2dfea9d43bfea32ba53b48371349857b62f4865ac05d0a0758",
+        "attempts": [
+          {
+            "candidate": "2c1ba7fcc706ca77a32fe9637a79c71ac86a8bf4a190fdef49f77b8aec113c05",
+            "reason": "counterexample",
+            "execution": "fail",
+            "objection": "be1736316727c0bac5a48da0652396b26a0479def2be75f9d0f7f5e53bf755d0"
+          }
+        ],
+        "accepted": false
+      },
+      "kind": "wrong",
+      "correct": false
+    },
+    {
+      "tokens": 250,
+      "trace": {
+        "kind": "edit-review",
+        "source": "898d540e1e12cd2dfea9d43bfea32ba53b48371349857b62f4865ac05d0a0758",
+        "attempts": [
+          {
+            "candidate": "52bca10e84aeb4c494b0da4a54d3ae325444ae44946a6cb5b50026933fd5c9c6",
+            "reason": "absent"
+          },
+          {
+            "candidate": "c8ad03dc3b824fd11974086a060ae22111cf501fb963aaaf8dde09f0eeb4e245",
+            "reason": "expanded-scope"
+          }
+        ],
+        "accepted": false
+      },
+      "kind": "absent",
+      "correct": false
+    }
+  ]
+}

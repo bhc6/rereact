@@ -1,0 +1,119 @@
+[
+  {
+    "name": "shift",
+    "events": [
+      {
+        "kind": "hypothesis",
+        "source": "26ef0fda2a37dc83bcd0c0ca1843f0efbef1d759fb31a4f89bda6871b0d1b9ad",
+        "outcome": "invalid",
+        "retry": false
+      },
+      {
+        "kind": "hypothesis",
+        "source": "26ef0fda2a37dc83bcd0c0ca1843f0efbef1d759fb31a4f89bda6871b0d1b9ad",
+        "outcome": "invalid",
+        "retry": true
+      }
+    ],
+    "tokens": 506,
+    "passed": false
+  },
+  {
+    "name": "extend",
+    "events": [
+      {
+        "kind": "hypothesis",
+        "source": "dbb1bca74e3bb05d9f02b1372d1ea86996ffef24cfcbf8ddd0e3a9bacd913ac7",
+        "candidate": "47ffc14493df8afc61e2424f19ba4410d4b17b41c9ad2fe67e3fff80294a781f",
+        "outcome": "counterexample",
+        "retry": false
+      },
+      {
+        "kind": "hypothesis",
+        "source": "dbb1bca74e3bb05d9f02b1372d1ea86996ffef24cfcbf8ddd0e3a9bacd913ac7",
+        "outcome": "invalid",
+        "retry": true
+      }
+    ],
+    "tokens": 466,
+    "passed": false
+  },
+  {
+    "name": "scale",
+    "events": [
+      {
+        "kind": "hypothesis",
+        "source": "f368f81b7ff8d70a2efa6c412347a040ea700cd3e45a832566447a7a0c221537",
+        "outcome": "invalid",
+        "retry": false
+      },
+      {
+        "kind": "hypothesis",
+        "source": "f368f81b7ff8d70a2efa6c412347a040ea700cd3e45a832566447a7a0c221537",
+        "outcome": "invalid",
+        "retry": true
+      }
+    ],
+    "tokens": 526,
+    "passed": false
+  },
+  {
+    "name": "adjust",
+    "events": [
+      {
+        "kind": "hypothesis",
+        "source": "872b4c9602d0aee4ed15e042967672e466351732552db021dd3191a64c214684",
+        "outcome": "invalid",
+        "retry": false
+      },
+      {
+        "kind": "hypothesis",
+        "source": "872b4c9602d0aee4ed15e042967672e466351732552db021dd3191a64c214684",
+        "outcome": "invalid",
+        "retry": true
+      }
+    ],
+    "tokens": 501,
+    "passed": false
+  },
+  {
+    "name": "offset",
+    "events": [
+      {
+        "kind": "hypothesis",
+        "source": "eceb04774285b05ac7478b690fcf4d61dea3cbacf197047185ec8cb41cca0ed2",
+        "outcome": "invalid",
+        "retry": false
+      },
+      {
+        "kind": "hypothesis",
+        "source": "eceb04774285b05ac7478b690fcf4d61dea3cbacf197047185ec8cb41cca0ed2",
+        "outcome": "invalid",
+        "retry": true
+      }
+    ],
+    "tokens": 562,
+    "passed": false
+  },
+  {
+    "name": "reflect",
+    "events": [
+      {
+        "kind": "hypothesis",
+        "source": "508973987a846b4a09765f3e7c901910d93b2d1821b971e1b1d49c1346f6c8a3",
+        "candidate": "8b08893d0124c088e7ed5792b9c9530afce83dafb789706d3ddc7832e76dde1b",
+        "outcome": "counterexample",
+        "retry": false
+      },
+      {
+        "kind": "hypothesis",
+        "source": "508973987a846b4a09765f3e7c901910d93b2d1821b971e1b1d49c1346f6c8a3",
+        "candidate": "faeef71bf7195125484dd643b29dc3fc143af28f676aa86a3802081a21c48868",
+        "outcome": "counterexample",
+        "retry": true
+      }
+    ],
+    "tokens": 647,
+    "passed": false
+  }
+]

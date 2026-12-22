@@ -1,0 +1,517 @@
+{
+  "audit": {
+    "protocol": "9268a2827b3db07051f16e9197339f4c7fcd917c150ef9a832b72b8add689f5f",
+    "events": "4f488507e730ac97337d0d91a3bf54b692a4a25ae11484c20da8a5bf33c3a5e2"
+  },
+  "protocol": {
+    "input": "c57f750bde46e6669d2d32839c33f52eb3d43986e1e108776b8961cceba1f2b1",
+    "model": "Qwen3-0.6B-Q8_0",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "limit": 16,
+    "timeout": 90000,
+    "repositoryRepair": true,
+    "script": "0dea09e3952324bf0804570f7340cfd4a5606c13898530d24450896a18290e2c",
+    "node": "v24.22.3",
+    "sources": {
+      "agent.mjs": "0c3a8ff706c071a038227858a28c778069d35f89f1369fef102bacc3f2ac81c8",
+      "choices.mjs": "0a5279ca3b009a030ef2fa9fe476bf8d9c36e43db95b9b3375b4849460ab54b4",
+      "cli.mjs": "82afa65c2d0d5dea22b26cd8ac66de2f2e5fc5b21c846e6be3651f1579897b8d",
+      "completion.mjs": "dcc2dd60dc0a4ea003a98909809aa8d3088006d251b60e28bbeab959daf4c475",
+      "compose.mjs": "4de91e508c0333669ba33e66646e184b0561886ad3f4c4eced4a0a9e10d021bc",
+      "example-check.mjs": "d345e80f12addab76001fec16d218a392b19c725e9ee37ddee1a4ee87d003097",
+      "example-repair.mjs": "06882a2d342993750b4708cca330e65e0008eaae7e12d32d16da99e55b9a181b",
+      "local.mjs": "1ec88cfa6fc5878fa5a011107b2bcdc67e37b8c2780e245184d35d8d1e7041a3",
+      "localization.mjs": "ca5c81fb01a92d89b00acf11fb2e630d75bcbc0ee27227343935f17f8d0e7659",
+      "models.mjs": "e6b2c3f206e0db6c696360835cd684ca3d46d5f1eea2b4bdfa2b92ddb874aa3b",
+      "plugin.mjs": "c2da9c96d32379b9a5ea92c3d39ee08d70510a88dee5b3120bb74e58f7a431a5",
+      "policy.mjs": "bfc11cee8e43785a64595ff5f45dcb432fa66d8ee2d3d2e5c95e117ef36eb7ba",
+      "recovery.mjs": "52b97cf3882579e13b45b61d690f6c1de0d9fcd6be6a93c2a0887ec42dc6af3e",
+      "recursive.mjs": "c0b3089160235ec414ab1481b02ec9da600584555dfd47640b8e3c173a30771e",
+      "repair.mjs": "da91bf2c8a92fbdceba57eb376a0df3ccf74042816525465cbb60b24ec02ef7f",
+      "run.mjs": "02d79025d1a75eba1c4b219175bab58aaeaceedcc4c3fe464153445d43493ba6",
+      "runtime.mjs": "a7bfef5cecf84cd854774c2748f84b966cb47cc489d6d41e11bfd406b1aad59a",
+      "scaling.mjs": "9c34ddc69acd4feea1f6217a270c8bc94fb09bb6a7a22bff14d115a95a84ece3",
+      "verification.mjs": "350cc96d8c45c8177c981f17ba3259fcee6392d3034f823cfd139248bae3ce7b",
+      "web.mjs": "4f08f4f02e930c7882877da555bd884349e96d1d30684a638b883a1b6a0c356b",
+      "window.mjs": "277578e1d11fc0f491ee7f3d2660b7803c8a91d988f9b456bd1c987ffec244f6",
+      "workspace.mjs": "4b626029de23da7bc33048fd61ad55523f057b37b1f9ab6a331ffd965b67b1dd"
+    },
+    "revision": "symbol-review",
+    "sample": "lite-cross-repo-sha256-3"
+  },
+  "rows": [
+    {
+      "id": "pydata__xarray-4248",
+      "native": {
+        "ms": 9003,
+        "status": 1,
+        "timeout": false,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "a015a7a95d244a2bd8578676f5a4b9e9cbf20885050462172bafb55ab03d4e51",
+        "progress": {
+          "search": false,
+          "sourceRead": false,
+          "edits": 0,
+          "pytest": 0,
+          "stepTokens": 16384
+        },
+        "requests": 2,
+        "tools": [
+          "skill"
+        ],
+        "patchBytes": 0,
+        "targetCheck": {
+          "exit": 1,
+          "collected": 1,
+          "matched": 1,
+          "passed": 0
+        },
+        "resolved": false
+      },
+      "rereact": {
+        "ms": 17475,
+        "status": 0,
+        "timeout": false,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "55565c6f208815c815ab6ae1c6fc389723284f580867d141a7faded6775eefba",
+        "progress": {
+          "search": true,
+          "sourceRead": true,
+          "edits": 0,
+          "pytest": 1,
+          "stepTokens": 5101
+        },
+        "requests": 11,
+        "tools": [
+          "grep",
+          "grep",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "glob",
+          "pwsh",
+          "read"
+        ],
+        "patchBytes": 0,
+        "targetCheck": {
+          "exit": 1,
+          "collected": 1,
+          "matched": 1,
+          "passed": 0
+        },
+        "resolved": false
+      },
+      "targets": 1,
+      "publicResolved": false,
+      "baseline": {
+        "exit": 1,
+        "collected": 1,
+        "matched": 1,
+        "passed": 0
+      },
+      "reference": {
+        "exit": 0,
+        "collected": 1,
+        "matched": 1,
+        "passed": 1
+      }
+    },
+    {
+      "id": "pydata__xarray-5131",
+      "native": {
+        "ms": 3962,
+        "status": 0,
+        "timeout": false,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "2def229c8b05ceb0e3fce0b015535a19f5eedb0ebd68e4f3d0c97c7438a92bfe",
+        "progress": {
+          "search": false,
+          "sourceRead": false,
+          "edits": 0,
+          "pytest": 0,
+          "stepTokens": 16234
+        },
+        "requests": 2,
+        "tools": [
+          "skill"
+        ],
+        "patchBytes": 0,
+        "targetCheck": {
+          "exit": 1,
+          "collected": 10,
+          "matched": 10,
+          "passed": 0
+        },
+        "resolved": false
+      },
+      "rereact": {
+        "ms": 2657,
+        "status": 0,
+        "timeout": false,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "462ddc5bdb82b8a301ae5445b7adcf3e611796e4de7c39c7d9d808af3e717ef6",
+        "progress": {
+          "search": false,
+          "sourceRead": false,
+          "edits": 0,
+          "pytest": 0,
+          "stepTokens": 7425
+        },
+        "requests": 1,
+        "tools": [],
+        "patchBytes": 0,
+        "targetCheck": {
+          "exit": 1,
+          "collected": 10,
+          "matched": 10,
+          "passed": 0
+        },
+        "resolved": false
+      },
+      "targets": 10,
+      "publicResolved": false,
+      "baseline": {
+        "exit": 1,
+        "collected": 10,
+        "matched": 10,
+        "passed": 0
+      },
+      "reference": {
+        "exit": 0,
+        "collected": 10,
+        "matched": 10,
+        "passed": 10
+      }
+    },
+    {
+      "id": "pydata__xarray-3364",
+      "native": {
+        "ms": 12664,
+        "status": 0,
+        "timeout": false,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "7dfd34bc651f34299e9d32b5214eb7bbc876256d226021de2aa6cfd76d6898b0",
+        "progress": {
+          "search": false,
+          "sourceRead": false,
+          "edits": 0,
+          "pytest": 0,
+          "stepTokens": 71106
+        },
+        "requests": 8,
+        "tools": [
+          "skill",
+          "write",
+          "read_image",
+          "read_image",
+          "read_image",
+          "read_image",
+          "read_image"
+        ],
+        "patchBytes": 0,
+        "targetCheck": {
+          "exit": 1,
+          "collected": 2,
+          "matched": 2,
+          "passed": 0
+        },
+        "resolved": false
+      },
+      "rereact": {
+        "ms": 11602,
+        "status": 0,
+        "timeout": false,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "830c3741b2dcf37dadb5077ee5dec1d71358414747e999530826b50fd3b1015e",
+        "progress": {
+          "search": true,
+          "sourceRead": true,
+          "edits": 0,
+          "pytest": 1,
+          "stepTokens": 0
+        },
+        "requests": 5,
+        "tools": [
+          "grep",
+          "read",
+          "glob",
+          "pwsh"
+        ],
+        "patchBytes": 0,
+        "targetCheck": {
+          "exit": 1,
+          "collected": 2,
+          "matched": 2,
+          "passed": 0
+        },
+        "resolved": false
+      },
+      "targets": 2,
+      "publicResolved": false,
+      "baseline": {
+        "exit": 1,
+        "collected": 2,
+        "matched": 2,
+        "passed": 0
+      },
+      "reference": {
+        "exit": 0,
+        "collected": 2,
+        "matched": 2,
+        "passed": 2
+      }
+    },
+    {
+      "id": "sympy__sympy-21627",
+      "native": {
+        "ms": 41880,
+        "status": 1,
+        "timeout": false,
+        "patch": "4f70bb1e8901571cec8e2dd23f1dda8bb3647990b7362b8b8de3e169e2747d8a",
+        "transcript": "ca43e3891d8f97c054196087b583d6c1ee94323fa5c038548bfa12508ca62021",
+        "progress": {
+          "search": false,
+          "sourceRead": false,
+          "edits": 0,
+          "pytest": 0,
+          "stepTokens": 174848
+        },
+        "requests": 16,
+        "tools": [
+          "skill",
+          "write",
+          "read_image",
+          "write",
+          "read_image",
+          "write",
+          "read_image",
+          "write",
+          "read_image",
+          "write",
+          "read_image",
+          "write",
+          "read_image",
+          "write",
+          "read_image",
+          "write"
+        ],
+        "patchBytes": 938,
+        "targetCheck": {
+          "exit": 1,
+          "collected": 5,
+          "matched": 1,
+          "passed": 0
+        },
+        "resolved": false
+      },
+      "rereact": {
+        "ms": 9865,
+        "status": 0,
+        "timeout": false,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "1e96a9bbd6bad58ba2dfc5230fdba8642bb828baa8e64a6fab2cad00fa60b0b4",
+        "progress": {
+          "search": true,
+          "sourceRead": true,
+          "edits": 0,
+          "pytest": 1,
+          "stepTokens": 5831
+        },
+        "requests": 6,
+        "tools": [
+          "grep",
+          "read",
+          "glob",
+          "pwsh",
+          "read"
+        ],
+        "patchBytes": 0,
+        "targetCheck": {
+          "exit": 1,
+          "collected": 5,
+          "matched": 1,
+          "passed": 0
+        },
+        "resolved": false
+      },
+      "targets": 1,
+      "publicResolved": false,
+      "baseline": {
+        "exit": 1,
+        "collected": 5,
+        "matched": 1,
+        "passed": 0
+      },
+      "reference": {
+        "exit": 0,
+        "collected": 5,
+        "matched": 1,
+        "passed": 1
+      }
+    },
+    {
+      "id": "sympy__sympy-12236",
+      "native": {
+        "ms": 17825,
+        "status": 0,
+        "timeout": false,
+        "patch": "89a94e2568f39c1a895a0a9c820f4a182aba0cb34bac82ef9f4967b25f67709d",
+        "transcript": "c69e76d9a87b8b1a7da75ce2a6991deb65e310405c4cceac3906253e4ed681c9",
+        "progress": {
+          "search": false,
+          "sourceRead": false,
+          "edits": 0,
+          "pytest": 0,
+          "stepTokens": 70003
+        },
+        "requests": 7,
+        "tools": [
+          "skill",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write"
+        ],
+        "patchBytes": 413,
+        "targetCheck": {
+          "exit": 1,
+          "collected": 1,
+          "matched": 1,
+          "passed": 0
+        },
+        "resolved": false
+      },
+      "rereact": {
+        "ms": 9718,
+        "status": 0,
+        "timeout": false,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "ff54b637b9889751f05050e23a81352009e3c8ff59f7c4058f254d0c7bf4171e",
+        "progress": {
+          "search": true,
+          "sourceRead": true,
+          "edits": 0,
+          "pytest": 1,
+          "stepTokens": 6437
+        },
+        "requests": 6,
+        "tools": [
+          "grep",
+          "read",
+          "glob",
+          "pwsh",
+          "read"
+        ],
+        "patchBytes": 0,
+        "targetCheck": {
+          "exit": 1,
+          "collected": 1,
+          "matched": 1,
+          "passed": 0
+        },
+        "resolved": false
+      },
+      "targets": 1,
+      "publicResolved": false,
+      "baseline": {
+        "exit": 1,
+        "collected": 1,
+        "matched": 1,
+        "passed": 0
+      },
+      "reference": {
+        "exit": 0,
+        "collected": 1,
+        "matched": 1,
+        "passed": 1
+      }
+    },
+    {
+      "id": "sympy__sympy-14774",
+      "native": {
+        "ms": 18420,
+        "status": 0,
+        "timeout": false,
+        "patch": "37dcc1a66ee17cc52aa10809a3b50ed3f23aebd08552a4a2c292d4ba2d93a5e6",
+        "transcript": "a4a52842cd858298bf16b1ee61548feee104ac424790423a550f5e50e15c4c7d",
+        "progress": {
+          "search": false,
+          "sourceRead": false,
+          "edits": 0,
+          "pytest": 0,
+          "stepTokens": 67177
+        },
+        "requests": 7,
+        "tools": [
+          "skill",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write"
+        ],
+        "patchBytes": 442,
+        "targetCheck": {
+          "exit": 1,
+          "collected": 1,
+          "matched": 1,
+          "passed": 0
+        },
+        "resolved": false
+      },
+      "rereact": {
+        "ms": 10526,
+        "status": 0,
+        "timeout": false,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "0a8b476b07d29cc7b99a49a8d799f19beb42aa7c8ac2b3ac178a8fbe38120a12",
+        "progress": {
+          "search": true,
+          "sourceRead": true,
+          "edits": 0,
+          "pytest": 1,
+          "stepTokens": 7569
+        },
+        "requests": 8,
+        "tools": [
+          "grep",
+          "grep",
+          "read",
+          "read",
+          "glob",
+          "pwsh",
+          "read"
+        ],
+        "patchBytes": 0,
+        "targetCheck": {
+          "exit": 1,
+          "collected": 1,
+          "matched": 1,
+          "passed": 0
+        },
+        "resolved": false
+      },
+      "targets": 1,
+      "publicResolved": true,
+      "baseline": {
+        "exit": 1,
+        "collected": 1,
+        "matched": 1,
+        "passed": 0
+      },
+      "reference": {
+        "exit": 0,
+        "collected": 1,
+        "matched": 1,
+        "passed": 1
+      }
+    }
+  ],
+  "public": {
+    "submission": "20241028_agentless-1.5_gpt4o",
+    "sha256": "b38533bcb21bd9f6a750712e71ce92e6502fe08b25db36d40c16b889d66204af"
+  }
+}

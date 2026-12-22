@@ -29,6 +29,7 @@ from .errors import (
     ReReActError,
 )
 from .harness import Harness, build_harness
+from .loop import AgentLoop
 from .policy import Budget, Option, Policy, RetryPolicy
 from .trace import RunReport, RunStats, TraceEvent
 from .types import (
@@ -44,6 +45,7 @@ from .types import (
 __version__ = "0.1.0"
 
 __all__ = [
+    "AgentLoop",
     "BaseDomain",
     "BetaStat",
     "Budget",

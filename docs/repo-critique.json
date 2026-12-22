@@ -1,0 +1,604 @@
+{
+  "audit": {
+    "protocol": "7a4b415601d6476a211857f0098ddf80b59f2a42264dbdbae39d0fabe4c1e7c2",
+    "events": "cf015e2ad1cf0a3842c76015e768f7b7401f1b6ab44a43465ac0a17219ebca81"
+  },
+  "protocol": {
+    "node": "v24.22.3",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "input": "d3cd26f4a6591312fbc851d9a8d67aa94aba91055992c6b718cde3b7ed207d54",
+    "host": "e130a9f8eb19185a73874735b713cf3237c4192194335feb110cfa40c958c268",
+    "guard": "c923d2c2cf966800473956259893159dde010a0173a4f03c86c4f7758dc5d9c9",
+    "piGuard": "d82e167804ab551a82cb7c7814e3e1e414bfa23dafce0618688023e7921de894",
+    "pi": "e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774",
+    "dsh": "d35e3bd512c438ff509e4b0d0a39fc63d07076d340ea9d6a2a848c3a7c7e74ce",
+    "locks": [
+      "6070bfdb4b837ad09640cc4dec440872579eb2414cc64001ff86d837f0b381ea",
+      "2b8470d7829bac53448c552f106378c037b779df76de63cd60f0efdce79b19a4",
+      "5cc847df966e5c594a53e7c75794b3c8353416506541c3bdcfbb36072e4c67d6"
+    ],
+    "sources": {
+      "agent.mjs": "0c3a8ff706c071a038227858a28c778069d35f89f1369fef102bacc3f2ac81c8",
+      "choices.mjs": "0a5279ca3b009a030ef2fa9fe476bf8d9c36e43db95b9b3375b4849460ab54b4",
+      "cli.mjs": "82afa65c2d0d5dea22b26cd8ac66de2f2e5fc5b21c846e6be3651f1579897b8d",
+      "completion.mjs": "dcc2dd60dc0a4ea003a98909809aa8d3088006d251b60e28bbeab959daf4c475",
+      "compose.mjs": "4de91e508c0333669ba33e66646e184b0561886ad3f4c4eced4a0a9e10d021bc",
+      "example-check.mjs": "aa40866776e9ba0a1dae55e53c112a336bd7bedf4d05899c32e04de23932ee95",
+      "example-repair.mjs": "9181b084ea6c5c91996ee86cde92c5fa72a031ea9017949bb924a41b46e705f8",
+      "failures.mjs": "94976502067724b373edc9530d3c036fed31a83bad85f82b7206fe0d4ce9bc5a",
+      "investigation.mjs": "30c5f2d7e988ca679ad903e95a9817c155112259aafc87c9b077bbff4bc7e496",
+      "local.mjs": "4ea991a169888bf42797fc2d22ee32b0d6165f94ddd8ae6f25fff09f932f7bbd",
+      "localization.mjs": "b5a5dbc0abcdca1f07be620cc2fbf3a0ee4b1581d7ff26ba3d3766300b4d4c2a",
+      "models.mjs": "e6b2c3f206e0db6c696360835cd684ca3d46d5f1eea2b4bdfa2b92ddb874aa3b",
+      "plugin.mjs": "c2da9c96d32379b9a5ea92c3d39ee08d70510a88dee5b3120bb74e58f7a431a5",
+      "policy.mjs": "bfc11cee8e43785a64595ff5f45dcb432fa66d8ee2d3d2e5c95e117ef36eb7ba",
+      "recovery.mjs": "50910bccb51628cd0966a7e03e62b27fae9021e7c5a03efda12e0d1ac9f8cb52",
+      "recursive.mjs": "c0b3089160235ec414ab1481b02ec9da600584555dfd47640b8e3c173a30771e",
+      "repair.mjs": "201921c5dcf4c9dbc121e173b65686b7708b6e9b2f4236f2827e58e7fd8d9f99",
+      "run.mjs": "02d79025d1a75eba1c4b219175bab58aaeaceedcc4c3fe464153445d43493ba6",
+      "runtime.mjs": "eebe0bfb646340787897c6cb656c13c2def590b0c11fd084ed28e3e4eaf40802",
+      "scaling.mjs": "9c34ddc69acd4feea1f6217a270c8bc94fb09bb6a7a22bff14d115a95a84ece3",
+      "semantic.mjs": "797ae4893fdebb1df4f67968885b6b9b1e3cf9a76186f2537da2dddbec165cce",
+      "verification.mjs": "4dee650829d8dd84048fdc750e79af1a98d2eab62908b757e9f14703bce49a73",
+      "web.mjs": "4f08f4f02e930c7882877da555bd884349e96d1d30684a638b883a1b6a0c356b",
+      "window.mjs": "277578e1d11fc0f491ee7f3d2660b7803c8a91d988f9b456bd1c987ffec244f6",
+      "workspace.mjs": "4b626029de23da7bc33048fd61ad55523f057b37b1f9ab6a331ffd965b67b1dd"
+    },
+    "inventory": false,
+    "manifest": "fe8c539a55de522f23b3adee299a3f599ee858877f983dc73a002eb9c89ed34f",
+    "limit": 12,
+    "timeout": 90000,
+    "temperature": 0,
+    "max_tokens": 768
+  },
+  "frozen": {
+    "repos": [
+      "psf/requests",
+      "sympy/sympy"
+    ],
+    "count": 1,
+    "exclude": [
+      "psf__requests-1963",
+      "psf__requests-2674",
+      "pydata__xarray-3364",
+      "pydata__xarray-4094",
+      "pydata__xarray-4248",
+      "pydata__xarray-4493",
+      "pydata__xarray-5131",
+      "sympy__sympy-12236",
+      "sympy__sympy-12454",
+      "sympy__sympy-13031",
+      "sympy__sympy-14774",
+      "sympy__sympy-21627"
+    ],
+    "dataset": "438e281d80587aa7be470896ce410557002fde02d2ceee3e099331d308f62dd3",
+    "sources": {
+      "agent.mjs": "0c3a8ff706c071a038227858a28c778069d35f89f1369fef102bacc3f2ac81c8",
+      "choices.mjs": "0a5279ca3b009a030ef2fa9fe476bf8d9c36e43db95b9b3375b4849460ab54b4",
+      "cli.mjs": "82afa65c2d0d5dea22b26cd8ac66de2f2e5fc5b21c846e6be3651f1579897b8d",
+      "completion.mjs": "dcc2dd60dc0a4ea003a98909809aa8d3088006d251b60e28bbeab959daf4c475",
+      "compose.mjs": "4de91e508c0333669ba33e66646e184b0561886ad3f4c4eced4a0a9e10d021bc",
+      "example-check.mjs": "aa40866776e9ba0a1dae55e53c112a336bd7bedf4d05899c32e04de23932ee95",
+      "example-repair.mjs": "9181b084ea6c5c91996ee86cde92c5fa72a031ea9017949bb924a41b46e705f8",
+      "failures.mjs": "94976502067724b373edc9530d3c036fed31a83bad85f82b7206fe0d4ce9bc5a",
+      "investigation.mjs": "30c5f2d7e988ca679ad903e95a9817c155112259aafc87c9b077bbff4bc7e496",
+      "local.mjs": "4ea991a169888bf42797fc2d22ee32b0d6165f94ddd8ae6f25fff09f932f7bbd",
+      "localization.mjs": "b5a5dbc0abcdca1f07be620cc2fbf3a0ee4b1581d7ff26ba3d3766300b4d4c2a",
+      "models.mjs": "e6b2c3f206e0db6c696360835cd684ca3d46d5f1eea2b4bdfa2b92ddb874aa3b",
+      "plugin.mjs": "c2da9c96d32379b9a5ea92c3d39ee08d70510a88dee5b3120bb74e58f7a431a5",
+      "policy.mjs": "bfc11cee8e43785a64595ff5f45dcb432fa66d8ee2d3d2e5c95e117ef36eb7ba",
+      "recovery.mjs": "50910bccb51628cd0966a7e03e62b27fae9021e7c5a03efda12e0d1ac9f8cb52",
+      "recursive.mjs": "c0b3089160235ec414ab1481b02ec9da600584555dfd47640b8e3c173a30771e",
+      "repair.mjs": "201921c5dcf4c9dbc121e173b65686b7708b6e9b2f4236f2827e58e7fd8d9f99",
+      "run.mjs": "02d79025d1a75eba1c4b219175bab58aaeaceedcc4c3fe464153445d43493ba6",
+      "runtime.mjs": "eebe0bfb646340787897c6cb656c13c2def590b0c11fd084ed28e3e4eaf40802",
+      "scaling.mjs": "9c34ddc69acd4feea1f6217a270c8bc94fb09bb6a7a22bff14d115a95a84ece3",
+      "semantic.mjs": "797ae4893fdebb1df4f67968885b6b9b1e3cf9a76186f2537da2dddbec165cce",
+      "verification.mjs": "4dee650829d8dd84048fdc750e79af1a98d2eab62908b757e9f14703bce49a73",
+      "web.mjs": "4f08f4f02e930c7882877da555bd884349e96d1d30684a638b883a1b6a0c356b",
+      "window.mjs": "277578e1d11fc0f491ee7f3d2660b7803c8a91d988f9b456bd1c987ffec244f6",
+      "workspace.mjs": "4b626029de23da7bc33048fd61ad55523f057b37b1f9ab6a331ffd965b67b1dd"
+    },
+    "lock": "5cc847df966e5c594a53e7c75794b3c8353416506541c3bdcfbb36072e4c67d6",
+    "host": "e130a9f8eb19185a73874735b713cf3237c4192194335feb110cfa40c958c268",
+    "sampler": "4511f1578f408b63d813335732cefb5e16874255b1a98d5226ef0011fe64f8c2",
+    "metric": "All FAIL_TO_PASS and PASS_TO_PASS, count all sampled tasks, report invalid controls",
+    "arms": [
+      "dsh-native",
+      "dsh-single",
+      "dsh-rr",
+      "pi-native",
+      "pi-single",
+      "pi-rr"
+    ],
+    "input": "d3cd26f4a6591312fbc851d9a8d67aa94aba91055992c6b718cde3b7ed207d54",
+    "trees": {
+      "psf__requests-863": "abc15861698aa59c29a2fb797756856f4deb1388",
+      "sympy__sympy-14308": "06115b6af2426d43cff350a49fe028d427f62f39"
+    },
+    "archives": {
+      "psf__requests-863": "ca711288a772aca7783b312d1a090b93c696d0c604446bd999941836b10cc991",
+      "sympy__sympy-14308": "db8ee5e78b1a677651fe7e8dd8d26d32242ff3dece18ecde880b38490700e7ac"
+    }
+  },
+  "scorer": "c48d7b9ef7df2b7f86563fe6c6607965355439b213472cfba7e56db72429ff29",
+  "validator": "2606652c51622fd64bc367aeaef56dc68f2ac0aa8bac61e477fb557b540ef1e3",
+  "public": "20241028_agentless-1.5_gpt4o",
+  "publicHash": "b38533bcb21bd9f6a750712e71ce92e6502fe08b25db36d40c16b889d66204af",
+  "rows": [
+    {
+      "id": "psf__requests-863",
+      "publicResolved": true,
+      "baseline": {
+        "exit": 1,
+        "failed": 0,
+        "passed": 0,
+        "regressionsPassed": 0
+      },
+      "reference": {
+        "exit": 1,
+        "failed": 0,
+        "passed": 0,
+        "regressionsPassed": 0
+      },
+      "controlsValid": false,
+      "failures": 4,
+      "regressions": 60,
+      "dsh-native": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 17301,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": false,
+        "reviews": [],
+        "inferences": 7,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "b9c95a7c2379b548ed7f189b54df82c55adff4e7a17759c5ad9dc35653c1b703",
+        "status": 0,
+        "timeout": false,
+        "ms": 8286,
+        "test": {
+          "exit": 1,
+          "failed": 0,
+          "passed": 0,
+          "regressionsPassed": 0
+        },
+        "requests": 7,
+        "bytes": 0,
+        "resolved": false
+      },
+      "dsh-single": {
+        "attempts": [
+          "read",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 8671,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": false,
+        "reviews": [],
+        "inferences": 4,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "a9ea1abe2371ab5cf4235c41056ffa5327bdc2edba8e96f986f1769320209ceb",
+        "status": 0,
+        "timeout": false,
+        "ms": 5260,
+        "test": {
+          "exit": 1,
+          "failed": 0,
+          "passed": 0,
+          "regressionsPassed": 0
+        },
+        "requests": 4,
+        "bytes": 0,
+        "resolved": false
+      },
+      "dsh-rr": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 17340,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": false,
+        "reviews": [],
+        "inferences": 7,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "eae4d970b907c121ae9108e9a22eaa8e2d47ba555497745fea954a52119db1f6",
+        "status": 0,
+        "timeout": false,
+        "ms": 8321,
+        "test": {
+          "exit": 1,
+          "failed": 0,
+          "passed": 0,
+          "regressionsPassed": 0
+        },
+        "requests": 7,
+        "bytes": 0,
+        "resolved": false
+      },
+      "pi-native": {
+        "attempts": [
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 3604,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": true,
+        "reviews": [],
+        "inferences": 2,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "1340b33c6b447a5150efaaf7339aaf9b738f9411355d7e27864c3a43aa7fceb0",
+        "status": 0,
+        "timeout": false,
+        "ms": 2251,
+        "test": {
+          "exit": 1,
+          "failed": 0,
+          "passed": 0,
+          "regressionsPassed": 0
+        },
+        "requests": 2,
+        "bytes": 0,
+        "resolved": false
+      },
+      "pi-single": {
+        "attempts": [
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 3602,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": true,
+        "reviews": [],
+        "inferences": 2,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "b68a41009daaf2d0055880dc1702ec7a91d275dea91f71ed9970fbb8d3010184",
+        "status": 0,
+        "timeout": false,
+        "ms": 2296,
+        "test": {
+          "exit": 1,
+          "failed": 0,
+          "passed": 0,
+          "regressionsPassed": 0
+        },
+        "requests": 2,
+        "bytes": 0,
+        "resolved": false
+      },
+      "pi-rr": {
+        "attempts": [
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 3604,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": true,
+        "reviews": [],
+        "inferences": 2,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "b2117c28dbc064d9fafa86435fc2dde2334dbc1e9746346e6037c13ece2bb276",
+        "status": 0,
+        "timeout": false,
+        "ms": 2276,
+        "test": {
+          "exit": 1,
+          "failed": 0,
+          "passed": 0,
+          "regressionsPassed": 0
+        },
+        "requests": 2,
+        "bytes": 0,
+        "resolved": false
+      }
+    },
+    {
+      "id": "sympy__sympy-14308",
+      "publicResolved": false,
+      "baseline": {
+        "exit": 1,
+        "failed": 2,
+        "passed": 0,
+        "regressionsPassed": 113
+      },
+      "reference": {
+        "exit": 0,
+        "failed": 0,
+        "passed": 2,
+        "regressionsPassed": 113
+      },
+      "controlsValid": true,
+      "failures": 2,
+      "regressions": 113,
+      "dsh-native": {
+        "attempts": [
+          "read",
+          "read",
+          "edit",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 21971,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": true,
+        "reviews": [],
+        "inferences": 8,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "4b5587f50d3161c9d8c2db34a6d7d057e6b0271f9421fd356e49c4e3f072b4a5",
+        "status": 0,
+        "timeout": false,
+        "ms": 9952,
+        "test": {
+          "exit": 1,
+          "failed": 2,
+          "passed": 0,
+          "regressionsPassed": 113
+        },
+        "requests": 8,
+        "bytes": 0,
+        "resolved": false
+      },
+      "dsh-single": {
+        "attempts": [
+          "grep",
+          "read",
+          "grep"
+        ],
+        "completed": [
+          "grep",
+          "read",
+          "grep"
+        ],
+        "tokens": 1725,
+        "finished": true,
+        "readPaths": [
+          "sympy/vector/coordsysrect.py"
+        ],
+        "readReferenceFile": false,
+        "proposedEdit": false,
+        "reviews": [
+          {
+            "kind": "investigation",
+            "path": "sympy/vector/coordsysrect.py",
+            "offset": 17,
+            "accepted": false
+          }
+        ],
+        "inferences": 2,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "16bc45a66e97bb22e5ade258d4b701ac2d59ef5bbda9e00466b04c0abe854cea",
+        "status": 0,
+        "timeout": false,
+        "ms": 3389,
+        "test": {
+          "exit": 1,
+          "failed": 2,
+          "passed": 0,
+          "regressionsPassed": 113
+        },
+        "requests": 4,
+        "bytes": 0,
+        "resolved": false
+      },
+      "dsh-rr": {
+        "attempts": [
+          "grep",
+          "read",
+          "grep"
+        ],
+        "completed": [
+          "grep",
+          "read",
+          "grep"
+        ],
+        "tokens": 3526,
+        "finished": true,
+        "readPaths": [
+          "sympy/vector/coordsysrect.py"
+        ],
+        "readReferenceFile": false,
+        "proposedEdit": false,
+        "reviews": [
+          {
+            "kind": "hypothesis",
+            "source": "4f3ce9a6af67604c53b39a7a1273eddf34022153e7ba01bc413edb43ef269e6c",
+            "outcome": "invalid",
+            "retry": false
+          },
+          {
+            "kind": "hypothesis",
+            "source": "4f3ce9a6af67604c53b39a7a1273eddf34022153e7ba01bc413edb43ef269e6c",
+            "outcome": "invalid",
+            "retry": true
+          },
+          {
+            "kind": "investigation",
+            "path": "sympy/vector/coordsysrect.py",
+            "offset": 17,
+            "accepted": false
+          }
+        ],
+        "inferences": 4,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "f7687423f5454fee57c1c4fcb90b8e452ff72dc7914cfa1f0c4badda36cb4dc1",
+        "status": 0,
+        "timeout": false,
+        "ms": 4280,
+        "test": {
+          "exit": 1,
+          "failed": 2,
+          "passed": 0,
+          "regressionsPassed": 113
+        },
+        "requests": 4,
+        "bytes": 0,
+        "resolved": false
+      },
+      "pi-native": {
+        "attempts": [
+          "read",
+          "grep",
+          "edit",
+          "read",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 9832,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": true,
+        "reviews": [],
+        "inferences": 5,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "aff3bd804e28f643c84b0a340fde381b259e2fb09b9714bba0af67ef4bb988b6",
+        "status": 0,
+        "timeout": false,
+        "ms": 4478,
+        "test": {
+          "exit": 1,
+          "failed": 2,
+          "passed": 0,
+          "regressionsPassed": 113
+        },
+        "requests": 5,
+        "bytes": 0,
+        "resolved": false
+      },
+      "pi-single": {
+        "attempts": [
+          "grep",
+          "read",
+          "grep"
+        ],
+        "completed": [
+          "grep",
+          "read",
+          "grep"
+        ],
+        "tokens": 1975,
+        "finished": true,
+        "readPaths": [
+          "sympy/vector/coordsysrect.py"
+        ],
+        "readReferenceFile": false,
+        "proposedEdit": false,
+        "reviews": [
+          {
+            "kind": "investigation",
+            "path": "sympy/vector/coordsysrect.py",
+            "offset": 17,
+            "accepted": false
+          }
+        ],
+        "inferences": 2,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "53bc41613f22ca0a1b93b82fceb7aa7d1301e7f9182f31800629f070ac27fedf",
+        "status": 0,
+        "timeout": false,
+        "ms": 1438,
+        "test": {
+          "exit": 1,
+          "failed": 2,
+          "passed": 0,
+          "regressionsPassed": 113
+        },
+        "requests": 4,
+        "bytes": 0,
+        "resolved": false
+      },
+      "pi-rr": {
+        "attempts": [
+          "grep",
+          "read",
+          "grep"
+        ],
+        "completed": [
+          "grep",
+          "read",
+          "grep"
+        ],
+        "tokens": 3029,
+        "finished": true,
+        "readPaths": [
+          "sympy/vector/coordsysrect.py"
+        ],
+        "readReferenceFile": false,
+        "proposedEdit": false,
+        "reviews": [
+          {
+            "kind": "hypothesis",
+            "source": "4f3ce9a6af67604c53b39a7a1273eddf34022153e7ba01bc413edb43ef269e6c",
+            "outcome": "invalid",
+            "retry": false
+          },
+          {
+            "kind": "hypothesis",
+            "source": "4f3ce9a6af67604c53b39a7a1273eddf34022153e7ba01bc413edb43ef269e6c",
+            "outcome": "invalid",
+            "retry": true
+          },
+          {
+            "kind": "investigation",
+            "path": "sympy/vector/coordsysrect.py",
+            "offset": 17,
+            "accepted": false
+          }
+        ],
+        "inferences": 3,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "6af0e8f69ae48b626fec12e2861c0e6f153c273c8c69e8bd90a91bc5991da713",
+        "status": 0,
+        "timeout": false,
+        "ms": 2017,
+        "test": {
+          "exit": 1,
+          "failed": 2,
+          "passed": 0,
+          "regressionsPassed": 113
+        },
+        "requests": 4,
+        "bytes": 0,
+        "resolved": false
+      }
+    }
+  ]
+}

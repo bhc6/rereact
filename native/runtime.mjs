@@ -1,5 +1,8 @@
-import { LlmAdapter } from '@deepseek-ai/dsh-llm'
+import { CONTEXT_WINDOW_EXCEEDED_CODE, LlmAdapter } from '@deepseek-ai/dsh-llm'
 import { policyMessages, project } from './scaling.mjs'
+import { recursiveView } from './recursive.mjs'
+import { textOf } from './window.mjs'
+import { checkedStream, recoveryPlan, recoveryRequest, sourcePlan } from './recovery.mjs'
 
 export const name = 'rereact-runtime'
 export const inject = ['llm']
@@ -15,12 +18,14 @@ function addUsage(previous, usage) {
 }
 
 export class Runtime extends LlmAdapter {
-  constructor(llm, backing, { selectEvidence } = {}) {
+  constructor(llm, backing, { selectEvidence, onTrace, reviewMode } = {}) {
     super()
     if (!backing?.model || !backing.provider || backing.provider === 'rereact') throw Error('Invalid backing model')
     this.llm = llm
     this.backing = backing
     this.selectEvidence = selectEvidence
+    this.onTrace = onTrace
+    this.reviewMode = reviewMode
   }
 
   providerInfo() {
@@ -54,35 +59,72 @@ export class Runtime extends LlmAdapter {
     const direct = { ...options, ...this.backing }
     if (options.purpose) return yield* this.llm.stream(direct)
     let usage
-    const select = async prompt => {
-      const input = { ...this.backing, system, signal, maxTokens: 128,
+    const collect = async (prompt, active, maxTokens) => {
+      const input = { ...this.backing, system, signal: active, maxTokens,
         messages: [...policyMessages(messages), { role: 'user', content: [{ type: 'text', text: prompt }] }] }
       let text = ''
       for await (const chunk of this.llm.stream(input)) {
-        signal?.throwIfAborted()
+        active?.throwIfAborted()
         if (chunk.type === 'text-delta') text += chunk.text
         if (chunk.type === 'usage') usage = addUsage(usage, chunk.usage)
-        if (chunk.type === 'finish' && chunk.reason.kind !== 'stop') return ''
+        if (chunk.type === 'finish') return chunk.reason.kind === 'stop' ? text : ''
       }
-      return text
+      return ''
     }
+    const select = prompt => collect(prompt, signal, 128)
     const view = await project(messages, { selectEvidence: this.selectEvidence, select, signal, parallel: true })
     signal?.throwIfAborted()
-    const request = { ...direct, messages: view.messages }
-    if (view.stalled) {
-      request.tools = []
-      delete request.toolHistory
-      request.messages = [...view.messages, { role: 'user', content: [{ type: 'text',
-        text: 'Repeated tool calls made no progress. Report the observed evidence and any remaining blocker without claiming unverified work.' }] }]
-    }
-    let pending = usage
-    for await (const chunk of this.llm.stream(request)) {
-      if (pending && chunk.type === 'usage') {
-        yield { type: 'usage', usage: addUsage(pending, chunk.usage) }
-        pending = undefined
-      } else {
-        if (pending && chunk.type === 'finish') yield { type: 'usage', usage: pending }
-        yield chunk
+    let plan = recoveryPlan(messages, direct.tools, direct.toolChoice, view.repeats, 'auto', { cap: direct.maxTokens })
+    let request = { ...direct, messages: view.messages }
+    if (view.stalled) request = recoveryRequest(request, undefined, true)
+    let canRetry = !this.selectEvidence && !view.stalled && !!this.llm.resolveModelInfo
+    for (;;) {
+      let overflow
+      try {
+        for await (const chunk of checkedStream(this.llm, request, plan,
+          extra => { usage = addUsage(usage, extra) }, view.stalled ? { ...direct, messages: view.messages } : request)) {
+          if (canRetry && chunk.type === 'finish' && chunk.reason.kind === 'error' &&
+              chunk.reason.failure?.code === CONTEXT_WINDOW_EXCEEDED_CODE) {
+            overflow = chunk
+            break
+          }
+          canRetry = false
+          if (usage && chunk.type === 'usage') {
+            yield { type: 'usage', usage: addUsage(usage, chunk.usage) }
+            usage = undefined
+          } else {
+            if (usage && chunk.type === 'finish') yield { type: 'usage', usage }
+            yield chunk
+          }
+        }
+        if (!overflow) return
+      } catch (error) {
+        if (!canRetry || error.code !== CONTEXT_WINDOW_EXCEEDED_CODE) throw error
+        overflow = error
+      }
+      canRetry = false
+      signal?.throwIfAborted()
+      try {
+        const info = await this.llm.resolveModelInfo(this.backing.provider, this.backing.model, signal)
+        const window = info.context?.contextWindow
+        if (!Number.isSafeInteger(window) || window < 4096) throw Error('Unknown context window')
+        const count = text => Buffer.byteLength(text)
+        const reserve = 1024 + count(JSON.stringify(system ?? '')) +
+          policyMessages(messages).reduce((sum, item) => sum + count(textOf(item)), 0)
+        const expanded = await recursiveView(messages, {
+          count, window, reserve, signal, parallel: true,
+          reviewMode: this.reviewMode, infer: (prompt, active, limit = 192) => collect(prompt, active, limit),
+        })
+        signal?.throwIfAborted()
+        request.messages = expanded.messages
+        this.onTrace?.(expanded.trace)
+        if (!direct.tools?.length && !this.reviewMode)
+          plan = sourcePlan(messages, expanded.trace, { count, window, reserve, signal, onTrace: this.onTrace })
+      } catch (error) {
+        signal?.throwIfAborted()
+        if (error.message !== 'Local context window exceeded') throw error
+        if (overflow.type === 'finish') { yield overflow; return }
+        throw overflow
       }
     }
   }

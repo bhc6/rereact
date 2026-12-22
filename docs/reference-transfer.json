@@ -1,0 +1,298 @@
+{
+  "protocol": {
+    "model": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "script": "0818acbc5518f0b9282d3f41015ed4fb1963338122bd74c1e89e9775d89ab4e6",
+    "sources": {
+      "agent.mjs": "0c3a8ff706c071a038227858a28c778069d35f89f1369fef102bacc3f2ac81c8",
+      "choices.mjs": "0a5279ca3b009a030ef2fa9fe476bf8d9c36e43db95b9b3375b4849460ab54b4",
+      "cli.mjs": "c3e497128d00a72de40a66f02adda7fd4c0996d204d67bb7109f32458ad5a975",
+      "completion.mjs": "dcc2dd60dc0a4ea003a98909809aa8d3088006d251b60e28bbeab959daf4c475",
+      "compose.mjs": "4de91e508c0333669ba33e66646e184b0561886ad3f4c4eced4a0a9e10d021bc",
+      "example-check.mjs": "aa40866776e9ba0a1dae55e53c112a336bd7bedf4d05899c32e04de23932ee95",
+      "example-repair.mjs": "9181b084ea6c5c91996ee86cde92c5fa72a031ea9017949bb924a41b46e705f8",
+      "failures.mjs": "94976502067724b373edc9530d3c036fed31a83bad85f82b7206fe0d4ce9bc5a",
+      "general.mjs": "7a6424ab4889a8fb6f894eac7c490f51128c7135817d7814e6197d880115fef0",
+      "investigation.mjs": "30c5f2d7e988ca679ad903e95a9817c155112259aafc87c9b077bbff4bc7e496",
+      "local.mjs": "bd614d2aeb0318453b65a1c66e46dcc88e45ee5ad05ebc5fd9dca5dc403eadf5",
+      "localization.mjs": "b5a5dbc0abcdca1f07be620cc2fbf3a0ee4b1581d7ff26ba3d3766300b4d4c2a",
+      "models.mjs": "e6b2c3f206e0db6c696360835cd684ca3d46d5f1eea2b4bdfa2b92ddb874aa3b",
+      "plugin.mjs": "c2da9c96d32379b9a5ea92c3d39ee08d70510a88dee5b3120bb74e58f7a431a5",
+      "policy.mjs": "bfc11cee8e43785a64595ff5f45dcb432fa66d8ee2d3d2e5c95e117ef36eb7ba",
+      "recovery.mjs": "50910bccb51628cd0966a7e03e62b27fae9021e7c5a03efda12e0d1ac9f8cb52",
+      "recursive.mjs": "c0b3089160235ec414ab1481b02ec9da600584555dfd47640b8e3c173a30771e",
+      "references.mjs": "0425d0eb18e7192d0089ec67833caee2eabb6f3f762f2f9062d6387036270cd3",
+      "repair.mjs": "201921c5dcf4c9dbc121e173b65686b7708b6e9b2f4236f2827e58e7fd8d9f99",
+      "run.mjs": "02d79025d1a75eba1c4b219175bab58aaeaceedcc4c3fe464153445d43493ba6",
+      "runtime.mjs": "eebe0bfb646340787897c6cb656c13c2def590b0c11fd084ed28e3e4eaf40802",
+      "scaling.mjs": "9c34ddc69acd4feea1f6217a270c8bc94fb09bb6a7a22bff14d115a95a84ece3",
+      "semantic.mjs": "797ae4893fdebb1df4f67968885b6b9b1e3cf9a76186f2537da2dddbec165cce",
+      "verification.mjs": "4dee650829d8dd84048fdc750e79af1a98d2eab62908b757e9f14703bce49a73",
+      "web.mjs": "4f08f4f02e930c7882877da555bd884349e96d1d30684a638b883a1b6a0c356b",
+      "window.mjs": "277578e1d11fc0f491ee7f3d2660b7803c8a91d988f9b456bd1c987ffec244f6",
+      "workspace.mjs": "4b626029de23da7bc33048fd61ad55523f057b37b1f9ab6a331ffd965b67b1dd"
+    }
+  },
+  "seal": "b027477a94fd87fffdd544644eb845716f7d330d5fd84e92ce96688c5445c224",
+  "fixtures": [
+    {
+      "search": "find_parcels",
+      "read": "fetch_parcel",
+      "key": "parcel_id",
+      "label": "amber",
+      "records": [
+        {
+          "name": "amber",
+          "parcel_id": "24ab4bd4",
+          "code": "b0577765ed"
+        },
+        {
+          "name": "jade",
+          "parcel_id": "80c4d86a",
+          "code": "3a5831da4c"
+        },
+        {
+          "name": "pearl",
+          "parcel_id": "dfac0d08",
+          "code": "abbde19fed"
+        }
+      ]
+    },
+    {
+      "search": "find_parcels",
+      "read": "fetch_parcel",
+      "key": "parcel_id",
+      "label": "jade",
+      "records": [
+        {
+          "name": "amber",
+          "parcel_id": "9663cbf3",
+          "code": "25a8a19fad"
+        },
+        {
+          "name": "jade",
+          "parcel_id": "463896ab",
+          "code": "21c659b3f5"
+        },
+        {
+          "name": "pearl",
+          "parcel_id": "68f1dfc4",
+          "code": "4487fb4c93"
+        }
+      ]
+    },
+    {
+      "search": "find_parcels",
+      "read": "fetch_parcel",
+      "key": "parcel_id",
+      "label": "pearl",
+      "records": [
+        {
+          "name": "amber",
+          "parcel_id": "d37c2f50",
+          "code": "cf1e9e9370"
+        },
+        {
+          "name": "jade",
+          "parcel_id": "353fc7c7",
+          "code": "1c34499ca3"
+        },
+        {
+          "name": "pearl",
+          "parcel_id": "74aed9dd",
+          "code": "fa66083ca5"
+        }
+      ]
+    },
+    {
+      "search": "search_sensors",
+      "read": "getSensor",
+      "key": "sensorId",
+      "label": "amber",
+      "records": [
+        {
+          "name": "amber",
+          "sensorId": "5cc70006",
+          "code": "7702cddfd3"
+        },
+        {
+          "name": "jade",
+          "sensorId": "9cca107d",
+          "code": "1a6dc33172"
+        },
+        {
+          "name": "pearl",
+          "sensorId": "f2c82ddf",
+          "code": "8cbc40daa8"
+        }
+      ]
+    },
+    {
+      "search": "search_sensors",
+      "read": "getSensor",
+      "key": "sensorId",
+      "label": "jade",
+      "records": [
+        {
+          "name": "amber",
+          "sensorId": "4e92e1ec",
+          "code": "19fdbbfc82"
+        },
+        {
+          "name": "jade",
+          "sensorId": "474f4fc7",
+          "code": "7c83c28b75"
+        },
+        {
+          "name": "pearl",
+          "sensorId": "feb9ca0f",
+          "code": "90d8e6634e"
+        }
+      ]
+    },
+    {
+      "search": "search_sensors",
+      "read": "getSensor",
+      "key": "sensorId",
+      "label": "pearl",
+      "records": [
+        {
+          "name": "amber",
+          "sensorId": "a9ac0ab8",
+          "code": "863a31e536"
+        },
+        {
+          "name": "jade",
+          "sensorId": "32586cd6",
+          "code": "9b7e58dc5a"
+        },
+        {
+          "name": "pearl",
+          "sensorId": "fe49f5a0",
+          "code": "ff4b3e3c59"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "rereact-local": {
+        "tokens": 345,
+        "selections": 0,
+        "merges": 0,
+        "text": "The code for the parcel named amber is **24ab4bd4**.",
+        "reason": "stop",
+        "selected": false,
+        "exact": false
+      },
+      "rereact": {
+        "tokens": 695,
+        "selections": 0,
+        "merges": 0,
+        "text": "The code for the parcel named amber is **24ab4bd4**.",
+        "reason": "stop",
+        "selected": false,
+        "exact": false
+      }
+    },
+    {
+      "rereact": {
+        "tokens": 703,
+        "selections": 0,
+        "merges": 0,
+        "text": "The code for the parcel named \"jade\" is **463896ab**.",
+        "reason": "stop",
+        "selected": false,
+        "exact": false
+      },
+      "rereact-local": {
+        "tokens": 350,
+        "selections": 0,
+        "merges": 0,
+        "text": "The code for the parcel named \"jade\" is **463896ab**.",
+        "reason": "stop",
+        "selected": false,
+        "exact": false
+      }
+    },
+    {
+      "rereact-local": {
+        "tokens": 347,
+        "selections": 0,
+        "merges": 0,
+        "text": "The code for the parcel named \"pearl\" is **74aed9dd**.",
+        "reason": "stop",
+        "selected": false,
+        "exact": false
+      },
+      "rereact": {
+        "tokens": 696,
+        "selections": 0,
+        "merges": 0,
+        "text": "The code for the parcel named \"pearl\" is **74aed9dd**.",
+        "reason": "stop",
+        "selected": false,
+        "exact": false
+      }
+    },
+    {
+      "rereact": {
+        "tokens": 689,
+        "selections": 0,
+        "merges": 0,
+        "text": "The code for the amber sensor is 5cc70006.",
+        "reason": "stop",
+        "selected": false,
+        "exact": false
+      },
+      "rereact-local": {
+        "tokens": 340,
+        "selections": 0,
+        "merges": 0,
+        "text": "The code for the amber sensor is 5cc70006.",
+        "reason": "stop",
+        "selected": false,
+        "exact": false
+      }
+    },
+    {
+      "rereact-local": {
+        "tokens": 345,
+        "selections": 0,
+        "merges": 0,
+        "text": "The code for the sensor named \"jade\" is **474f4fc7**.",
+        "reason": "stop",
+        "selected": false,
+        "exact": false
+      },
+      "rereact": {
+        "tokens": 695,
+        "selections": 0,
+        "merges": 0,
+        "text": "The code for the sensor named \"jade\" is **474f4fc7**.",
+        "reason": "stop",
+        "selected": false,
+        "exact": false
+      }
+    },
+    {
+      "rereact": {
+        "tokens": 691,
+        "selections": 0,
+        "merges": 0,
+        "text": "The code for the pearl is **fe49f5a0**.",
+        "reason": "stop",
+        "selected": false,
+        "exact": false
+      },
+      "rereact-local": {
+        "tokens": 341,
+        "selections": 0,
+        "merges": 0,
+        "text": "The code for the pearl is **fe49f5a0**.",
+        "reason": "stop",
+        "selected": false,
+        "exact": false
+      }
+    }
+  ]
+}

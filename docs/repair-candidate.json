@@ -1,0 +1,4175 @@
+{
+  "revision": "e17a8f6470264286bc6a52eb8263582083bf3bf6",
+  "sha": "04c86c1fac5f33818d9187cba278ed1dfc66cc259372dd8342126aa580fb7569",
+  "split": "candidate",
+  "protocol": {
+    "fixtures": "b99c7126becfd85e9206ff5fa6fce10659259f25e0ca29e9e54874a389bd89f0",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "model": "Qwen3-0.6B-Q8_0",
+    "arms": [
+      "native",
+      "once",
+      "auto",
+      "rebuild",
+      "anchored",
+      "candidate"
+    ],
+    "timeout": 45000,
+    "limit": 12,
+    "sources": {
+      "agent.mjs": "a729727002ac018cdf8e53d2ecfa721f1af2d3eb71de6e7e30bdd681561e8772",
+      "choices.mjs": "0a5279ca3b009a030ef2fa9fe476bf8d9c36e43db95b9b3375b4849460ab54b4",
+      "cli.mjs": "555055ea44e09fdf5ca8d617a0f7f1ea6b5587f5f49590641cac3ff5916bc575",
+      "completion.mjs": "dcc2dd60dc0a4ea003a98909809aa8d3088006d251b60e28bbeab959daf4c475",
+      "compose.mjs": "4de91e508c0333669ba33e66646e184b0561886ad3f4c4eced4a0a9e10d021bc",
+      "local.mjs": "ecc6cfc14b213a349ee419f90e243181adea0c2fa07631fdb91b25614ee3bd4b",
+      "models.mjs": "e6b2c3f206e0db6c696360835cd684ca3d46d5f1eea2b4bdfa2b92ddb874aa3b",
+      "plugin.mjs": "c2da9c96d32379b9a5ea92c3d39ee08d70510a88dee5b3120bb74e58f7a431a5",
+      "policy.mjs": "bfc11cee8e43785a64595ff5f45dcb432fa66d8ee2d3d2e5c95e117ef36eb7ba",
+      "recovery.mjs": "52b97cf3882579e13b45b61d690f6c1de0d9fcd6be6a93c2a0887ec42dc6af3e",
+      "recursive.mjs": "c0b3089160235ec414ab1481b02ec9da600584555dfd47640b8e3c173a30771e",
+      "repair.mjs": "aa16946b9428712f32eb61f9b84676b0f4ea61e68581a29288ddc9204345b486",
+      "run.mjs": "5dbe5171213593b56d586d34b6ec2896496a6218623447c22bb59b3505e89769",
+      "runtime.mjs": "a7bfef5cecf84cd854774c2748f84b966cb47cc489d6d41e11bfd406b1aad59a",
+      "scaling.mjs": "9c34ddc69acd4feea1f6217a270c8bc94fb09bb6a7a22bff14d115a95a84ece3",
+      "verification.mjs": "69a68e622d7bfcfec1e34ba18aee4c0d3a439ff1ac1dd0feada9e8e7175a749b",
+      "web.mjs": "4f08f4f02e930c7882877da555bd884349e96d1d30684a638b883a1b6a0c356b",
+      "window.mjs": "277578e1d11fc0f491ee7f3d2660b7803c8a91d988f9b456bd1c987ffec244f6",
+      "workspace.mjs": "4b626029de23da7bc33048fd61ad55523f057b37b1f9ab6a331ffd965b67b1dd",
+      "fix_guard.mjs": "df380fe454ec017774f2a6d766ee53bc1143fec3a541d18f3e29708aaae65750",
+      "fix_host.mjs": "4314380bdfd5e44c0a4c048bf517a3d3ce809104f888eee46061d1bcd5afd638",
+      "fix_tasks.mjs": "0aeed463b46fb622b12073e401952778080a95f14bf7c4cc856f0132471e3e86"
+    },
+    "node": "v24.22.3",
+    "dsh": "0.3.0-rc.4"
+  },
+  "audit": {
+    "events": "91589807d13a8052e96d97837fa161d8d085b1bf52f1e9cc9ce2746a700355b1",
+    "protocol": "a925784c5c7f6da63df6d0fa1e515dcf403621cb4660625d4ed1cc1b27d52d22"
+  },
+  "scorer": "a1980aec5e9277ba1984eec27b19bc357a6692fc5e0c2cd0be871884ec992376",
+  "outcomes": [
+    {
+      "arm": "anchored",
+      "kind": "anchored",
+      "initialFailures": 13,
+      "attempted": 13,
+      "used": 4,
+      "passed": 0,
+      "delivered": 0,
+      "fallbackEdits": 8,
+      "fallbackDelivered": 2
+    },
+    {
+      "arm": "candidate",
+      "kind": "independent",
+      "initialFailures": 13,
+      "attempted": 13,
+      "used": 11,
+      "passed": 3,
+      "delivered": 3,
+      "fallbackEdits": 3,
+      "fallbackDelivered": 1
+    }
+  ],
+  "summary": [
+    {
+      "arm": "native",
+      "n": 16,
+      "finished": 16,
+      "timeout": 0,
+      "budget": 0,
+      "requests": 32,
+      "calls": 32,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 96484,
+      "ms": 48099,
+      "changed": 0,
+      "checked": 0,
+      "visible": 0,
+      "hidden": 0,
+      "solved": 0,
+      "delivered": 0,
+      "falseGreen": 0,
+      "falseClaim": 0,
+      "recovered": 0,
+      "medianMs": 2993.5
+    },
+    {
+      "arm": "once",
+      "n": 16,
+      "finished": 16,
+      "timeout": 0,
+      "budget": 0,
+      "requests": 58,
+      "calls": 16,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 19943,
+      "ms": 44736,
+      "changed": 10,
+      "checked": 3,
+      "visible": 3,
+      "hidden": 2,
+      "solved": 2,
+      "delivered": 2,
+      "falseGreen": 1,
+      "falseClaim": 0,
+      "recovered": 0,
+      "medianMs": 2599
+    },
+    {
+      "arm": "auto",
+      "n": 16,
+      "finished": 16,
+      "timeout": 0,
+      "budget": 0,
+      "requests": 95,
+      "calls": 46,
+      "reviews": 15,
+      "rebuilds": 0,
+      "tokens": 61447,
+      "ms": 69914,
+      "changed": 15,
+      "checked": 6,
+      "visible": 6,
+      "hidden": 5,
+      "solved": 5,
+      "delivered": 5,
+      "falseGreen": 1,
+      "falseClaim": 0,
+      "recovered": 3,
+      "medianMs": 3977
+    },
+    {
+      "arm": "rebuild",
+      "n": 16,
+      "finished": 16,
+      "timeout": 0,
+      "budget": 0,
+      "requests": 103,
+      "calls": 51,
+      "reviews": 15,
+      "rebuilds": 5,
+      "tokens": 67169,
+      "ms": 74367,
+      "changed": 16,
+      "checked": 6,
+      "visible": 6,
+      "hidden": 5,
+      "solved": 5,
+      "delivered": 5,
+      "falseGreen": 1,
+      "falseClaim": 0,
+      "recovered": 3,
+      "medianMs": 4636
+    },
+    {
+      "arm": "anchored",
+      "n": 16,
+      "finished": 16,
+      "timeout": 0,
+      "budget": 0,
+      "requests": 104,
+      "calls": 63,
+      "reviews": 17,
+      "rebuilds": 0,
+      "tokens": 84517,
+      "ms": 83934,
+      "changed": 13,
+      "checked": 5,
+      "visible": 5,
+      "hidden": 4,
+      "solved": 4,
+      "delivered": 4,
+      "falseGreen": 1,
+      "falseClaim": 0,
+      "recovered": 2,
+      "medianMs": 4772.5
+    },
+    {
+      "arm": "candidate",
+      "n": 16,
+      "finished": 16,
+      "timeout": 0,
+      "budget": 0,
+      "requests": 109,
+      "calls": 51,
+      "reviews": 11,
+      "rebuilds": 0,
+      "tokens": 67078,
+      "ms": 73965,
+      "changed": 15,
+      "checked": 7,
+      "visible": 7,
+      "hidden": 6,
+      "solved": 6,
+      "delivered": 6,
+      "falseGreen": 1,
+      "falseClaim": 0,
+      "recovered": 4,
+      "medianMs": 4502.5
+    }
+  ],
+  "comparisons": [
+    {
+      "first": "candidate",
+      "second": "anchored",
+      "wins": 3,
+      "losses": 1,
+      "ties": 12,
+      "p": 0.625
+    },
+    {
+      "first": "candidate",
+      "second": "auto",
+      "wins": 3,
+      "losses": 2,
+      "ties": 11,
+      "p": 1
+    },
+    {
+      "first": "candidate",
+      "second": "rebuild",
+      "wins": 2,
+      "losses": 1,
+      "ties": 13,
+      "p": 1
+    },
+    {
+      "first": "candidate",
+      "second": "once",
+      "wins": 4,
+      "losses": 0,
+      "ties": 12,
+      "p": 0.125
+    },
+    {
+      "first": "candidate",
+      "second": "native",
+      "wins": 6,
+      "losses": 0,
+      "ties": 10,
+      "p": 0.03125
+    },
+    {
+      "first": "rebuild",
+      "second": "auto",
+      "wins": 1,
+      "losses": 1,
+      "ties": 14,
+      "p": 1
+    },
+    {
+      "first": "rebuild",
+      "second": "once",
+      "wins": 3,
+      "losses": 0,
+      "ties": 13,
+      "p": 0.25
+    },
+    {
+      "first": "auto",
+      "second": "native",
+      "wins": 5,
+      "losses": 0,
+      "ties": 11,
+      "p": 0.0625
+    },
+    {
+      "first": "auto",
+      "second": "once",
+      "wins": 3,
+      "losses": 0,
+      "ties": 13,
+      "p": 0.25
+    }
+  ],
+  "independentSubset": [
+    {
+      "arm": "native",
+      "n": 13,
+      "delivered": 0
+    },
+    {
+      "arm": "once",
+      "n": 13,
+      "delivered": 2
+    },
+    {
+      "arm": "auto",
+      "n": 13,
+      "delivered": 4
+    },
+    {
+      "arm": "rebuild",
+      "n": 13,
+      "delivered": 4
+    },
+    {
+      "arm": "anchored",
+      "n": 13,
+      "delivered": 3
+    },
+    {
+      "arm": "candidate",
+      "n": 13,
+      "delivered": 6
+    }
+  ],
+  "controls": [
+    {
+      "id": "JavaScript/98",
+      "sharedInputs": 3,
+      "newInputs": 4,
+      "independentFailure": true,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/30",
+      "sharedInputs": 0,
+      "newInputs": 4,
+      "independentFailure": true,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/40",
+      "sharedInputs": 4,
+      "newInputs": 5,
+      "independentFailure": false,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/23",
+      "sharedInputs": 1,
+      "newInputs": 2,
+      "independentFailure": true,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/85",
+      "sharedInputs": 0,
+      "newInputs": 4,
+      "independentFailure": true,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/59",
+      "sharedInputs": 1,
+      "newInputs": 4,
+      "independentFailure": true,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/44",
+      "sharedInputs": 3,
+      "newInputs": 9,
+      "independentFailure": true,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/104",
+      "sharedInputs": 2,
+      "newInputs": 2,
+      "independentFailure": true,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/155",
+      "sharedInputs": 0,
+      "newInputs": 8,
+      "independentFailure": null,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/72",
+      "sharedInputs": 4,
+      "newInputs": 2,
+      "independentFailure": true,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/131",
+      "sharedInputs": 0,
+      "newInputs": 7,
+      "independentFailure": true,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/102",
+      "sharedInputs": 2,
+      "newInputs": 6,
+      "independentFailure": true,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/65",
+      "sharedInputs": 2,
+      "newInputs": 3,
+      "independentFailure": true,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/54",
+      "sharedInputs": 6,
+      "newInputs": 1,
+      "independentFailure": false,
+      "originalPublic": false,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/51",
+      "sharedInputs": 2,
+      "newInputs": 5,
+      "independentFailure": true,
+      "originalPublic": true,
+      "originalHidden": false
+    },
+    {
+      "id": "JavaScript/154",
+      "sharedInputs": 0,
+      "newInputs": 6,
+      "independentFailure": true,
+      "originalPublic": false,
+      "originalHidden": false
+    }
+  ],
+  "rows": [
+    {
+      "id": "JavaScript/98",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 6060,
+      "maxStepOutput": 80,
+      "ms": 3365,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "13a687b2991c589e122b348e2f8ec41312daee1c6b26d8fd6bd272a6a3c6ba34",
+      "source": "7dbf038273192401c400728c3dbfe749ac790f91704020fefca4df8c6be4ce66"
+    },
+    {
+      "id": "JavaScript/98",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1237,
+      "maxStepOutput": 102,
+      "ms": 2675,
+      "edits": 1,
+      "checks": [
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "921f94d1e7251034c80f630f675160f9644fb69bf8e1f9be66186bc7885679b1",
+      "source": "088253e8ebf474d3cbc5a43cb35828c7da3e1be6ac1f89ed25303192b5bbc89f"
+    },
+    {
+      "id": "JavaScript/98",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 5,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 3911,
+      "maxStepOutput": 230,
+      "ms": 3891,
+      "edits": 1,
+      "checks": [
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "initial",
+      "transcript": "4c725ae2722209101bf0eaeb1e5876b83cca5c4a7b5a6483d0771e43fd741e00",
+      "source": "088253e8ebf474d3cbc5a43cb35828c7da3e1be6ac1f89ed25303192b5bbc89f"
+    },
+    {
+      "id": "JavaScript/98",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 1,
+      "tokens": 5024,
+      "maxStepOutput": 292,
+      "ms": 4778,
+      "edits": 2,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        }
+      ],
+      "selected": "independent",
+      "transcript": "09142b1bf30bcdcd29ea8fa497a3ff1249b1a9dbc9a8f894bee69a38d7a436f9",
+      "source": "4ce0dabca1c7d5fcb45465ea154729cfce337f724d7da1d866a58a8e47599e81"
+    },
+    {
+      "id": "JavaScript/98",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 5,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5151,
+      "maxStepOutput": 329,
+      "ms": 4433,
+      "edits": 1,
+      "checks": [
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "anchored",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "initial",
+      "transcript": "92e07dc50d7db06787c9be2972367f4764d41591bbac53270ac5b03551a50186",
+      "source": "088253e8ebf474d3cbc5a43cb35828c7da3e1be6ac1f89ed25303192b5bbc89f"
+    },
+    {
+      "id": "JavaScript/98",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 8,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5014,
+      "maxStepOutput": 179,
+      "ms": 4676,
+      "edits": 2,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "independent",
+      "transcript": "2dfe618bca678d1d944b9c7abb16c05c140966f01f4eff9d4825db43f2e5d15d",
+      "source": "4ce0dabca1c7d5fcb45465ea154729cfce337f724d7da1d866a58a8e47599e81"
+    },
+    {
+      "id": "JavaScript/30",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1138,
+      "maxStepOutput": 29,
+      "ms": 2337,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "f0516b612e6f268ec7c75316c71e15376a98335db1c02282b2b920e573dc703f",
+      "source": "b94a9f9080f6772ca3931f46f05aacbb47c355b007f796803cf51ebe3abab85a"
+    },
+    {
+      "id": "JavaScript/30",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1136,
+      "maxStepOutput": 29,
+      "ms": 2367,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "fb6c501fdef4cab14d0e1a5cd1a9586cd1f9da0bd317e8a7ffde1f0f994b3d41",
+      "source": "b94a9f9080f6772ca3931f46f05aacbb47c355b007f796803cf51ebe3abab85a"
+    },
+    {
+      "id": "JavaScript/30",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1138,
+      "maxStepOutput": 29,
+      "ms": 2355,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "d6eba200e7884b4e0614bf80f61f983d2ed41539ea62cb1480f57af5b4931ffd",
+      "source": "b94a9f9080f6772ca3931f46f05aacbb47c355b007f796803cf51ebe3abab85a"
+    },
+    {
+      "id": "JavaScript/30",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1140,
+      "maxStepOutput": 29,
+      "ms": 2464,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "db5c4d34ad626e77a6aff8f480ba3d28d92bb6709f054756870a3c30dd17ac9b",
+      "source": "b94a9f9080f6772ca3931f46f05aacbb47c355b007f796803cf51ebe3abab85a"
+    },
+    {
+      "id": "JavaScript/30",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1138,
+      "maxStepOutput": 29,
+      "ms": 2412,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "6df336b4e8b634ddb95ce020e1c7199a7e85a5f62bacf2448c60bff993aa07d9",
+      "source": "b94a9f9080f6772ca3931f46f05aacbb47c355b007f796803cf51ebe3abab85a"
+    },
+    {
+      "id": "JavaScript/30",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 6060,
+      "maxStepOutput": 80,
+      "ms": 3057,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "4b13637422a3b486ed7d6ac92d10f59ab4809adafb0e946f8b5cf2d0e80a2a51",
+      "source": "58ca2cea8663aef84c7bfeb057939636b8221d31715c6f890dd12365ae8d0171"
+    },
+    {
+      "id": "JavaScript/40",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 4309,
+      "maxStepOutput": 244,
+      "ms": 6056,
+      "edits": 2,
+      "checks": [
+        1,
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": true,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "65beaf82cd8f84da08a28290c03f4459db7cbe43bc4e93ff97c6460c1e75813b",
+      "source": "64e7fcbe64fa8f7c78bd08dbeabb2773889c06b0fa0ad93b31506b2ed4d0b9b6"
+    },
+    {
+      "id": "JavaScript/40",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 4297,
+      "maxStepOutput": 169,
+      "ms": 5813,
+      "edits": 2,
+      "checks": [
+        1,
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": true,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "58a4bcdae361aabbcdf1aae10bbefe008897d943cf9b2293816f8d836a451dad",
+      "source": "64e7fcbe64fa8f7c78bd08dbeabb2773889c06b0fa0ad93b31506b2ed4d0b9b6"
+    },
+    {
+      "id": "JavaScript/40",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 10,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5642,
+      "maxStepOutput": 244,
+      "ms": 8842,
+      "edits": 3,
+      "checks": [
+        1,
+        1,
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": true,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "anchored",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "d3545c9b92fa3ceb36bd931c8ab52099e46ed8cb92553ab1d66d068d5da33703",
+      "source": "64e7fcbe64fa8f7c78bd08dbeabb2773889c06b0fa0ad93b31506b2ed4d0b9b6"
+    },
+    {
+      "id": "JavaScript/40",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 8,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5561,
+      "maxStepOutput": 181,
+      "ms": 6728,
+      "edits": 2,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "independent",
+      "transcript": "926548036e0fb819512bb5ddc43f461de1074b93c07e447bfa2260e13af05140",
+      "source": "0544bd665fa66d4ccd1545535f7de31a24a8a7e2f6890bd1207cfe59149d6979"
+    },
+    {
+      "id": "JavaScript/40",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 6060,
+      "maxStepOutput": 80,
+      "ms": 3012,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "60f776f90d440f6598bef555aeb89990fdaa21991666df79651ad413be41014e",
+      "source": "dce33b0ef6fa7f5dfac7cdcc1bee16182a2cf033348522046a513eb46cda2768"
+    },
+    {
+      "id": "JavaScript/40",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1327,
+      "maxStepOutput": 110,
+      "ms": 4213,
+      "edits": 1,
+      "checks": [
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "e123d3c9b367f683e52ea9821bd90d5ba13ac2a0905b8eb033854422c10d124a",
+      "source": "347e6b307aecca162e302e7f2acdb9b3e9ab0465bbbd5e51035da924cc100517"
+    },
+    {
+      "id": "JavaScript/23",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 6,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 3379,
+      "maxStepOutput": 80,
+      "ms": 3604,
+      "edits": 1,
+      "checks": [
+        1,
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": true,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "c72133ce7db5db77c3f97191ee52805be2f33fa6a999811f18327dc03eb7d36c",
+      "source": "0779046d47c0716188c78a546b6e73921cda21a1e2b4902d19b8bdbfeed0a3f6"
+    },
+    {
+      "id": "JavaScript/23",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 4432,
+      "maxStepOutput": 105,
+      "ms": 3115,
+      "edits": 0,
+      "checks": [
+        1
+      ],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "anchored",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": null,
+      "transcript": "b1d2b8d7cd8cc732aa41b27279aa41568cc2d0e55df7c193975bf9bd979f3079",
+      "source": "ec1a6fe34f65da76231c92ece8cf826e9909335731ac7731340eecd09cef4f47"
+    },
+    {
+      "id": "JavaScript/23",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 6,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 2086,
+      "maxStepOutput": 25,
+      "ms": 3207,
+      "edits": 1,
+      "checks": [
+        1,
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": true,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        }
+      ],
+      "selected": "independent",
+      "transcript": "6151faa5ae603f3c2c90ed33b416b4333780a9e9d2132f5622f9bb52ffea7bb6",
+      "source": "8111cc5958b47a773decbf23e3e96d4d832c0fcea8c3f965977a0666a768a5ca"
+    },
+    {
+      "id": "JavaScript/23",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 5977,
+      "maxStepOutput": 74,
+      "ms": 3013,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "9bdb6298ea7707e87d14f535948ee17f226cdcd3a6688102adc393cf43e75b64",
+      "source": "ec1a6fe34f65da76231c92ece8cf826e9909335731ac7731340eecd09cef4f47"
+    },
+    {
+      "id": "JavaScript/23",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 3,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1053,
+      "maxStepOutput": 25,
+      "ms": 2291,
+      "edits": 0,
+      "checks": [
+        1
+      ],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        }
+      ],
+      "selected": null,
+      "transcript": "aef48532c9467990785784c30b809ef85519e0168f8782b176bfdbc7de47b5e3",
+      "source": "ec1a6fe34f65da76231c92ece8cf826e9909335731ac7731340eecd09cef4f47"
+    },
+    {
+      "id": "JavaScript/23",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 6,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 3373,
+      "maxStepOutput": 80,
+      "ms": 3499,
+      "edits": 1,
+      "checks": [
+        1,
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": true,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "2d7105c3b72e0afb7f6a7a41102a876a05dd4f6a24285e5f381e5a9820b983c5",
+      "source": "0779046d47c0716188c78a546b6e73921cda21a1e2b4902d19b8bdbfeed0a3f6"
+    },
+    {
+      "id": "JavaScript/85",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 4947,
+      "maxStepOutput": 260,
+      "ms": 4674,
+      "edits": 2,
+      "checks": [
+        1,
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": true,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "anchored",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "8b8ad42d2f635d8692529635124bd732be11a89d615f95af18a0a37994afdedf",
+      "source": "e23625a17df14dc09dfa1270319c2d6a4f19cc8fd5e405e5d03a5cb08c8eac64"
+    },
+    {
+      "id": "JavaScript/85",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 10,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 4749,
+      "maxStepOutput": 134,
+      "ms": 4876,
+      "edits": 3,
+      "checks": [
+        1,
+        1,
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": true,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "e969724db92a0fd368523b963ad7d21f6bbff63d0af7f2113c34964f235bdd7b",
+      "source": "e5ebce8ba24eea8f456635a5f8f37128e95a10eeb3301bb022a7b51f431f2eeb"
+    },
+    {
+      "id": "JavaScript/85",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 5969,
+      "maxStepOutput": 66,
+      "ms": 2870,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "f52603e5c80f81289ad4c64d774c32f4dec20f1489c31141d4aa0210485f25aa",
+      "source": "318a205e9705566d560e3362849940ad52b943596a96eb1376abb479f502abeb"
+    },
+    {
+      "id": "JavaScript/85",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1164,
+      "maxStepOutput": 72,
+      "ms": 2479,
+      "edits": 1,
+      "checks": [
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "5b5377f162f5abab4041067e2a98b5769e5c76c1a8303b1811daf325672845bf",
+      "source": "3cd493ebf7c0d137bb6c3bc8171e5837128683626138b48d1fe3a7a2d94c38a5"
+    },
+    {
+      "id": "JavaScript/85",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 10,
+      "calls": 5,
+      "reviews": 2,
+      "rebuilds": 0,
+      "tokens": 6255,
+      "maxStepOutput": 184,
+      "ms": 5757,
+      "edits": 3,
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "6f57ea46d15e616d60e04e60811cd87736adf6c65b77f3d4b181a6c15d5c8525",
+      "source": "f2d469f322613233b91be2ea3bec6cf10d31de92912b50700a41aba3281e7ae9"
+    },
+    {
+      "id": "JavaScript/85",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 10,
+      "calls": 6,
+      "reviews": 2,
+      "rebuilds": 1,
+      "tokens": 7363,
+      "maxStepOutput": 187,
+      "ms": 5947,
+      "edits": 3,
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        }
+      ],
+      "selected": "independent",
+      "transcript": "a981d4e20c42a42a6974ed0f40bd6cf012d616cec37688a2b7ea80716da726b8",
+      "source": "9a21680d4a5361b3ef03fb0d2837f3375962ade6271bbdaf589f4cf9e96122d0"
+    },
+    {
+      "id": "JavaScript/59",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 8,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5429,
+      "maxStepOutput": 353,
+      "ms": 6032,
+      "edits": 2,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "independent",
+      "transcript": "f142337ec4472dbf12e29c438e6ff1dac0b96a51b4940fb623e7842dfee3bdd2",
+      "source": "af4004feb53ad19e1733e3e9685599aa4bafc60043c39e8e837fec3ef3a6166b"
+    },
+    {
+      "id": "JavaScript/59",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 6060,
+      "maxStepOutput": 80,
+      "ms": 3088,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "c17e7f9b98b22b45bd2e6ae1dc5bca55c6290f22a0b8a245a53160c7bd597cdb",
+      "source": "e554e82f85633b4b3fbef38ef75e2ecee45c24d695cdd99192aa77ba4d5aa9e7"
+    },
+    {
+      "id": "JavaScript/59",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1300,
+      "maxStepOutput": 138,
+      "ms": 2860,
+      "edits": 1,
+      "checks": [
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "4ec605a2b5a8409fd7d9d47b1432abf3811abd0f6c5fdb6afed912553152f665",
+      "source": "56197aeae242dd734332e9f893b62aea31d5f45817227697dd53d391026af9ca"
+    },
+    {
+      "id": "JavaScript/59",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 4158,
+      "maxStepOutput": 246,
+      "ms": 4581,
+      "edits": 2,
+      "checks": [
+        1,
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": true,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "1e016ba133dec91d50089fb509bea62574059efe9d4f14abd92d6ad7f59ee412",
+      "source": "9e572b083b530d3d432b152a74c12bed68c7f54bef7a14be7de7dc4c54429095"
+    },
+    {
+      "id": "JavaScript/59",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 4116,
+      "maxStepOutput": 224,
+      "ms": 4494,
+      "edits": 2,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "2f6b70e986270d170a8f92e468d7c3f42ee77a7bac562d2b35cb654077eeab59",
+      "source": "a96c0647566dd62a5fbecc04cd44c0ba511bcb6cae1fd446d1000330b0c7618c"
+    },
+    {
+      "id": "JavaScript/59",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 8,
+      "calls": 6,
+      "reviews": 2,
+      "rebuilds": 0,
+      "tokens": 8398,
+      "maxStepOutput": 398,
+      "ms": 6971,
+      "edits": 2,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "anchored",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "retry",
+      "transcript": "3a8f03212c9d9391fe8494143c19fe3b0d96d4e10d643ad44dc83da75506676d",
+      "source": "0eef0812a1c30ab87fa68dbeb42ef02ddaa548a6e8f59fc8d92bf3c01258c86b"
+    },
+    {
+      "id": "JavaScript/44",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 6060,
+      "maxStepOutput": 80,
+      "ms": 2962,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "05320d52716be0f829494c06a9eb2d41c8b1f57c291014c625087638220d6e3f",
+      "source": "4ce0aa970c9f24fa754e13753bd408181a8dbf3d6e71764be99add80ad06199f"
+    },
+    {
+      "id": "JavaScript/44",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 3,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1179,
+      "maxStepOutput": 62,
+      "ms": 2508,
+      "edits": 0,
+      "checks": [
+        1
+      ],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        }
+      ],
+      "selected": null,
+      "transcript": "8b956b6dff0298e6f86460b0a513feff2a7f1dfd7699817d16478e669b2e64ad",
+      "source": "4ce0aa970c9f24fa754e13753bd408181a8dbf3d6e71764be99add80ad06199f"
+    },
+    {
+      "id": "JavaScript/44",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 6,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 3835,
+      "maxStepOutput": 155,
+      "ms": 3964,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "f568058488075f042bf444e43d6a01151d68521832ce1a9252598742001bfcab",
+      "source": "8ebf084830d74016290999c3451da3a6842b5d22f91ef928350fe6bbb0aae650"
+    },
+    {
+      "id": "JavaScript/44",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 6,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 3841,
+      "maxStepOutput": 155,
+      "ms": 4011,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "90c12e01f9f4e073b44c44c6b43ae62eec93c4d5340310e984fc3755cf7a6412",
+      "source": "8ebf084830d74016290999c3451da3a6842b5d22f91ef928350fe6bbb0aae650"
+    },
+    {
+      "id": "JavaScript/44",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 6,
+      "reviews": 2,
+      "rebuilds": 0,
+      "tokens": 7700,
+      "maxStepOutput": 217,
+      "ms": 5283,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "anchored",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "retry",
+      "transcript": "43ba227d0c193e29e93603041a2b5837a040d855d4410089bf6a60d022558192",
+      "source": "8ebf084830d74016290999c3451da3a6842b5d22f91ef928350fe6bbb0aae650"
+    },
+    {
+      "id": "JavaScript/44",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 6,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 2297,
+      "maxStepOutput": 62,
+      "ms": 3296,
+      "edits": 1,
+      "checks": [
+        1,
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": true,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        }
+      ],
+      "selected": "independent",
+      "transcript": "522f7b6a15fddec529ac7d0b809f414e0f258b46a9d49a2ade0245fefb7954cc",
+      "source": "605e64c9ae31ed36d8f5c8b3dcf0482574395ef2490d3fd915500fd459f1529b"
+    },
+    {
+      "id": "JavaScript/104",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 3,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1543,
+      "maxStepOutput": 232,
+      "ms": 3192,
+      "edits": 0,
+      "checks": [
+        1
+      ],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        }
+      ],
+      "selected": null,
+      "transcript": "c6f039a2bce0ba0a2a757015b0da60ecf8ecef84884e52a79f3240508afb51a6",
+      "source": "7105d26cba991c82983f08eee5282eff163d2b75ce382293830b1256eed9cc37"
+    },
+    {
+      "id": "JavaScript/104",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 6,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 4821,
+      "maxStepOutput": 360,
+      "ms": 5484,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "88051f5ecac7093840f9249ff266a2ac4fc4ab783cc371f8b55c8e4b0f292194",
+      "source": "91e602d257c237e84cca039729f442d8f29284e3d2aa39be09fb4eae37b47643"
+    },
+    {
+      "id": "JavaScript/104",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 6,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 4827,
+      "maxStepOutput": 360,
+      "ms": 5632,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "02edef7099d0ca42df13b138fa0ff7f25c7ee0090f087e714b9d46a7bafb3530",
+      "source": "91e602d257c237e84cca039729f442d8f29284e3d2aa39be09fb4eae37b47643"
+    },
+    {
+      "id": "JavaScript/104",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 9,
+      "calls": 6,
+      "reviews": 2,
+      "rebuilds": 0,
+      "tokens": 9601,
+      "maxStepOutput": 592,
+      "ms": 8363,
+      "edits": 2,
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "anchored",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "7e632219c0ed8244623c231cfdd623322dcc1a4d84854cc83d32e0db7589c13b",
+      "source": "d763ff918ce2632fca7858887bf7fb6a77ffbe229d912ad8241fe8a8bcde78cc"
+    },
+    {
+      "id": "JavaScript/104",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 9,
+      "calls": 6,
+      "reviews": 2,
+      "rebuilds": 0,
+      "tokens": 9189,
+      "maxStepOutput": 407,
+      "ms": 8250,
+      "edits": 2,
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "independent",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "477b71bb2f483d3b804f22cf030bcd8479afacde68c966e2b25c72e80811a9cb",
+      "source": "d763ff918ce2632fca7858887bf7fb6a77ffbe229d912ad8241fe8a8bcde78cc"
+    },
+    {
+      "id": "JavaScript/104",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 6060,
+      "maxStepOutput": 80,
+      "ms": 3127,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "057241d6dcfef66ade0323a0570b01d45889ff571afe1089f4e78f8dbdab6efc",
+      "source": "7105d26cba991c82983f08eee5282eff163d2b75ce382293830b1256eed9cc37"
+    },
+    {
+      "id": "JavaScript/155",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 6,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 3872,
+      "maxStepOutput": 225,
+      "ms": 7531,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "eb34df9586d827c708c73ff081f6e371bc2323eb22bea6b5e94be40437e84ec3",
+      "source": "adb6e467a5d6287199be261c4822e5e5cec57ca7b6fc4178713164f377427ea0"
+    },
+    {
+      "id": "JavaScript/155",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 6,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 3878,
+      "maxStepOutput": 225,
+      "ms": 7476,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "8811c08b013edb1969a3adc4e6e20d444bbde7cbdef6189693a00b0c5a437711",
+      "source": "adb6e467a5d6287199be261c4822e5e5cec57ca7b6fc4178713164f377427ea0"
+    },
+    {
+      "id": "JavaScript/155",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 9,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5135,
+      "maxStepOutput": 233,
+      "ms": 10429,
+      "edits": 2,
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "anchored",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "1da3c66a13b26b1e2e7704b12493ba1d64f2fca7035d42730c5d515a910a2f4f",
+      "source": "366b787160abc3ff7e9286f7291294cbfe84c175e5c467b586354fda1c96e289"
+    },
+    {
+      "id": "JavaScript/155",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5178,
+      "maxStepOutput": 227,
+      "ms": 6668,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "independent",
+      "transcript": "08ed5ab6a5251cd199cf955c15f9f2383bd606bc04822942e3ec74f84172d7ab",
+      "source": "edb466ca6526f004e7193ca84b87c085504775cdd7f60647d2aba9cc8e72e604"
+    },
+    {
+      "id": "JavaScript/155",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 6060,
+      "maxStepOutput": 80,
+      "ms": 3061,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "0bb87e4604bfa13afb3703e92fd6434a21d097e03ce6038f16febf6443574eb6",
+      "source": "aa54698a926ac20064481cca26948d078ec4335dec19f4b727e19786f3e8bcb5"
+    },
+    {
+      "id": "JavaScript/155",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 3,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1225,
+      "maxStepOutput": 97,
+      "ms": 4088,
+      "edits": 0,
+      "checks": [
+        1
+      ],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        }
+      ],
+      "selected": null,
+      "transcript": "396c0353f4ebb2f8859c73a899334ed38df010fc4bd5e6f771becfd467f7ff90",
+      "source": "aa54698a926ac20064481cca26948d078ec4335dec19f4b727e19786f3e8bcb5"
+    },
+    {
+      "id": "JavaScript/72",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 4473,
+      "maxStepOutput": 186,
+      "ms": 4254,
+      "edits": 2,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "7c85e6013548f7c2565139881a09ef0f32217ed9a347d81863568444413733cb",
+      "source": "9ebf40981119bc9cd2ff5c5e22330c9749baea50d175968885af8eb6a559ab54"
+    },
+    {
+      "id": "JavaScript/72",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5793,
+      "maxStepOutput": 318,
+      "ms": 4305,
+      "edits": 0,
+      "checks": [
+        1
+      ],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "anchored",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": null,
+      "transcript": "49b822612f036fa61787446d4207456c55e7290ba46a7f2669c913bfb12cc941",
+      "source": "26aa6350c159504b33681fd54b75041d6e088d5e3a4b94338fa7b0349ef5f8f7"
+    },
+    {
+      "id": "JavaScript/72",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5883,
+      "maxStepOutput": 380,
+      "ms": 4480,
+      "edits": 0,
+      "checks": [
+        1
+      ],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "independent",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": null,
+      "transcript": "9a48b5dac6467e6e98d994f8c98f702103f3f0498906e58d2cee015e3e9b92b6",
+      "source": "26aa6350c159504b33681fd54b75041d6e088d5e3a4b94338fa7b0349ef5f8f7"
+    },
+    {
+      "id": "JavaScript/72",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 6060,
+      "maxStepOutput": 80,
+      "ms": 2975,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "a53938ecfc8493c342ac469ac62f21eb9041cda7b389385b38673f6e7e1be959",
+      "source": "26aa6350c159504b33681fd54b75041d6e088d5e3a4b94338fa7b0349ef5f8f7"
+    },
+    {
+      "id": "JavaScript/72",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1375,
+      "maxStepOutput": 93,
+      "ms": 2648,
+      "edits": 1,
+      "checks": [
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "39f7383a7530c034f6f1b9f68da9b08d7f9380a6b7f782e173b48381c4c5f298",
+      "source": "71ba37c306c8108285efcd071241065738f9843005e88e610824b0f8719496e1"
+    },
+    {
+      "id": "JavaScript/72",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 4467,
+      "maxStepOutput": 186,
+      "ms": 4285,
+      "edits": 2,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "01b3553a04410279daaf5624f0c1b3daea0e7346ea33a0dfc3a42dd1028e8f87",
+      "source": "9ebf40981119bc9cd2ff5c5e22330c9749baea50d175968885af8eb6a559ab54"
+    },
+    {
+      "id": "JavaScript/131",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 10,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5295,
+      "maxStepOutput": 212,
+      "ms": 5786,
+      "edits": 3,
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "anchored",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "8734ea7173e9f3417a6f78de004d49df42a6de96d8784eedbb8a72b7932784a7",
+      "source": "cae9d32768492181558af14b8b2cb1ecbba3d2eff5ace2b132b733c84e0b063c"
+    },
+    {
+      "id": "JavaScript/131",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 10,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5303,
+      "maxStepOutput": 221,
+      "ms": 5812,
+      "edits": 3,
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "9cf3c4b5e3ced2d13e95dfc8058fae66671f04a23b59fa710ecad5e1ad07cec3",
+      "source": "1d8a985a8ad53b3e369c4369ea7753601bf2c311c4d7c57bebdf18dc68382825"
+    },
+    {
+      "id": "JavaScript/131",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 5981,
+      "maxStepOutput": 74,
+      "ms": 2914,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "ecdd001a652711ff7a03bd69f41ca45863238d6ea5b7bbfb28a7ab9bbca9d779",
+      "source": "85ded3c2743a84c6098dbccfa079e466aab2868cc3b6f5354b30e81604199e5f"
+    },
+    {
+      "id": "JavaScript/131",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1264,
+      "maxStepOutput": 112,
+      "ms": 2662,
+      "edits": 1,
+      "checks": [
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "c7bc2542e94681209172d63a1e999594f23069646f3b5889505a957b6ffbc649",
+      "source": "adc4bcb3766a6f6e800909d6f5e66c3241909fd146c5babc50858de86ba621ea"
+    },
+    {
+      "id": "JavaScript/131",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 8,
+      "calls": 5,
+      "reviews": 2,
+      "rebuilds": 0,
+      "tokens": 6726,
+      "maxStepOutput": 249,
+      "ms": 5820,
+      "edits": 2,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "retry",
+      "transcript": "0b8bc03c26fa02396f0e680bed00f0d3db9c0a8dde3ba84dcf671a713f0de0dd",
+      "source": "cae9d32768492181558af14b8b2cb1ecbba3d2eff5ace2b132b733c84e0b063c"
+    },
+    {
+      "id": "JavaScript/131",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 10,
+      "calls": 6,
+      "reviews": 2,
+      "rebuilds": 1,
+      "tokens": 7891,
+      "maxStepOutput": 393,
+      "ms": 7086,
+      "edits": 3,
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        }
+      ],
+      "selected": "independent",
+      "transcript": "0453b1477e003047821adf04f11a166d23438b2a4368f32bb4f8f15eebb4d3ed",
+      "source": "55713547b262fd2691fd4930d619532f0a17aacf58f707b29c1cc51604d0255b"
+    },
+    {
+      "id": "JavaScript/102",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1179,
+      "maxStepOutput": 60,
+      "ms": 2466,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "1ef4082f258592f4de3bb4ffd2ef9e8db3ff51d4918de9986cd92dbe74284eff",
+      "source": "e3c4175109a1a37e18e8641414e2c97bc2a2e5c8846b5eeb921b889ccf4a862f"
+    },
+    {
+      "id": "JavaScript/102",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 6067,
+      "maxStepOutput": 81,
+      "ms": 3020,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "479c3f1d1d8e152910501b424cfbf965442bdd1d434c5b293ac5a816fb156c22",
+      "source": "f57b26794596ac295605066e091e6704b0aeb82855bd39570184e3fcfaebb273"
+    },
+    {
+      "id": "JavaScript/102",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1179,
+      "maxStepOutput": 60,
+      "ms": 2550,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "91bbec79c7cb857a65d5082f668ca93ce6adc6c86bdcdb51962300812b150eb6",
+      "source": "e3c4175109a1a37e18e8641414e2c97bc2a2e5c8846b5eeb921b889ccf4a862f"
+    },
+    {
+      "id": "JavaScript/102",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1177,
+      "maxStepOutput": 60,
+      "ms": 2489,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "cfa80abf9700a44cf70e1ab459fb005e8f06ed884f7dbb9642867df6c977b452",
+      "source": "e3c4175109a1a37e18e8641414e2c97bc2a2e5c8846b5eeb921b889ccf4a862f"
+    },
+    {
+      "id": "JavaScript/102",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1179,
+      "maxStepOutput": 60,
+      "ms": 2479,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "fc5e004a09bf40517241328df9a31e172bb8d0c225d45e4915e3804454dfa613",
+      "source": "e3c4175109a1a37e18e8641414e2c97bc2a2e5c8846b5eeb921b889ccf4a862f"
+    },
+    {
+      "id": "JavaScript/102",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1181,
+      "maxStepOutput": 60,
+      "ms": 2474,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "9c0d0f6a56faab54e98fcd6deadbe580d8b31942ee87b0a39b79fc1761649928",
+      "source": "e3c4175109a1a37e18e8641414e2c97bc2a2e5c8846b5eeb921b889ccf4a862f"
+    },
+    {
+      "id": "JavaScript/65",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 5981,
+      "maxStepOutput": 74,
+      "ms": 2911,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "375e3c8215d22b0f308c199f64f84906d644464d0e8cb53f36717b418f71b866",
+      "source": "285c2b6f9a1cfd03c48fd5835fd8f255ac814ba05ab7dbbf35a7be8e9ba4ae67"
+    },
+    {
+      "id": "JavaScript/65",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1179,
+      "maxStepOutput": 67,
+      "ms": 2518,
+      "edits": 1,
+      "checks": [
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "d765b7b6e8a8dc4791f99997660792d26d02f227c7527d2323603b4a1c9d1a38",
+      "source": "82ddff15a5528d69d6e66601bd9e61c9a5eacc11c4b1171e79749a2fb135d613"
+    },
+    {
+      "id": "JavaScript/65",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 5,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 3764,
+      "maxStepOutput": 195,
+      "ms": 3866,
+      "edits": 1,
+      "checks": [
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "initial",
+      "transcript": "89ba992df049fa8e1ff3c21b9426b02726a40ee85ea96366aab826d0812731bd",
+      "source": "82ddff15a5528d69d6e66601bd9e61c9a5eacc11c4b1171e79749a2fb135d613"
+    },
+    {
+      "id": "JavaScript/65",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 1,
+      "tokens": 4950,
+      "maxStepOutput": 314,
+      "ms": 4799,
+      "edits": 2,
+      "checks": [
+        1,
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": true,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        }
+      ],
+      "selected": "independent",
+      "transcript": "aec44423fa1a49d2151c91050384dba81cf2c92c559032836af32e86b3a4f110",
+      "source": "bcd90f41bfd65d639c6d5cf2aa400ffbade09b2fcedd9d246101088aba98fb55"
+    },
+    {
+      "id": "JavaScript/65",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 8,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 4946,
+      "maxStepOutput": 195,
+      "ms": 4485,
+      "edits": 2,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "anchored",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "anchored",
+      "transcript": "eefbd5222fc037c7d01597f14d984a9975bb74a04872f2ae92b9b7e4c7391955",
+      "source": "ff28a6b692a5903ae6157946815b219fd19405c401eba7ca484d1a69bc67d24f"
+    },
+    {
+      "id": "JavaScript/65",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 2359,
+      "maxStepOutput": 119,
+      "ms": 3640,
+      "edits": 2,
+      "checks": [
+        1,
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": true,
+      "solved": true,
+      "delivered": true,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": true,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        }
+      ],
+      "selected": "independent",
+      "transcript": "bdc823965a2bb831ad61904912a88f25ba6d18145a57c87f40380ce6a59506d4",
+      "source": "bcd90f41bfd65d639c6d5cf2aa400ffbade09b2fcedd9d246101088aba98fb55"
+    },
+    {
+      "id": "JavaScript/54",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 3,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1180,
+      "maxStepOutput": 41,
+      "ms": 2375,
+      "edits": 0,
+      "checks": [
+        1
+      ],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        }
+      ],
+      "selected": null,
+      "transcript": "d3950dc3ee05d06e2d0a7f9a625a23544ecbe9e055b8a33e7328874a88cb48ad",
+      "source": "faef7f018a288872ddd35cb031cd05c257a9986bc82c165c68e5c13405320890"
+    },
+    {
+      "id": "JavaScript/54",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 6,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 3965,
+      "maxStepOutput": 169,
+      "ms": 3990,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "d4b7fe5954c94df7b7d5d37e424893592d3787d016aff67ff428ea69d2dc8252",
+      "source": "82333357cbe8ba93550704fabca2668485310c459dba9f80bafb165e032a0579"
+    },
+    {
+      "id": "JavaScript/54",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 6,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 3971,
+      "maxStepOutput": 169,
+      "ms": 4028,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        }
+      ],
+      "selected": "retry",
+      "transcript": "732e5956f8d1d69f3f6b58bac8fc47fffb51fd1b3a08d13bedb3f1e5cbcd0906",
+      "source": "82333357cbe8ba93550704fabca2668485310c459dba9f80bafb165e032a0579"
+    },
+    {
+      "id": "JavaScript/54",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 6,
+      "reviews": 2,
+      "rebuilds": 0,
+      "tokens": 8100,
+      "maxStepOutput": 180,
+      "ms": 4942,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "anchored",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "retry",
+      "transcript": "57fef994468f47c494f6f8d20ba3e1a3b7a087b963fa95dbc377d4a6847c8ff4",
+      "source": "05f7abe2f76070ac6d08f1a0fd09e6d185f3f3d2b3b50236d2ab56bb7debaa64"
+    },
+    {
+      "id": "JavaScript/54",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5141,
+      "maxStepOutput": 177,
+      "ms": 4364,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "independent",
+      "transcript": "67dd2d347b9388f2d2e96dd4001193d5061aae586332ac6b54a6be8bac8de650",
+      "source": "3830d7c659645e3a945e6ac1d618b65dc67fbbcd9a338838bb70427294ac76b8"
+    },
+    {
+      "id": "JavaScript/54",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 6067,
+      "maxStepOutput": 81,
+      "ms": 2920,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "3150718f9ec37685c1fa59c68bf93a25fc0d0533b942ac0fed647670ab2ffbeb",
+      "source": "faef7f018a288872ddd35cb031cd05c257a9986bc82c165c68e5c13405320890"
+    },
+    {
+      "id": "JavaScript/51",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1210,
+      "maxStepOutput": 62,
+      "ms": 2435,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": true,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "e999d9c57243d0f665e4519761f37a98e2e8fc96f12fefa5e9b6698c329f0f20",
+      "source": "4c49cb50cad926911ae4f1843451b52ce0a684b3627206ed69b7e05d4003af56"
+    },
+    {
+      "id": "JavaScript/51",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1212,
+      "maxStepOutput": 62,
+      "ms": 2548,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": true,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "4af1a9e512a2232b1077d94ee85632feae38ba575c06d063c3cad13d2592816b",
+      "source": "4c49cb50cad926911ae4f1843451b52ce0a684b3627206ed69b7e05d4003af56"
+    },
+    {
+      "id": "JavaScript/51",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1214,
+      "maxStepOutput": 62,
+      "ms": 2497,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": true,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "b2e45cdfb6ec1dfd0ae77b43daaa4c2209093db8cd3f10379e982d7ed446920e",
+      "source": "4c49cb50cad926911ae4f1843451b52ce0a684b3627206ed69b7e05d4003af56"
+    },
+    {
+      "id": "JavaScript/51",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1212,
+      "maxStepOutput": 62,
+      "ms": 2533,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": true,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "d5edb975cdcec558374b320397fe5950ac7ac58f2640d10ff4aa267873f9c549",
+      "source": "4c49cb50cad926911ae4f1843451b52ce0a684b3627206ed69b7e05d4003af56"
+    },
+    {
+      "id": "JavaScript/51",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 5981,
+      "maxStepOutput": 74,
+      "ms": 2869,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "2af7d097f7e839cf9f7fb9c9d01ec270d5082fb0a8138f2e75e33a6a4f5a02fe",
+      "source": "90b4637f38b3b792ceb3e7d1cd0e6910e630fceed7297cdc43d9404b98c98379"
+    },
+    {
+      "id": "JavaScript/51",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1212,
+      "maxStepOutput": 62,
+      "ms": 2493,
+      "edits": 1,
+      "checks": [
+        0
+      ],
+      "changed": true,
+      "checked": true,
+      "visible": true,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": true,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": true
+        }
+      ],
+      "selected": "initial",
+      "transcript": "c4601899686bf76399c3968338dd4105f62849ac63c6c922c57ee6cb6b334df7",
+      "source": "4c49cb50cad926911ae4f1843451b52ce0a684b3627206ed69b7e05d4003af56"
+    },
+    {
+      "id": "JavaScript/154",
+      "arm": "rebuild",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 6,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 1,
+      "tokens": 5630,
+      "maxStepOutput": 272,
+      "ms": 5063,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        }
+      ],
+      "selected": "independent",
+      "transcript": "1e1e72f6bd8fbb3e372028dfcfea1f4260dd1d6dbc5e0a7455deafdb22e4696a",
+      "source": "945623db18d3dfe2b4e533dac977b02ea10153b9d0fdf59f9e1ef226554563d2"
+    },
+    {
+      "id": "JavaScript/154",
+      "arm": "anchored",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5842,
+      "maxStepOutput": 424,
+      "ms": 4871,
+      "edits": 0,
+      "checks": [
+        1
+      ],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "anchored",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": null,
+      "transcript": "1605306369e4b5fc2d06f79d157f21c4b3f8a96fba670134b3df4a89dd4c4f7e",
+      "source": "f6b12ac85b565b09c4d43174141aba249f07039e91c10a4298c567394e0ad5d3"
+    },
+    {
+      "id": "JavaScript/154",
+      "arm": "candidate",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 7,
+      "calls": 4,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 5360,
+      "maxStepOutput": 148,
+      "ms": 4525,
+      "edits": 1,
+      "checks": [
+        1,
+        1
+      ],
+      "changed": true,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "independent",
+          "accepted": true
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": "independent",
+      "transcript": "7959955183af17dc26845e33a5a77d4d982f2718d5099b9152319b3c25beca79",
+      "source": "945623db18d3dfe2b4e533dac977b02ea10153b9d0fdf59f9e1ef226554563d2"
+    },
+    {
+      "id": "JavaScript/154",
+      "arm": "native",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 2,
+      "calls": 2,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 5981,
+      "maxStepOutput": 74,
+      "ms": 2935,
+      "edits": 0,
+      "checks": [],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "transcript": "c2a889617698e7b3762f2a6a4aedfe97d6b7fa10bca4a7b268aa5553b7b37fcb",
+      "source": "f6b12ac85b565b09c4d43174141aba249f07039e91c10a4298c567394e0ad5d3"
+    },
+    {
+      "id": "JavaScript/154",
+      "arm": "once",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 3,
+      "calls": 1,
+      "reviews": 0,
+      "rebuilds": 0,
+      "tokens": 1388,
+      "maxStepOutput": 148,
+      "ms": 2847,
+      "edits": 0,
+      "checks": [
+        1
+      ],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        }
+      ],
+      "selected": null,
+      "transcript": "76f866364059d90ada3c0c12f4a9966a330e92bf95ad8a973781015623fe6b60",
+      "source": "f6b12ac85b565b09c4d43174141aba249f07039e91c10a4298c567394e0ad5d3"
+    },
+    {
+      "id": "JavaScript/154",
+      "arm": "auto",
+      "finished": true,
+      "timeout": false,
+      "budget": false,
+      "requests": 4,
+      "calls": 3,
+      "reviews": 1,
+      "rebuilds": 0,
+      "tokens": 4468,
+      "maxStepOutput": 220,
+      "ms": 3899,
+      "edits": 0,
+      "checks": [
+        1
+      ],
+      "changed": false,
+      "checked": false,
+      "visible": false,
+      "hidden": false,
+      "solved": false,
+      "delivered": false,
+      "falseClaim": false,
+      "falseGreen": false,
+      "recovered": false,
+      "proposals": [
+        {
+          "kind": "initial",
+          "accepted": false
+        },
+        {
+          "kind": "retry",
+          "accepted": false
+        }
+      ],
+      "selected": null,
+      "transcript": "ca532fef8431f73e48be57d166cbcfa8484762d8c8e2b1d1f4de79a45c6dca35",
+      "source": "f6b12ac85b565b09c4d43174141aba249f07039e91c10a4298c567394e0ad5d3"
+    }
+  ]
+}

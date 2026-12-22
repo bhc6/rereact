@@ -97,10 +97,22 @@ class OpenAICompatProvider:
         if system:
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
+        return self.chat(messages, tools=tools, temperature=temperature, max_tokens=max_tokens, stop=stop)
+
+    def chat(
+        self,
+        messages: Sequence[Mapping[str, Any]],
+        *,
+        tools: Sequence[ToolSpec] = (),
+        temperature: float = 0.0,
+        max_tokens: int | None = None,
+        stop: Sequence[str] = (),
+    ) -> Completion:
+        """Submit host-owned history with original tool IDs and results."""
 
         payload: dict[str, Any] = {
             "model": self.model_id,
-            "messages": messages,
+            "messages": list(messages),
             "temperature": temperature,
         }
         limit = max_tokens if max_tokens is not None else self.default_max_tokens

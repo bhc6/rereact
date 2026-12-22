@@ -80,6 +80,54 @@ const edit = call('edit', { file_path: 'answer.cjs', old_string: '41', new_strin
 const split = (...tools) => call('rereact_split', { steps: tools.map(tool => ({ goal: 'Use ' + tool, tool })) })
 const names = request => request.tools.map(tool => tool.function.name).sort()
 
+test('a failed command after an explicit fix and verify request reopens the DSH loop exactly once', async context => {
+  const script = [check, 'All tests passed.', read, edit, check, 'checked after repair']
+  const { run, requests, path } = await fixture(context, (_, index) => script[index - 1] ?? 'unexpected')
+  const result = await run('--agent', '--model', 'rereact', { task: 'Fix the failing check and verify the repair.' })
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(result.result.text, 'checked after repair', JSON.stringify(requests.map(item =>
+    [item.tools.length, JSON.stringify(item.messages.at(-1).content).slice(0, 125)])))
+  assert.equal(requests.length, 6)
+  assert.match(JSON.stringify(requests[2].messages), /no matching successful rerun/)
+  assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
+})
+
+test('a different failed revision reopens the host loop and a verified revision releases it', async context => {
+  const first = call('edit', { file_path: 'answer.cjs', old_string: '41', new_string: '43' })
+  const fix = call('edit', { file_path: 'answer.cjs', old_string: '43', new_string: '42' })
+  const script = [check, 'fixed', read, first, check, 'fixed', read, fix, check, 'verified']
+  const { run, requests, path } = await fixture(context, (_, index) => script[index - 1] ?? 'unexpected')
+  const result = await run('--agent', '--model', 'rereact', { task: 'Repair the code and verify the tests.' })
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(result.result.text, 'verified')
+  assert.equal(requests.length, script.length)
+  assert.equal(readFileSync(path, 'utf8'), source.replace('41', '42'))
+  for (const index of [2, 6])
+    assert.match(JSON.stringify(requests[index].messages.at(-1)), /no matching successful rerun/)
+})
+
+test('repeating the same failed check without any new code consumes no further reminders', async context => {
+  const script = [check, 'first attempt', check, 'still blocked']
+  const { run, requests } = await fixture(context, (_, index) => script[index - 1] ?? 'unexpected')
+  const result = await run('--agent', '--model', 'rereact', { task: 'Fix the failure and run tests.' })
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(result.result.text, 'still blocked')
+  assert.equal(requests.length, script.length)
+})
+
+test('a new edit reopens a requested check once and an explicit no-retry constraint wins', async context => {
+  const script = [read, edit, 'complete', 'verification blocked', check, 'reported']
+  const { run, requests } = await fixture(context, (_, index) => script[index - 1] ?? 'unexpected')
+  const args = ['--agent', '--model', 'rereact']
+  const first = await run(...args, { task: 'Update the code and verify the tests.' })
+  assert.equal(first.code, 0, first.stderr)
+  assert.equal(first.result.text, 'verification blocked')
+  assert.match(JSON.stringify(requests[3].messages), /no subsequent recognized check/)
+  const second = await run(...args, { task: 'Fix the tests but do not retry.' })
+  assert.equal(second.result.text, 'reported')
+  assert.equal(requests.length, 6)
+})
+
 test('rereact resolves a real adapter and preserves native tool results and ordinary chat', async context => {
   const { requests, run } = await fixture(context, (_, index) => index === 1 ? read : 'confirmed')
   const first = await run('--agent', '--model', 'rereact')
@@ -88,6 +136,23 @@ test('rereact resolves a real adapter and preserves native tool results and ordi
   assert.deepEqual(requests.map(item => item.model), ['fixture', 'fixture'])
   assert.ok(names(requests[0]).includes('rereact_split'))
   assert.match(requests[1].messages.at(-1).content, /module.exports/)
+})
+
+test('rereact reopens a failed read through DSH and returns to the original tool loop', async context => {
+  const script = [call('read', { file_path: 'moved.cjs' }), 'I cannot find it.', call('glob', { pattern: '*.cjs' }),
+    read, 'verified value 41']
+  const { run, requests } = await fixture(context, (_, index) => script[index - 1] ?? 'unexpected')
+  const runResult = await run('--agent', '--model', 'rereact', '--permission-mode', 'read-only',
+    { task: 'Inspect the project and find the exported value.' })
+  assert.equal(runResult.code, 0, runResult.stderr)
+  assert.equal(runResult.result.text, 'verified value 41')
+  assert.equal(requests.length, 5)
+  assert.deepEqual(names(requests[2]), ['glob', 'grep'])
+  assert.deepEqual(names(requests[3]), names(requests[0]))
+  assert.match(requests[3].messages.at(-1).content, /answer.cjs/)
+  assert.match(requests[4].messages.at(-1).content, /module.exports = 41/)
+  assert.doesNotMatch(JSON.stringify(requests[4].messages), /I cannot find it|different read-only/)
+  assert.equal(runResult.events.filter(event => event.type === 'tool_result').length, 3)
 })
 
 test('rereact matches native long reads unless the launcher explicitly enables excerpts', async context => {
@@ -115,7 +180,8 @@ test('rereact assesses identical observations without overwriting the durable DS
   const first = await run(...args)
   assert.equal(first.code, 0, first.stderr)
   assert.equal(first.events.filter(row => row.type === 'tool_result').length, 3)
-  assert.equal(requests.length, 3)
+  assert.equal(requests.length, 4)
+  assert.deepEqual(names(requests[3]), ['glob', 'grep'])
   const resumed = await run(...args, '--resume', first.result.sessionId, { task: 'New request. Explain only.' })
   assert.equal(resumed.code, 0, resumed.stderr)
   assert.equal(requests.at(-1).messages.filter(item => item.role === 'tool').length, 3)
@@ -275,17 +341,34 @@ test('atomic loop rejects unknown tools, handles early stop, clears a plan and r
   assert.match(JSON.stringify(requests[5].messages), /kept-context/)
 })
 
-test('auto accepts a final answer during a split and releases all restrictions on resume', async context => {
-  const { run, requests } = await fixture(context, (_, index) => [split('read', 'edit'), 'blocked', 'new choice'][index - 1])
+test('auto reopens a pending action once, then releases restrictions on resume', async context => {
+  const script = [split('read', 'edit'), 'premature', 'blocked', 'new choice']
+  const { run, requests } = await fixture(context, (_, index) => script[index - 1])
   const first = await run('--agent')
   assert.equal(first.code, 0, first.stderr)
   assert.equal(first.result.text, 'blocked')
-  assert.equal(requests.length, 2)
+  assert.equal(requests.length, 3)
+  assert.deepEqual(names(requests[2]), ['read', 'rereact_split'])
+  assert.match(JSON.stringify(requests[2].messages.at(-1)), /unexecuted actions.*Use read/)
   const next = await run('--agent', '--resume', first.result.sessionId, { task: 'Cancel that. Explain only.' })
   assert.equal(next.code, 0, next.stderr)
   assert.equal(next.result.text, 'new choice')
-  assert.deepEqual(names(requests[2]), names(requests[0]))
-  assert.doesNotMatch(JSON.stringify(requests[2].messages), /unexecuted actions|Focused step/)
+  assert.deepEqual(names(requests[3]), names(requests[0]))
+  assert.doesNotMatch(JSON.stringify(requests[3].messages.at(-1)), /unexecuted actions|Focused step/)
+})
+
+test('auto can subdivide a premature stop and continue siblings after concrete progress', async context => {
+  const script = [split('read', 'read'), 'not done', split('read'), read, 'stopped again', read, 'verified']
+  const { run, requests } = await fixture(context, (_, index) => script[index - 1])
+  const result = await run('--agent', '--model', 'rereact')
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(result.result.text, 'verified')
+  for (const index of [2, 5]) {
+    assert.match(JSON.stringify(requests[index].messages.at(-1)), /unexecuted actions/)
+    assert.deepEqual(names(requests[index]), ['read', 'rereact_split'])
+  }
+  assert.deepEqual(names(requests[6]), names(requests[0]))
+  assert.equal(result.events.filter(event => event.type === 'tool_result').length, 4)
 })
 
 test('auto matches native messages across repeated reads, failures, correction and resume', async context => {

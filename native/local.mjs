@@ -8,6 +8,12 @@ import { pathToFileURL } from 'node:url'
 import { generateSections } from './compose.mjs'
 import { digest } from './policy.mjs'
 import { currentTask, policyMessages, project } from './scaling.mjs'
+import { recursiveView } from './recursive.mjs'
+import { recoveryPlan, recoveryRequest, recoverLocal, resumeGoal, sourcePlan } from './recovery.mjs'
+import { refineCompletion, repairStep } from './repair.mjs'
+import { repositoryStep } from './localization.mjs'
+import { investigate } from './investigation.mjs'
+import { generalStep } from './general.mjs'
 
 const hostContextOnly = { size: () => { throw Error('Local context window exceeded') } }
 
@@ -52,7 +58,9 @@ export async function generateLocal(chat, request, signal) {
     description: fn.description, params: fn.parameters,
   }]))
   const answer = await chat.generateResponse(localHistory(request.messages), {
-    functions: tools.length ? functions : undefined, signal, temperature: 0,
+    functions: tools.length ? functions : undefined, signal, temperature: request.temperature ?? 0,
+    ...(request.top_p !== undefined && { topP: request.top_p }),
+    ...(request.seed !== undefined && { seed: request.seed }),
     maxTokens: Math.min(768, request.max_completion_tokens ?? request.max_tokens ?? 768),
     budgets: { thoughtTokens: 0 },
     contextShift: hostContextOnly,
@@ -71,11 +79,41 @@ function focusTool(tool, keys, fields = {}) {
     properties: { ...properties, ...fields } } } }
 }
 
-export async function automatic(request, infer, signal, count, { selectEvidence } = {}) {
+export async function automatic(request, infer, signal, count, { selectEvidence, window, onTrace, onDelivery, reviewMode, recovery, refocus = true, repair, onCandidate, semanticChecks, investigateSource = repair !== 'off', zeroDomain = false, onReasoning, verifyEdit } = {}) {
   const { messages, tools } = request
   if (summaryRequest(messages)) return infer(request, signal)
   const task = currentTask(messages)
   if (!task) return infer(request, signal)
+  if (zeroDomain) {
+    const general = input => generalStep(input, infer, signal, onReasoning, verifyEdit)
+    try {
+      return await general(request)
+    } catch (error) {
+      signal.throwIfAborted()
+      if (!window || error.message !== 'Local context window exceeded') throw error
+      const policies = policyMessages(messages)
+      const expanded = await recursiveView(messages, {
+        count, window, signal, reserve: 1024 + policies.reduce((sum, item) => sum + count(textOf(item)), 0),
+        infer: async (prompt, active, maxTokens = 192) => {
+          const note = await infer({ model: request.model, max_tokens: maxTokens,
+            messages: [...policies, { role: 'user', content: prompt }] }, active)
+          if (!note.calls?.length && !note.truncated) return note.content
+        },
+      })
+      onTrace?.(expanded.trace)
+      return general({ ...request, messages: expanded.messages })
+    }
+  }
+  const action = await repairStep(request, infer, signal, repair, onCandidate)
+  if (action) return action
+  if (repair !== 'off') {
+    const focused = await repositoryStep(request, task, infer, signal, onCandidate, semanticChecks)
+    if (focused) return focused
+  }
+  if (investigateSource && (recovery ?? 'auto') === 'auto') {
+    const step = await investigate(request, task, infer, signal, onCandidate, semanticChecks)
+    if (step) return step
+  }
   const cap = Math.min(request.max_completion_tokens ?? request.max_tokens ?? 3072, 3072)
   const select = async prompt => {
     const result = await infer({ model: request.model, max_tokens: 96,
@@ -83,23 +121,44 @@ export async function automatic(request, infer, signal, count, { selectEvidence 
     return result.truncated ? '' : result.content ?? ''
   }
   const view = await project(messages, { selectEvidence, select, signal, capacity: 9000, threshold: 16000 })
-  const step = { ...request, messages: view.messages }
+  let step = { ...request, messages: view.messages }
   const available = name => tools?.some(tool => tool.function.name === name)
   const last = task.history.at(-1)
+  const plan = recoveryPlan(messages, tools, request.tool_choice, view.repeats, recovery,
+    { count, cap: Math.min(cap, 768), onDelivery })
+  let retry = plan
   const fresh = task.history.length && task.history.every(item =>
     item.role === 'user' && textOf(item).startsWith('<system-reminder>'))
   if (fresh) {
     step.messages = [...view.messages.slice(0, task.index), ...task.history, view.messages[task.index]]
   }
+  if (!tools?.length && !view.stalled && recovery !== 'off') {
+    const reminder = resumeGoal(task)
+    if (reminder) step.messages = [...step.messages, { role: 'user', content: reminder }]
+  }
   if (view.stalled) {
-    step.tools = []
-    step.messages = [...view.messages, { role: 'user', content: 'Repeated tool calls made no progress. '
-      + 'Summarize the known evidence and report any unresolved blocker.' }]
+    step = recoveryRequest(step)
   } else if (request.tool_choice !== 'none' && available('rereact_split')) {
     const { goal } = task
+    const file = goal.match(/(?:\bread\s+|读取\s*)([A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\.[A-Za-z0-9]{1,10})(?=[.。！!\s]|$)/i)?.[1]
     const listing = /^(?:请)?(?:列出|查看|看看)?(?:当前|这个|本)?(?:文件夹|目录)(?:里|下|中)?(?:有哪些|有什么|的)?(?:关键|主要|重要)?(?:文件|文件列表)?[?？。]?$/u.test(goal.trim())
       || /^(?:please )?(?:list|show|what are)(?: the)?(?: main| key)? files in (?:this|the current) (?:folder|directory)[.?]?$/i.test(goal.trim())
-    if (listing && available('glob') && (fresh || !task.history.length)) {
+    const specific = file && available('read') && !/\.(?:png|jpeg|jpg|gif|webp|pdf)$/i.test(file)
+    const workspace = !/[\\/]|\b(?:only in|under|within|except|exclude|read)\b|仅在|限定|读取|排除/i.test(goal)
+    if (plan?.lookup && (specific || workspace)) {
+      const name = specific ? 'read' : 'grep'
+      const key = specific ? 'file_path' : 'pattern'
+      const value = specific ? file : plan.lookup
+      step.tools = tools.filter(tool => tool.function.name === name)
+        .map(tool => focusTool(tool, [key], { [key]: { type: 'string', enum: [value] } }))
+      retry = { tools: step.tools, retry: plan.unobserved,
+        hint: 'No workspace evidence has been observed. Use the available read-only tool if permitted. '
+          + 'Issue a tool call instead of writing the call as text.',
+        accepts: (tool, args) => tool === name && args?.[key] === value && Object.keys(args).length === 1 }
+    } else if (plan?.focus) {
+      step.tools = []
+      if (refocus) step.messages = [...step.messages, { role: 'user', content: plan.focus }]
+    } else if (listing && available('glob') && (fresh || !task.history.length)) {
       step.tools = tools.filter(tool => tool.function.name === 'glob')
         .map(tool => focusTool(tool, ['pattern'], { pattern: { type: 'string', enum: ['/*'] } }))
       step.messages = [...step.messages, { role: 'user', content:
@@ -122,7 +181,30 @@ export async function automatic(request, infer, signal, count, { selectEvidence 
           ? focusTool(tool, ['file_path']) : tool)
     }
   }
-  const result = await infer(step, signal)
+  let result, recheck
+  try {
+    result = await infer(step, signal)
+  } catch (error) {
+    signal.throwIfAborted()
+    if (!window || view.stalled || selectEvidence || error.message !== 'Local context window exceeded') throw error
+    const policies = policyMessages(messages)
+    const budget = { count, window, signal, reserve: 1024 + policies.reduce((sum, item) => sum + count(textOf(item)), 0) }
+    const expanded = await recursiveView(messages, {
+      ...budget, reviewMode,
+      infer: async (prompt, active, maxTokens = 192) => {
+        const note = await infer({ model: request.model, max_tokens: maxTokens,
+          messages: [...policies, { role: 'user', content: prompt }] }, active)
+        if (!note.calls?.length && !note.truncated) return note.content
+      },
+    })
+    signal.throwIfAborted()
+    step.messages = expanded.messages
+    result = await infer(step, signal)
+    onTrace?.(expanded.trace)
+    if (!tools?.length && !reviewMode && recovery !== 'off')
+      recheck = sourcePlan(messages, expanded.trace, { ...budget, onTrace })
+  }
+  result = await recoverLocal(view.stalled ? { ...request, messages: view.messages } : step, result, recheck ?? retry, infer, signal)
   if (!result.truncated || !result.content || result.calls?.length || cap <= 768) return result
   let content = result.content
   for (let part = 1; part < 4; part++) {
@@ -221,6 +303,10 @@ export async function localChat(runtime, weights, options = {}) {
 
   async function native(request, signal) {
     signal.throwIfAborted()
+    options.onInference?.(request)
+    if (sequence.contextSize && request.messages.some(message =>
+      textOf(message).length * 4 > sequence.contextSize && model.tokenize(textOf(message)).length > sequence.contextSize))
+      throw Error('Local context window exceeded')
     await sequence.clearHistory()
     const chat = new LlamaChat({ contextSequence: sequence })
     try {
@@ -235,13 +321,28 @@ export async function localChat(runtime, weights, options = {}) {
     const before = sequence.tokenMeter.getState()
     const menu = settings.ground && request.tools?.length && request.tool_choice !== 'none' &&
       !summaryRequest(request.messages) ? choices(request, settings) : undefined
-    let result
+    let result, trace, delivery, reasoning
     if (menu && !menu.chat) result = await guided(request, menu, signal)
     else if (settings.sections) result = await generateSections(request, native, signal,
       text => model.tokenize(text).length, digest)
     else if (request.model === 'rereact') result = await automatic(request, native, signal,
-      text => model.tokenize(text).length, options)
+      text => model.tokenize(text).length, { ...options, window: sequence.contextSize,
+        repair: settings.external || options.readOnly ? 'off' : options.repair,
+        investigateSource: !options.readOnly && options.repair !== 'off',
+        onReasoning: value => { reasoning = value; options.onReasoning?.(value) },
+        onTrace: value => { trace = value }, onDelivery: value => { delivery = value } })
     else result = await native(request, signal)
+    if (!options.zeroDomain && request.model === 'rereact' && !settings.sections && !menu && !request.tools?.length) {
+      const prior = result
+      try {
+        const refined = await refineCompletion(request, prior, native, signal)
+        if (refined === prior || model.tokenize(refined.content).length <=
+            (request.max_completion_tokens ?? request.max_tokens ?? 768)) result = refined
+      } catch (error) {
+        signal.throwIfAborted()
+        if (!['Local context exceeded', 'Local context window exceeded'].includes(error.message)) throw error
+      }
+    }
     signal.throwIfAborted()
     const { usedInputTokens, usedOutputTokens } = sequence.tokenMeter.diff(before)
     const delta = { role: 'assistant', content: result.content }
@@ -253,6 +354,9 @@ export async function localChat(runtime, weights, options = {}) {
     const usage = { prompt_tokens: usedInputTokens, completion_tokens: usedOutputTokens,
       total_tokens: usedInputTokens + usedOutputTokens }
     const base = { id: 'chatcmpl-' + randomUUID(), model: request.model, created: Math.floor(Date.now() / 1000) }
+    if (settings.external && trace && request.rereact_trace === true) base.rereact_trace = trace
+    if (settings.external && reasoning && request.rereact_trace === true) base.rereact_reasoning = reasoning
+    if (settings.external && delivery && request.rereact_trace === true) base.rereact_delivery = delivery
     if (settings.external && !request.stream) {
       const message = { ...delta, content: delta.content ?? null }
       if (delta.tool_calls) message.tool_calls = delta.tool_calls.map(({ id, type, function: fn }) => ({ id, type, function: fn }))
@@ -264,12 +368,15 @@ export async function localChat(runtime, weights, options = {}) {
     const send = chunk => response.write('data: ' + JSON.stringify({ ...base,
       object: 'chat.completion.chunk', ...chunk }) + '\n\n')
     send({ choices: [{ index: 0, delta, finish_reason: null }] })
+    delete base.rereact_trace
+    delete base.rereact_delivery
     send({ choices: [{ index: 0, delta: {}, finish_reason: reason }] })
     if (!settings.external || request.stream_options?.include_usage) send({ choices: [], usage })
     response.end('data: [DONE]\n\n')
   }
   const queue = serial(respond)
-  return { respond: queue.run, async close() {
+  return { respond: queue.run, tokenize: text => model.tokenize(text), detokenize: tokens => model.detokenize(tokens),
+    async close() {
     await queue.drain()
     await context.dispose()
     await model.dispose()
@@ -342,7 +449,11 @@ export async function localServer(engine, external) {
       if (request.model === 'rereact') localHistory(request.messages)
       if (external) {
         const cap = request.max_completion_tokens ?? request.max_tokens ?? 768
-        if (!models.includes(request.model) || !Array.isArray(request.messages) || !request.messages.length ||
+        const temperature = request.temperature ?? 0
+        if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2 ||
+            (request.top_p !== undefined && (!Number.isFinite(request.top_p) || request.top_p <= 0 || request.top_p > 1)) ||
+            (request.seed !== undefined && (!Number.isSafeInteger(request.seed) || request.seed < 0 || request.seed > 0xffffffff)) ||
+            !models.includes(request.model) || !Array.isArray(request.messages) || !request.messages.length ||
             !Array.isArray(request.tools) || !Number.isSafeInteger(cap) || cap < 1 ||
             ![undefined, 'auto', 'none'].includes(request.tool_choice) || (request.n ?? 1) !== 1 ||
             (request.response_format?.type ?? 'text') !== 'text') throw Error('Unsupported local request')
@@ -355,7 +466,8 @@ export async function localServer(engine, external) {
       const message = error instanceof SyntaxError ? 'Incomplete local model output'
         : ['Local inference queue full', 'Local context exceeded', 'Local context window exceeded', 'Local GGUF requires text content',
           'Unpaired tool result', 'Missing tool result', 'Invalid tool call ID', 'Unsupported local request',
-          'Expected an instruction and 2-16 independent text parts without tools', 'Incomplete section'].includes(error.message)
+          'Expected an instruction and 2-16 independent text parts without tools', 'Incomplete section',
+          'Incomplete recursive evidence', 'Invalid source trace'].includes(error.message)
           ? error.message : 'Local inference failed'
       res.end(JSON.stringify({ error: { message } }))
     }

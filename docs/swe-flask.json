@@ -1,0 +1,309 @@
+{
+  "audit": {
+    "protocol": "5deeeb01fb8459e0f520a5ecbb28275af740510486c9d35c4d80694ea7c6d74e",
+    "events": "44afd6e96851c093a090fc14f2729fa089aac92cde0c5cdf0644c51fd4eb78a1"
+  },
+  "protocol": {
+    "input": "e313e0ee0c94d12185343b3775ef9119bd0d2ab47bf64735b91edd091e156015",
+    "model": "Qwen3-0.6B-Q8_0",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "limit": 16,
+    "timeout": 90000,
+    "script": "2888c0fd0e9b261ca5d29e3404e06817c8e2d90cb64feb14ce2bad3a7ea5e28f",
+    "node": "v24.22.3",
+    "sources": {
+      "agent.mjs": "a729727002ac018cdf8e53d2ecfa721f1af2d3eb71de6e7e30bdd681561e8772",
+      "choices.mjs": "0a5279ca3b009a030ef2fa9fe476bf8d9c36e43db95b9b3375b4849460ab54b4",
+      "cli.mjs": "555055ea44e09fdf5ca8d617a0f7f1ea6b5587f5f49590641cac3ff5916bc575",
+      "completion.mjs": "dcc2dd60dc0a4ea003a98909809aa8d3088006d251b60e28bbeab959daf4c475",
+      "compose.mjs": "4de91e508c0333669ba33e66646e184b0561886ad3f4c4eced4a0a9e10d021bc",
+      "example-check.mjs": "d345e80f12addab76001fec16d218a392b19c725e9ee37ddee1a4ee87d003097",
+      "example-repair.mjs": "06882a2d342993750b4708cca330e65e0008eaae7e12d32d16da99e55b9a181b",
+      "local.mjs": "b899cde6591a278445036d3aa94c9207ce3bc9c48d31f3bb95fcea5ba29987ee",
+      "models.mjs": "e6b2c3f206e0db6c696360835cd684ca3d46d5f1eea2b4bdfa2b92ddb874aa3b",
+      "plugin.mjs": "c2da9c96d32379b9a5ea92c3d39ee08d70510a88dee5b3120bb74e58f7a431a5",
+      "policy.mjs": "bfc11cee8e43785a64595ff5f45dcb432fa66d8ee2d3d2e5c95e117ef36eb7ba",
+      "recovery.mjs": "52b97cf3882579e13b45b61d690f6c1de0d9fcd6be6a93c2a0887ec42dc6af3e",
+      "recursive.mjs": "c0b3089160235ec414ab1481b02ec9da600584555dfd47640b8e3c173a30771e",
+      "repair.mjs": "da91bf2c8a92fbdceba57eb376a0df3ccf74042816525465cbb60b24ec02ef7f",
+      "run.mjs": "5dbe5171213593b56d586d34b6ec2896496a6218623447c22bb59b3505e89769",
+      "runtime.mjs": "a7bfef5cecf84cd854774c2748f84b966cb47cc489d6d41e11bfd406b1aad59a",
+      "scaling.mjs": "9c34ddc69acd4feea1f6217a270c8bc94fb09bb6a7a22bff14d115a95a84ece3",
+      "verification.mjs": "69a68e622d7bfcfec1e34ba18aee4c0d3a439ff1ac1dd0feada9e8e7175a749b",
+      "web.mjs": "4f08f4f02e930c7882877da555bd884349e96d1d30684a638b883a1b6a0c356b",
+      "window.mjs": "277578e1d11fc0f491ee7f3d2660b7803c8a91d988f9b456bd1c987ffec244f6",
+      "workspace.mjs": "4b626029de23da7bc33048fd61ad55523f057b37b1f9ab6a331ffd965b67b1dd"
+    }
+  },
+  "rows": [
+    {
+      "id": "pallets__flask-4045",
+      "failToPass": 2,
+      "passToPass": 50,
+      "baseline": {
+        "apply": true,
+        "exit": 1,
+        "failToPass": 0,
+        "passToPass": 50,
+        "collected": 179
+      },
+      "reference": {
+        "apply": true,
+        "exit": 0,
+        "failToPass": 2,
+        "passToPass": 50,
+        "collected": 179
+      },
+      "native": {
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 50,
+          "collected": 179
+        },
+        "status": 1,
+        "timeout": false,
+        "ms": 33440,
+        "requests": 16,
+        "patchBytes": 413,
+        "patch": "89a94e2568f39c1a895a0a9c820f4a182aba0cb34bac82ef9f4967b25f67709d",
+        "tools": [
+          "skill",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write",
+          "read_image",
+          "write",
+          "read_image",
+          "write",
+          "read_image",
+          "write",
+          "read_image",
+          "write",
+          "read_image",
+          "write"
+        ]
+      },
+      "rereact": {
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 50,
+          "collected": 179
+        },
+        "status": 0,
+        "timeout": false,
+        "ms": 6518,
+        "requests": 4,
+        "patchBytes": 0,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tools": [
+          "apply_patch",
+          "apply_patch",
+          "apply_patch"
+        ]
+      }
+    },
+    {
+      "id": "pallets__flask-4992",
+      "failToPass": 1,
+      "passToPass": 18,
+      "baseline": {
+        "apply": true,
+        "exit": 1,
+        "failToPass": 0,
+        "passToPass": 18,
+        "collected": 19
+      },
+      "reference": {
+        "apply": true,
+        "exit": 0,
+        "failToPass": 1,
+        "passToPass": 18,
+        "collected": 19
+      },
+      "native": {
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 18,
+          "collected": 19
+        },
+        "status": 1,
+        "timeout": false,
+        "ms": 41233,
+        "requests": 16,
+        "patchBytes": 465,
+        "patch": "5881d3ac03213718f0d742ceb30d35f7a0ac7bf7f103f281d4527b0c3faef4b9",
+        "tools": [
+          "skill",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write",
+          "write"
+        ]
+      },
+      "rereact": {
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 18,
+          "collected": 19
+        },
+        "status": 0,
+        "timeout": false,
+        "ms": 9765,
+        "requests": 6,
+        "patchBytes": 0,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tools": [
+          "apply_patch",
+          "apply_patch",
+          "apply_patch",
+          "apply_patch",
+          "apply_patch"
+        ]
+      }
+    },
+    {
+      "id": "pallets__flask-5063",
+      "failToPass": 2,
+      "passToPass": 54,
+      "baseline": {
+        "apply": true,
+        "exit": 1,
+        "failToPass": 0,
+        "passToPass": 54,
+        "collected": 57
+      },
+      "reference": {
+        "apply": true,
+        "exit": 0,
+        "failToPass": 2,
+        "passToPass": 54,
+        "collected": 57
+      },
+      "native": {
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 54,
+          "collected": 57
+        },
+        "status": 0,
+        "timeout": false,
+        "ms": 4126,
+        "requests": 2,
+        "patchBytes": 0,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tools": [
+          "skill"
+        ]
+      },
+      "rereact": {
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 54,
+          "collected": 57
+        },
+        "status": 1,
+        "timeout": false,
+        "ms": 18177,
+        "requests": 7,
+        "patchBytes": 0,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tools": [
+          "skill",
+          "skill",
+          "skill",
+          "skill",
+          "skill",
+          "skill"
+        ]
+      }
+    },
+    {
+      "id": "pallets__flask-5014",
+      "failToPass": 1,
+      "passToPass": 59,
+      "baseline": {
+        "apply": true,
+        "exit": 1,
+        "failToPass": 0,
+        "passToPass": 59,
+        "collected": 60
+      },
+      "reference": {
+        "apply": true,
+        "exit": 0,
+        "failToPass": 1,
+        "passToPass": 59,
+        "collected": 60
+      },
+      "native": {
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 59,
+          "collected": 60
+        },
+        "status": 1,
+        "timeout": false,
+        "ms": 8393,
+        "requests": 2,
+        "patchBytes": 0,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tools": [
+          "skill"
+        ]
+      },
+      "rereact": {
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 59,
+          "collected": 60
+        },
+        "status": 1,
+        "timeout": false,
+        "ms": 8515,
+        "requests": 2,
+        "patchBytes": 0,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tools": [
+          "skill"
+        ]
+      }
+    }
+  ]
+}

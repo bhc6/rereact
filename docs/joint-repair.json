@@ -1,0 +1,57 @@
+{
+  "rereact": {
+    "status": 0,
+    "transcript": "704636fc7b757b46017d35ce20c4f5538e151aa6334f8bc9525232f24204b5da",
+    "tools": [
+      "pwsh",
+      "grep",
+      "read",
+      "edit",
+      "pwsh",
+      "grep",
+      "read",
+      "edit",
+      "pwsh"
+    ],
+    "testsIntact": true,
+    "publicExit": 0,
+    "extraExit": 0,
+    "replay": {
+      "baseline": [
+        "test_store.py::test_checkout"
+      ],
+      "billing.py": [
+        "test_store.py::test_checkout"
+      ],
+      "budget.py": [
+        "test_store.py::test_checkout"
+      ],
+      "billing.py+budget.py": []
+    }
+  },
+  "native": {
+    "status": 0,
+    "transcript": "e83ca795926087ae500b3c23dd798e06475589e12b7a9a14acb79c750be638af",
+    "tools": [
+      "skill",
+      "subagent_fork"
+    ],
+    "testsIntact": true,
+    "publicExit": 1,
+    "extraExit": 1,
+    "replay": {
+      "baseline": [
+        "test_store.py::test_checkout"
+      ],
+      "billing.py": [
+        "test_store.py::test_checkout"
+      ],
+      "budget.py": [
+        "test_store.py::test_checkout"
+      ],
+      "billing.py+budget.py": [
+        "test_store.py::test_checkout"
+      ]
+    }
+  }
+}

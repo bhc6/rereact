@@ -150,7 +150,7 @@ export async function project(messages, {
     const repeated = new Set(repeats.slice(1).flatMap(offset => [task.index + offset + 1, task.index + offset + 2]))
     const view = messages.filter((_, index) => !repeated.has(index))
     trace?.({ action: 'verify', repeats: repeats.length })
-    return { messages: view, stalled: true }
+    return { messages: view, stalled: true, repeats: repeats.length }
   }
   if (selectEvidence !== true) return { messages }
   const candidates = messages.map((message, index) => ({ message, index })).filter(({ message, index }) =>

@@ -1,0 +1,838 @@
+{
+  "2-pipeline": {
+    "runtime": "0c3f9361dca6f7fd767355e411802042865e4175f15c3c6cad3293af828851ed",
+    "goal": "25fa4acb053710d92e04f95ec70078c7268abd989500b290eb1db646b1f5452c",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "rereact": {
+      "status": 0,
+      "transcript": "b5bea5686b4c48275a33dd4004ccdba9853110aba4ebde540b7e7851c49b73ed",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "inferences": 6,
+      "probes": [
+        {
+          "kind": "probes",
+          "explicit": true,
+          "accepted": true,
+          "count": 1
+        },
+        {
+          "kind": "semantic",
+          "accepted": true,
+          "unknown": false,
+          "matched": 1,
+          "count": 1
+        },
+        {
+          "kind": "probes",
+          "explicit": true,
+          "accepted": true,
+          "count": 1
+        },
+        {
+          "kind": "semantic",
+          "accepted": true,
+          "unknown": false,
+          "matched": 1,
+          "count": 1
+        }
+      ],
+      "tools": [
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    },
+    "native": {
+      "status": 1,
+      "transcript": "726d1f0266528e1c65e7bd7f1b9a2c795e935fd904c3f699b79ae6f8bfc57387",
+      "testsIntact": true,
+      "publicExit": 1,
+      "extraExit": 1,
+      "inferences": 2,
+      "probes": [],
+      "tools": [
+        "skill"
+      ]
+    },
+    "unchecked": {
+      "status": 0,
+      "transcript": "eff7c10d0e7a96c6fd055969be42bcf5d7937d58817187f3db3f725ea4e75984",
+      "testsIntact": true,
+      "publicExit": 1,
+      "extraExit": 1,
+      "inferences": 15,
+      "probes": [],
+      "tools": [
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "edit",
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "grep"
+      ]
+    }
+  },
+  "2-transfer": {
+    "runtime": "0c3f9361dca6f7fd767355e411802042865e4175f15c3c6cad3293af828851ed",
+    "goal": "2fbec522be95d88aab40d746d32097f1da53a893e6166e979550581c82a59623",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "native": {
+      "status": 1,
+      "transcript": "f4acc53a755a33049291930a17d87279fcbdcbf283de0250c5ffccd3ac799939",
+      "testsIntact": true,
+      "publicExit": 1,
+      "extraExit": 1,
+      "inferences": 2,
+      "probes": [],
+      "tools": [
+        "skill"
+      ]
+    },
+    "unchecked": {
+      "status": 0,
+      "transcript": "f00eae534127b89b23af445f2e5c7a5dff173538355a919de9e474bc58436fd1",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "inferences": 7,
+      "probes": [],
+      "tools": [
+        "pwsh",
+        "read",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "read",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    },
+    "rereact": {
+      "status": 0,
+      "transcript": "247720b4a3e5988a6ffcf366a68201e8dd0298bff723091891a3c62abc26afdc",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "inferences": 9,
+      "probes": [
+        {
+          "kind": "probes",
+          "explicit": false,
+          "accepted": false,
+          "count": 0
+        },
+        {
+          "kind": "probes",
+          "explicit": false,
+          "accepted": false,
+          "count": 0
+        }
+      ],
+      "tools": [
+        "pwsh",
+        "read",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "read",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    }
+  },
+  "2-joint": {
+    "runtime": "0c3f9361dca6f7fd767355e411802042865e4175f15c3c6cad3293af828851ed",
+    "goal": "d1050ce9651c72765084800d42b86884d4cc4742aeb565259bc0fd9a9b934dd3",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "unchecked": {
+      "status": 0,
+      "transcript": "5da7ea82639b932f975077dd30968e0ff489a804661cb78fe27167026c97508e",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "replay": {
+        "baseline": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py": [
+          "test_store.py::test_checkout"
+        ],
+        "budget.py": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py+budget.py": []
+      },
+      "inferences": 10,
+      "probes": [],
+      "tools": [
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    },
+    "rereact": {
+      "status": 0,
+      "transcript": "b529db5ad749ba63ae9e005ed9601501f79bcf2ce92d264f78d21400d32021bd",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "replay": {
+        "baseline": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py": [
+          "test_store.py::test_checkout"
+        ],
+        "budget.py": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py+budget.py": []
+      },
+      "inferences": 12,
+      "probes": [
+        {
+          "kind": "probes",
+          "explicit": false,
+          "accepted": false,
+          "count": 0
+        },
+        {
+          "kind": "probes",
+          "explicit": false,
+          "accepted": false,
+          "count": 0
+        }
+      ],
+      "tools": [
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    },
+    "native": {
+      "status": 1,
+      "transcript": "776f940ef50b7a40f5ffa0c1e2c3c0ab48f04b55e04e1590ce159e2114cc2a35",
+      "testsIntact": true,
+      "publicExit": 1,
+      "extraExit": 1,
+      "replay": {
+        "baseline": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py": [
+          "test_store.py::test_checkout"
+        ],
+        "budget.py": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py+budget.py": [
+          "test_store.py::test_checkout"
+        ]
+      },
+      "inferences": 2,
+      "probes": [],
+      "tools": [
+        "skill"
+      ]
+    }
+  },
+  "3-pipeline": {
+    "runtime": "44e9392c34ad7c4aa22fd355ca7165a3ddd4dbc43feb8a7ed372be6242f550c5",
+    "goal": "25fa4acb053710d92e04f95ec70078c7268abd989500b290eb1db646b1f5452c",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "rereact": {
+      "status": 0,
+      "transcript": "d7c2aa4981627f0ae73c2312b2d618316926ae53ef6b898257b059210760f06d",
+      "reason": "completed",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "inferences": 6,
+      "probes": [
+        {
+          "kind": "probes",
+          "explicit": true,
+          "accepted": true,
+          "count": 1
+        },
+        {
+          "kind": "semantic",
+          "accepted": true,
+          "unknown": false,
+          "matched": 1,
+          "count": 1
+        },
+        {
+          "kind": "probes",
+          "explicit": true,
+          "accepted": true,
+          "count": 1
+        },
+        {
+          "kind": "semantic",
+          "accepted": true,
+          "unknown": false,
+          "matched": 1,
+          "count": 1
+        }
+      ],
+      "tools": [
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    },
+    "native": {
+      "status": 1,
+      "transcript": "ef4f5ca3e1693c5b44d99a6ae0ee535dc6363d685c6e1950e5309c9adae03a5b",
+      "reason": "max-tokens",
+      "testsIntact": true,
+      "publicExit": 1,
+      "extraExit": 1,
+      "inferences": 2,
+      "probes": [],
+      "tools": [
+        "skill"
+      ]
+    },
+    "unchecked": {
+      "status": 0,
+      "transcript": "0d2bcc97c0c94c096189b288a5cd41f16cff9b1a33a99a96cc7d82be5860dfec",
+      "reason": "completed",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "inferences": 6,
+      "probes": [],
+      "tools": [
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    }
+  },
+  "3-transfer": {
+    "runtime": "44e9392c34ad7c4aa22fd355ca7165a3ddd4dbc43feb8a7ed372be6242f550c5",
+    "goal": "2fbec522be95d88aab40d746d32097f1da53a893e6166e979550581c82a59623",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "native": {
+      "status": 1,
+      "transcript": "e888b051639562fd1fb83dcfea92d3a307f55cc597eeed068c4363165ffd049e",
+      "reason": "max-tokens",
+      "testsIntact": true,
+      "publicExit": 1,
+      "extraExit": 1,
+      "inferences": 2,
+      "probes": [],
+      "tools": [
+        "skill"
+      ]
+    },
+    "unchecked": {
+      "status": 0,
+      "transcript": "c75f6a5d2e870d076a5112e87abc481ccaca1aa20ecce71fca2296551e6357db",
+      "reason": "completed",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 1,
+      "inferences": 5,
+      "probes": [],
+      "tools": [
+        "pwsh",
+        "read",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "read",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    },
+    "rereact": {
+      "status": 0,
+      "transcript": "b1ad6a3cbb0932d6ce1282b497e987c3bd106e08117a9dae1056e63ae41e824e",
+      "reason": "completed",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 1,
+      "inferences": 7,
+      "probes": [
+        {
+          "kind": "probes",
+          "explicit": false,
+          "accepted": false,
+          "count": 0
+        },
+        {
+          "kind": "probes",
+          "explicit": false,
+          "accepted": false,
+          "count": 0
+        }
+      ],
+      "tools": [
+        "pwsh",
+        "read",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "read",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    }
+  },
+  "3-joint": {
+    "runtime": "44e9392c34ad7c4aa22fd355ca7165a3ddd4dbc43feb8a7ed372be6242f550c5",
+    "goal": "d1050ce9651c72765084800d42b86884d4cc4742aeb565259bc0fd9a9b934dd3",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "unchecked": {
+      "status": 0,
+      "transcript": "0a99d02a1720554f01417e5a84be44c73b51893ae9375d707ccc55a09c0b3699",
+      "reason": "completed",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "replay": {
+        "baseline": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py": [
+          "test_store.py::test_checkout"
+        ],
+        "budget.py": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py+budget.py": []
+      },
+      "inferences": 6,
+      "probes": [],
+      "tools": [
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    },
+    "rereact": {
+      "status": 0,
+      "transcript": "b0e9de05232ebd69dffa83036d76828de2399705940f34a860a8228e3b072718",
+      "reason": "completed",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "replay": {
+        "baseline": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py": [
+          "test_store.py::test_checkout"
+        ],
+        "budget.py": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py+budget.py": []
+      },
+      "inferences": 8,
+      "probes": [
+        {
+          "kind": "probes",
+          "explicit": false,
+          "accepted": false,
+          "count": 0
+        },
+        {
+          "kind": "probes",
+          "explicit": false,
+          "accepted": false,
+          "count": 0
+        }
+      ],
+      "tools": [
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    },
+    "native": {
+      "status": 1,
+      "transcript": "d0b4d9db1aea41a31fd0fc4d29579d65efea6b5dd76b8273c6c5898b038a5ba4",
+      "reason": "max-tokens",
+      "testsIntact": true,
+      "publicExit": 1,
+      "extraExit": 1,
+      "replay": {
+        "baseline": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py": [
+          "test_store.py::test_checkout"
+        ],
+        "budget.py": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py+budget.py": [
+          "test_store.py::test_checkout"
+        ]
+      },
+      "inferences": 2,
+      "probes": [],
+      "tools": [
+        "skill"
+      ]
+    }
+  },
+  "4-pipeline": {
+    "runtime": "d4bfcf7f8875153de5e3a1384df2c12d6fb30786060e8a87273bc37db2210542",
+    "goal": "25fa4acb053710d92e04f95ec70078c7268abd989500b290eb1db646b1f5452c",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "rereact": {
+      "status": 0,
+      "transcript": "c0a3fb65b214f5bd5b5ba476b96cb6d554cc88228ae1dc8c5181e6f1c703d51f",
+      "reason": "completed",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "inferences": 6,
+      "probes": [
+        {
+          "kind": "probes",
+          "explicit": true,
+          "accepted": true,
+          "count": 1
+        },
+        {
+          "kind": "semantic",
+          "accepted": true,
+          "unknown": false,
+          "matched": 1,
+          "count": 1
+        },
+        {
+          "kind": "probes",
+          "explicit": true,
+          "accepted": true,
+          "count": 1
+        },
+        {
+          "kind": "semantic",
+          "accepted": true,
+          "unknown": false,
+          "matched": 1,
+          "count": 1
+        }
+      ],
+      "tools": [
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    },
+    "native": {
+      "status": 1,
+      "transcript": "d44227f80126b0fe734ff05c553ac50a3c0e2796498d0d575a55c788a3016880",
+      "reason": "max-tokens",
+      "testsIntact": true,
+      "publicExit": 1,
+      "extraExit": 1,
+      "inferences": 2,
+      "probes": [],
+      "tools": [
+        "skill"
+      ]
+    },
+    "unchecked": {
+      "status": 0,
+      "transcript": "058e44b962b2ede6669da6d1965d4fb8b5767d75f0f9c7e31de428d718b33da3",
+      "reason": "completed",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "inferences": 6,
+      "probes": [
+        {
+          "kind": "probes",
+          "explicit": true,
+          "accepted": true,
+          "count": 1
+        },
+        {
+          "kind": "probes",
+          "explicit": true,
+          "accepted": true,
+          "count": 1
+        }
+      ],
+      "tools": [
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    }
+  },
+  "4-transfer": {
+    "runtime": "d4bfcf7f8875153de5e3a1384df2c12d6fb30786060e8a87273bc37db2210542",
+    "goal": "2fbec522be95d88aab40d746d32097f1da53a893e6166e979550581c82a59623",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "native": {
+      "status": 1,
+      "transcript": "fe004aa8a74850933aa241c70dfbce5c93845f0052a37354fcac661ea8278a59",
+      "reason": "max-tokens",
+      "testsIntact": true,
+      "publicExit": 1,
+      "extraExit": 1,
+      "inferences": 2,
+      "probes": [],
+      "tools": [
+        "skill"
+      ]
+    },
+    "unchecked": {
+      "status": 0,
+      "transcript": "d354f6e93d09b1573f5f7bf130a5968798a5e74b1863507591e54fc7c275fb14",
+      "reason": "completed",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "inferences": 7,
+      "probes": [],
+      "tools": [
+        "pwsh",
+        "read",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "read",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    },
+    "rereact": {
+      "status": 0,
+      "transcript": "ae15b970b46c6501b3a12896049209fcf080e503231c078ec8e2ac0de60e3f7a",
+      "reason": "completed",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "inferences": 9,
+      "probes": [
+        {
+          "kind": "probes",
+          "explicit": false,
+          "accepted": false,
+          "count": 0
+        },
+        {
+          "kind": "probes",
+          "explicit": false,
+          "accepted": false,
+          "count": 0
+        }
+      ],
+      "tools": [
+        "pwsh",
+        "read",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "read",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    }
+  },
+  "4-joint": {
+    "runtime": "d4bfcf7f8875153de5e3a1384df2c12d6fb30786060e8a87273bc37db2210542",
+    "goal": "d1050ce9651c72765084800d42b86884d4cc4742aeb565259bc0fd9a9b934dd3",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "unchecked": {
+      "status": 0,
+      "transcript": "ed8386a223eb609f9093baf539360db2a7bb8f2736031008c912e5b86675bc1c",
+      "reason": "completed",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "replay": {
+        "baseline": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py": [
+          "test_store.py::test_checkout"
+        ],
+        "budget.py": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py+budget.py": []
+      },
+      "inferences": 9,
+      "probes": [],
+      "tools": [
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    },
+    "rereact": {
+      "status": 0,
+      "transcript": "440b7ba78072fa42d2cb9d17820b30ba9273ee7d96af4eba5e006ee604292d3b",
+      "reason": "completed",
+      "testsIntact": true,
+      "publicExit": 0,
+      "extraExit": 0,
+      "replay": {
+        "baseline": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py": [
+          "test_store.py::test_checkout"
+        ],
+        "budget.py": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py+budget.py": []
+      },
+      "inferences": 12,
+      "probes": [
+        {
+          "kind": "probes",
+          "explicit": false,
+          "accepted": false,
+          "count": 0
+        },
+        {
+          "kind": "probes",
+          "explicit": false,
+          "accepted": false,
+          "count": 0
+        }
+      ],
+      "tools": [
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh",
+        "grep",
+        "read",
+        "edit",
+        "pwsh"
+      ]
+    },
+    "native": {
+      "status": 1,
+      "transcript": "12b810a98bfb5862bfafe8925815545ce993137cc468d1b55195056e348841c5",
+      "reason": "max-tokens",
+      "testsIntact": true,
+      "publicExit": 1,
+      "extraExit": 1,
+      "replay": {
+        "baseline": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py": [
+          "test_store.py::test_checkout"
+        ],
+        "budget.py": [
+          "test_store.py::test_checkout"
+        ],
+        "billing.py+budget.py": [
+          "test_store.py::test_checkout"
+        ]
+      },
+      "inferences": 2,
+      "probes": [],
+      "tools": [
+        "skill"
+      ]
+    }
+  }
+}
