@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { checked, Budget, route, claim, localPath, modelReadable } from '../policy.mjs'
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { apply } from '../plugin.mjs'
 
 const init = () => ({ calls: 0, peak: 0, tokens: 0, cached: 0 })
 async function drain(stream) {
@@ -89,11 +90,12 @@ test('paths are bounded by the canonical workspace', () => {
   }
 })
 
-test('credential files inside the workspace are not shown to the model', () => {
+test('credential files inside the workspace are not shown to the model', context => {
   // localPath admits anything under the workspace root -- workspace.mjs needs
   // that to copy a repository that tracks a certificate. The model-facing
   // guard is narrower: same list the Python-side DSH host refuses.
-  const root = mkdtempSync(join(tmpdir(), 'rereact-policy-'))
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'rereact-policy-')))
+  context.after(() => rmSync(root, { recursive: true, force: true }))
   for (const dir of ['.ssh', '.aws', 'certs', 'src']) mkdirSync(join(root, dir))
   for (const file of ['server.key', 'certs/tls.pem', '.ssh/id_ed25519', '.aws/credentials',
     '.npmrc', 'secrets.json', 'cert.pfx', 'src/app.js', 'README.md']) {
@@ -105,5 +107,30 @@ test('credential files inside the workspace are not shown to the model', () => {
   }
   for (const file of ['src/app.js', 'README.md', '.']) {
     assert.doesNotThrow(() => modelReadable(localPath(root, file)), file)
+  }
+})
+
+test('review filters protected search hits before DSH renders text and metadata', async context => {
+  const root = realpathSync.native(mkdtempSync(join(process.cwd(), 'review-search-')))
+  context.after(() => rmSync(root, { recursive: true, force: true }))
+  const paths = ['app.js', 'tls.pem', '.env'].map(file => join(root, file))
+  for (const file of paths) writeFileSync(file, 'fixture')
+  const hooks = {}
+  const agent = { id: 'review', session: { header: {} }, ctx: { tools: { restrict() {} } } }
+  apply({
+    on(event, handler) { hooks[event] = handler },
+    tools: { guard(handler) { hooks.guard = handler }, register() {} },
+  }, { single: true })
+  hooks['agent/created']({ agent })
+  assert.match(hooks.guard({ agent, name: 'read', arguments: { file_path: paths[1] } }), /Credential/)
+  for (const name of ['grep', 'glob']) {
+    const exec = { name, agent, arguments: { path: root } }
+    assert.equal(hooks.guard(exec), undefined)
+    const field = name === 'grep' ? 'matches' : 'paths'
+    const entries = name === 'grep' ? paths.map(path => ({ path, text: 'fixture' })) : paths
+    const result = await hooks['tools/execute'](exec, async () => ({
+      isError: false, value: { [field]: entries }, content: ['unfiltered'], meta: { paths },
+    }))
+    assert.deepEqual(result, { isError: false, value: { [field]: entries.slice(0, 1) } })
   }
 })

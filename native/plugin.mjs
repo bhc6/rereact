@@ -106,11 +106,36 @@ export function apply(ctx, config = {}) {
     if (name === 'edit') {
       if (owner !== agent || !editable.has(key)) return 'This file is not approved for editing'
       if (busy()) return 'Wait for outstanding operations and evidence before editing'
-      if (observed.get(key) !== version(root, key)) return 'Read the current file before editing'
+      try {
+        if (observed.get(key) !== version(root, key)) return 'Read the current file before editing'
+      } catch {
+        return 'Only existing local workspace files are available'
+      }
     }
   })
 
   ctx.on('tools/execute', async (exec, next) => {
+    if (exec.name === 'grep' || exec.name === 'glob') {
+      const result = await next()
+      if (result.isError) return result
+      const field = exec.name === 'grep' ? 'matches' : 'paths'
+      const entries = result.value[field]
+      const readable = new Map()
+      const filtered = entries.filter(entry => {
+        const path = field === 'matches' ? entry.path : entry
+        if (!readable.has(path)) {
+          try {
+            modelReadable(localPath(root, path))
+            readable.set(path, true)
+          } catch {
+            readable.set(path, false)
+          }
+        }
+        return readable.get(path)
+      })
+      if (filtered.length === entries.length) return result
+      return { isError: false, value: { ...result.value, [field]: filtered } }
+    }
     if (exec.name === 'read') {
       const path = localPath(root, exec.arguments.file_path)
       const before = version(root, path)
