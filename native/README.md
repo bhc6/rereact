@@ -71,15 +71,57 @@ All three strategies use the same local chat backend by default. The backend pas
 
 Use `--guided` with `auto` or `atomic` to opt into the experimental small-file workflow. It may select a subset of tools and evidence, rewrite the task for a step, or replace the final answer with an evidence report. Leave it off for ordinary conversation.
 
+For a trusted Python checkout, add `--repository-repair` to a local GGUF `--agent` or `--web` launch in auto mode and select `rereact`. This experimental path is off by default. Explicitly request a project fix, implementation edits and a pytest run. The issue can be inline or in a separate paragraph.
+
+~~~text
+Repair this project. Edit the implementation and run pytest.
+
+Ledger.calculate() subtracts the transaction fee twice.
+~~~
+
+The runtime proposes one DSH tool at a time. It searches Python definitions, follows class and method locations, then runs a matching test module or the suite before editing. It needs a passing baseline. On a failed check it can propose one correction and request an inverse edit through DSH. Interruptions, changed files, approval refusals or tool errors can leave edits in place. Review the diff and independently reproduce the issue. The source parser and test selection are heuristic. Ordinary requests and native DSH retain their existing tool loop.
+
+For unresolved Python identifiers with underscores, the runtime also searches usages and looks for the surrounding function. The general repair path asks the same model for a complete function and an independent one-line change. Only distinct usable proposals trigger a comparison. If the comparison has no clear answer, neither change is submitted. The separate two-line input validation shortcut skips this comparison. Model agreement cannot establish correctness.
+
+For a small trusted project with multiple existing failures, use the same option and an explicit request.
+
+~~~text
+Repair this project. Edit the implementation and run pytest.
+
+Fix all failing tests. Keep tests intact.
+~~~
+
+This path runs the full suite first. It looks for functions in failing assertions or tracebacks and rechecks the suite after each proposed change. A retained change must reduce the set of failures while preserving every passing test and the original test identities.
+
+For simple top-level Python functions, put independent examples on separate lines in the issue, such as `assert seconds(3) == 180`. A bounded interpreter checks a subset of integer arithmetic and ASCII string operations without executing model-generated scripts. Supported explicit examples constrain candidate selection. For interacting functions without explicit examples the model can propose separate input/output pairs before seeing the candidate. These are guesses and can only guide selection. Unsupported functions continue through the normal suite check. A passing suite can still miss a broken function contract.
+
+When test identities and outcomes stay unchanged, the runtime can follow calls from a failing assertion, traceback or edited function. It accepts up to eight provisional edits across one or more files. It skips ambiguous definitions in this path. Name matching cannot resolve all imports or dynamic dispatch. DSH is asked to undo the provisional edits in reverse order and verify restoration if they regress or exhaust the search without improvement. Previously accepted edits stay in place. Incomplete pytest reports, skipped cases, permission refusal or interruptions can stop processing and leave provisional changes on disk. Review the diff.
+
 ### Long local sessions
 
 The standard chat and `--agent` have no ReReAct cap on total requests, edits or plans. A check may lead to further actions. Repeated identical results across three cycles of up to eight actions, or the same failed check three times, stop the guided loop with an incomplete report. A new instruction can restart work. Approval refusals end the attempted operation. Completed writes remain in place.
 
-Local inference uses a 32,768-token window, one GPU sequence, a queue of up to eight active and waiting requests, and a 120-second timeout per request. The loopback endpoint uses a generated bearer token. If the rendered history exceeds the window, the backend reports context overflow to DSH.
+Local inference uses a 32,768-token window, one GPU sequence, a queue of up to eight active and waiting requests, and a 120-second timeout per request. The loopback endpoint uses a generated bearer token. DSH still owns session history and compaction.
 
-The automatic model builds a temporary inference view. It brings the user request after trailing host reminders on local turns and narrows local tool schemas for simple directory listings and text reads. Three consecutive identical single calls with identical results trigger a tool-free assessment. Three failures of the same call in a recent run of failures also trigger it, even when error messages differ. A new user instruction resets that check. These heuristics can miss intent. Check the actual tool results.
+The automatic model builds a temporary inference view. It brings the user request after trailing host reminders on local turns and narrows local tool schemas for simple directory listings and text reads. Three consecutive identical single calls with identical results trigger a tool-free assessment. Three failures of the same call in a recent run of failures also trigger it, even when error messages differ. A new user instruction resets that check.
 
-By default, `rereact` keeps long user messages and tool results as supplied by the host. Length alone never triggers excerpts. The local directory hint also keeps the full listing returned by the tool. A request that exceeds the physical window can still fail. Split the input at known boundaries or read the file in smaller ranges.
+After an error, a stalled assessment or a short reply indicating missing evidence, `rereact` can request one additional inspection. It can also catch an explicit unknown on a first-turn workspace lookup with the DSH planning tool available. It offers only previously unused `read`, `glob` or `grep` tools from the current turn. A single identifier in the user's request can focus a content search after a failed path lookup. Only one usable proposal replaces a draft. Execution and approval stay with the host. Cancellation, recognized refusals and explicit tool restrictions prevent the retry. Online recovery inspects only a bounded text prefix before streaming. Once output becomes visible it cannot be recalled. Intent, permission language and failed results are detected heuristically.
+
+For an explicit repair and verification request, the DSH plugin records foreground check outcomes and hashes of tracked files. A failed check or a newer edit can reopen a premature stop. Identical unresolved states receive at most one reminder each, with up to three reminders per turn. This limit applies to automatic reminders. The ordinary agent loop can continue.
+
+With a local GGUF and the `rereact` model in a writable DSH session, try this request in a trusted project that has the named files.
+
+~~~text
+Fix the bug in `src/math.js`. Run `node check.cjs` to verify the repair.
+~~~
+
+The focused path recognizes a single quoted relative source path and an explicit simple test command. It can propose a read, an edit against the complete short file and a check through DSH. A failed check can trigger a fresh read, a separate tool-free diagnosis and a new proposal. It stops after at most three checks or on an inconclusive host result. A passing command establishes only its own exit status on the tracked version. Review the diff and run independent tests. Failed attempts may leave changes in the working tree. Select the backing model or `--strategy native` to bypass this path. External Chat Completions clients do not receive DSH verification events.
+
+For a short, standalone JavaScript function with literal input/output examples in its leading block comment, local automatic repair can check a proposed implementation in memory before asking DSH to edit. QuickJS runs in WebAssembly with a fresh context per example, no Node bindings, an 8 MiB heap and a 350 ms deadline per suite. The check handles up to 16 examples. When examples fail, the model can try an independent implementation and then a correction. Replacement candidates must preserve existing example passes. Unavailable or unsupported checks fall back to the normal repair flow. This is a heuristic for pure functions. Examples may be incomplete and QuickJS behavior can differ from the project's JavaScript engine. DSH still controls file edits and the user-requested verification command.
+
+By default, `rereact` first tries the original input for long-context tasks. On a confirmed overflow before any output, it can partition the active user text and large subsequent plain-text tool results into contiguous ranges. The runtime processes all ranges, merges findings in pairs and retries the final turn with host tools still available. Workers receive the current task and policies but have no tools. Local execution is serial. Online inference uses at most two branches and requires a known window size. Compaction requests and partially emitted answers bypass the retry.
+
+Coverage applies to the source text provided by the host. Model notes can omit the answer or be wrong. When a tool-free overflow turn ends with an explicit unknown, the runtime can recheck up to eight additional passages from unquoted leaves. It retries once and accepts only a short answer matching a substring of those passages. The first answer survives an inconclusive check. An exact match verifies a substring only. Inspect the source before making sensitive edits. A request can still fail if the history, policies or combined evidence do not fit, if more than 16 leaves are needed or if a branch fails. Read smaller ranges in that case.
 
 Use `--select-evidence` with Web, `--agent` or `--serve` to opt into **lossy excerpts** for `rereact`. Selection can miss the only answer, especially when the wording differs from the question or other records repeat its keywords. A gap marker flags omissions. Checking the source offsets only verifies the text that survived. Keep selection off when completeness matters. It is independent of tool planning, repeated-call detection and output continuation.
 
@@ -95,9 +137,13 @@ Set `REREACT_SERVE_KEY` to a private random bearer token of at least 16 printabl
 node cli.mjs --serve --port 18850 --gguf ../local-llm/Qwen3-0.6B-Q8_0.gguf --runtime ../local-llm
 ```
 
-Use `http://127.0.0.1:18850/v1` as the base URL. Authenticated clients can call `GET /models` and `POST /chat/completions`. The server supports JSON or buffered SSE, text, and one completion at temperature zero. It does not implement the Responses API, image inputs, token-by-token streaming, or arbitrary sampling controls. Each process loads a model and one GPU sequence. For a small GPU, point DSH and other clients at this single process instead of also starting DSH with `--gguf`.
+Use `http://127.0.0.1:18850/v1` as the base URL. Authenticated clients can call `GET /models` and `POST /chat/completions`. The server supports JSON or buffered SSE, text and one completion. For ordinary chat, `temperature` defaults to zero and accepts values from 0 to 2. The optional `seed` is an unsigned 32-bit integer. Internal evidence calls use greedy decoding. The server does not implement the Responses API, image inputs or token-by-token streaming. Each process loads a model and one GPU sequence. For a small GPU, point DSH and other clients at this single process instead of also starting DSH with `--gguf`.
 
-- `rereact` accepts ordinary messages and functions. Long inputs stay intact unless the server operator enables `--select-evidence`. It can continue truncated text up to four calls and 3,072 output tokens in total, subject to the client's limit. Continuations have no tools. A repeated or incomplete continuation returns `length`. The endpoint cannot install a scheduler or grant host permissions.
+For a request to return only one named setting, the local DSH path can focus the first step on a file explicitly named for reading or a search for the user's identifier. A proposed call still goes through the host. If no call occurred, a text description of a call can trigger one retry. A single simple assignment observed by `read` or `grep` can be shown again at answer time. The runtime can remove surrounding prose when the draft quotes that exact value, or check a second reading against it with tools disabled. This heuristic cannot establish which definition wins at runtime. Conflicting, incomplete or unsupported evidence can leave the original draft unchanged.
+
+Set `rereact_trace: true` for local chat to receive a trace when overflow recovery succeeds, on the response or first SSE chunk. Import `verifyTrace` from `rereact-dsh-native/recursive` and call `verifyTrace(originalMessages, response.rereact_trace)` with the original message order and JSON key order. Offsets use half-open UTF-16 ranges in the flattened message text. The verifier checks range coverage, hashes, quote matches and child order. Keep traces private because they include model notes. A trace does not authenticate the model or prove that the final answer follows from the evidence.
+
+- `rereact` accepts ordinary messages and functions. It tries full input before overflow recovery unless the server operator enables `--select-evidence`. It can continue truncated text up to four calls and 3,072 output tokens in total, subject to the client's limit. Continuations have no tools. A repeated or incomplete continuation returns `length`. The endpoint cannot install a scheduler or grant host permissions.
 - `rereact-local` preserves the native chat history and accepts function declarations with automatic selection or `tool_choice: "none"`. The client handles permissions, execution and all later turns.
 - `rereact-sections` accepts one shared instruction followed by 2–16 independent text blocks in the **last user message**. It retains previous messages for every call. No tools are allowed. Each call must fit within the native context window and has at most 768 output tokens. A supplied output limit applies across the calls. A truncated section stops generation with `finish_reason: "length"`. One overall request has a 120-second deadline.
 
@@ -113,6 +159,62 @@ Use `http://127.0.0.1:18850/v1` as the base URL. Authenticated clients can call 
 ```
 
 The client supplies the boundaries. The runtime concatenates the responses in order. Use this for independent records or sections. Cross-section reasoning, reconciliation of conflicting claims and general equivalence to a larger model remain unproven. The combined text can exceed the next turn's window. Let the client manage its history.
+
+### Use model-directed reasoning without a domain pack
+
+Embedded hosts may supply an async `verifyEdit(input, signal)` option to `localChat` or `automatic`. The input contains `path`, `source`, `candidate`, `offset` and `complete`. For partial reads both strings cover just the observed window. Return an object whose `status` is `pass`, `fail` or `unknown`. A failure may include a sanitized `feedback` string of up to 1024 characters for the model. The host must isolate checks, enforce timeouts, and honor cancellation. Exceptions and unknown results stop the reviewed proposal. The HTTP client cannot install this callback. This hook only applies to recognized single edits and cannot replace host permissions.
+
+The local path also checks explicit user assertions on complete supported Python scalar functions using a restricted interpreter. Failed checks may trigger two rounds of revision. A successful check covers only its inputs.
+
+For a single recognized DSH or Pi replacement following a bounded read of the same file, local review can check the proposed text against the last observed window and ask the model to reconsider once. An `edit-review` trace records candidate hashes and reasons. A review may reject valid work or miss a regression. Other host calls, including batches and unrecognized histories, may bypass review. Keep host approvals and independent tests enabled.
+
+Add `--zero-domain` to a local GGUF launch with `--serve`, `--agent` or Web. Keep the model ID `rereact`. The local model path skips domain-specific routing, repair and answer rewriting. Host instructions, approval and tool execution still apply. Use `rereact-local` as the direct control on the local endpoint.
+
+Most tool requests go directly to the model. When the user explicitly asks to search and then read, the runtime may first ask the model to choose a reference. For a single relative directory it proposes search terms from the request, then bounded reads based on DSH or Pi search results. For JSON arrays it can offer matching string IDs required by a read tool. The host still validates and executes each request. A choice can be irrelevant or based on misleading output. Check access at the host, including symlinks.
+
+When ordinary inference returns text, a separate inference can request two reasoning subquestions. Without tools, that option is available immediately. Only the root can return host actions. A maximum of three splits per request limits cost. With `rereact_trace: true`, check `rereact_reasoning.kind` before interpreting the trace. A `reference` event records the selected parameter hash and candidate count. A `reasoning` event records completed merges under `nodes`. Neither establishes correctness.
+
+Branches may receive different batches of tool observations when their questions match distinct tool arguments. Uncertain matches stay visible to both. A branch can request the full history with `NEED_CONTEXT`. The parent still sees the original evidence. Repeated observations prompt reconsideration. If a requested lookup fails with a missing resource, the runtime can narrow the next tool menu using tool descriptions. Hosts must enforce permissions independently. Strict text-only output requests may receive a final extraction pass.
+
+### Investigate a source directory
+
+With a local GGUF and the `rereact` model, a request that explicitly asks to search and edit a single relative directory can trigger source investigation. This works through the local endpoint with compatible `grep`, `read` and `edit` schemas. For example, ask “Fix this project. Search and edit under lib/.” and put the issue in the next paragraph. Use `rereact-local` for a direct baseline.
+
+The runtime searches declarations using issue terms, follows observed Python classes to methods, and handles simple JavaScript function declarations. It can ask the model to break location ties and to propose code. Edits use the observed source as the old text. Matching within the read range cannot establish file-wide uniqueness or rule out concurrent changes. The host retains approval and execution. Inspect the diff before accepting it.
+
+This experimental path makes bounded attempts and can miss relevant files, pick the wrong function or produce invalid behavior. It requests a read after editing. Reading back a patch establishes only what text was returned. Use an independent test runner for behavior. No shell or extra workspace access is granted. The optional Python pytest workflow has separate requirements.
+
+For supported scalar Python functions the runtime can check literal user assertions with a restricted interpreter. Otherwise it asks the same model to review the proposed change. A rejected candidate can receive one feedback attempt. Model approval does not establish correctness. These attempts are local to the current request and do not train the model.
+
+### Verify a delivery
+
+For multiple short scalar observations linked to distinct source names in the current request, `rereact` can review a candidate list of source and value pairs. The review has no tools. A positive decision permits replacement only after a second check against the original calls and results. This can cost one extra inference. The check uses heuristics to identify user intent and cannot prove that the list satisfies the entire request.
+
+On the local endpoint, set `rereact_trace: true` to receive `rereact_delivery` on a replaced answer or its first SSE chunk. Import `verifyDelivery` from `rereact-dsh-native/recovery` and pass the original messages, answer text and receipt in that order. Preserve JSON key order. This verifies source IDs, hashes and the rendered pairs. It provides no authentication or guarantee of factual correctness.
+
+For short JSON object results, a named field such as `sample.reading` can be extracted across calls. The receipt also records the selected field paths. The runtime constructs the candidate from recorded data and asks the model to review it once. This path skips arrays, duplicate keys, missing selected fields and incomplete drafts. Long-context inference uses separate model calls for each leaf and each internal merge.
+
+### Pi configuration
+
+With the loopback server running, set the Pi process variable `REREACT_API_KEY` to the same secret as `REREACT_SERVE_KEY`. Merge this provider into the agent directory's `models.json`. Select `local/rereact` or use `local/rereact-local` as the control.
+
+```json
+{
+  "providers": {
+    "local": {
+      "baseUrl": "http://127.0.0.1:18850/v1",
+      "api": "openai-completions",
+      "apiKey": "$REREACT_API_KEY",
+      "models": [
+        { "id": "rereact", "input": ["text"], "reasoning": false, "contextWindow": 32768, "maxTokens": 768 },
+        { "id": "rereact-local", "input": ["text"], "reasoning": false, "contextWindow": 32768, "maxTokens": 768 }
+      ]
+    }
+  }
+}
+```
+
+Pi 1.10.0 was exercised with tools disabled. A single-turn request to return a corrected, documented JavaScript function in a fenced block can trigger extra inferences and isolated example checks. This path skips tool calls, truncated replies and multi-turn chat. Pi retains control of its loop and permissions. The endpoint does not install DSH's plugins.
 
 ## Standard coding
 
@@ -131,7 +233,7 @@ node cli.mjs --cwd ../project --agent --resume SESSION_ID "Check for regressions
 node cli.mjs --cwd ../project --web --strategy native
 ```
 
-- `auto` keeps ordinary batches. A `rereact_split` call starts a plan of ordered goals and tool names. Each next action can expand recursively. A completed branch returns to its siblings. A failed action discards dependent steps. The model may finish early. The tree records unfinished steps.
+- `auto` keeps ordinary batches. A `rereact_split` call starts a plan of ordered goals and tool names. Each next action can expand recursively. A completed branch returns to its siblings. A failed action discards dependent steps. If a step is pending when the model stops, DSH asks once whether to continue. A successful action renews this opportunity. A second stop without progress ends the unfinished branch.
 - `atomic` opts into one direct tool call per model step, planning reminders and up to two diagnostic steps per turn on repeated failures or identical results. A shell command or composite tool can still do multiple things. `native` omits the runtime, split tool, tree and Web review panel.
 - The planning tool accepts up to eight steps per split and six levels. Completed branches free space for more plans. Empty steps clear a plan. Normal coding relies on DSH limits. DSH retains approvals and sandboxing. A successful tool response does not establish correctness.
 - The optional `--guided` small-file workflow builds replacements from complete reads. After running a command, the model must read the target again for another guided replacement. Review the diff and test coverage, especially with sub-billion-parameter models.

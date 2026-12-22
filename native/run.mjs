@@ -32,7 +32,9 @@ export function agentProfile(values, env, plan = agentModels(values, env)) {
   const patch = modelPatch(plan, values.web)
   if (strategy !== 'native') patch.push({ insert: [{
     id: 'rereact-agent', name: fileURLToPath(new URL('./agent.mjs', import.meta.url)),
-    config: { strategy, ...(values.web && { trace: true }) },
+    config: { strategy, ...(values.web && { trace: true }),
+      ...(values['repository-repair'] && { repositoryRepair: true }),
+      ...(values.gguf && !values.guided && values['permission-mode'] !== 'read-only' && { localRepair: true }) },
   }] })
   return patch
 }

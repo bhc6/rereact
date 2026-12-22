@@ -1,0 +1,690 @@
+{
+  "protocol": {
+    "node": "v24.22.3",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "input": "e313e0ee0c94d12185343b3775ef9119bd0d2ab47bf64735b91edd091e156015",
+    "host": "5d4e6571be3134e589ee33dffc81835baa0bf08fed63806996eb4d6946566f3d",
+    "guard": "07edf1f60d542c990553c42031b319949b2c4aad87f34b029b16e7426a0475cc",
+    "piGuard": "51dc6bf9d6d6377e4154aa77335f70d9d904cc9243fbae8619ed08a37dc841e3",
+    "pi": "e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774",
+    "dsh": "d35e3bd512c438ff509e4b0d0a39fc63d07076d340ea9d6a2a848c3a7c7e74ce",
+    "locks": [
+      "6070bfdb4b837ad09640cc4dec440872579eb2414cc64001ff86d837f0b381ea",
+      "2b8470d7829bac53448c552f106378c037b779df76de63cd60f0efdce79b19a4",
+      "5cc847df966e5c594a53e7c75794b3c8353416506541c3bdcfbb36072e4c67d6"
+    ],
+    "sources": {
+      "agent.mjs": "0c3a8ff706c071a038227858a28c778069d35f89f1369fef102bacc3f2ac81c8",
+      "choices.mjs": "0a5279ca3b009a030ef2fa9fe476bf8d9c36e43db95b9b3375b4849460ab54b4",
+      "cli.mjs": "82afa65c2d0d5dea22b26cd8ac66de2f2e5fc5b21c846e6be3651f1579897b8d",
+      "completion.mjs": "dcc2dd60dc0a4ea003a98909809aa8d3088006d251b60e28bbeab959daf4c475",
+      "compose.mjs": "4de91e508c0333669ba33e66646e184b0561886ad3f4c4eced4a0a9e10d021bc",
+      "example-check.mjs": "aa40866776e9ba0a1dae55e53c112a336bd7bedf4d05899c32e04de23932ee95",
+      "example-repair.mjs": "9181b084ea6c5c91996ee86cde92c5fa72a031ea9017949bb924a41b46e705f8",
+      "failures.mjs": "94976502067724b373edc9530d3c036fed31a83bad85f82b7206fe0d4ce9bc5a",
+      "local.mjs": "2afd8405dda7153bc7a6d234fd2ee339da71a83d89e89ef91d79a652a637045c",
+      "localization.mjs": "ce314b93d24c74516090b5fd6e55496b5f8c5da014098d407748ba13d550d922",
+      "models.mjs": "e6b2c3f206e0db6c696360835cd684ca3d46d5f1eea2b4bdfa2b92ddb874aa3b",
+      "plugin.mjs": "c2da9c96d32379b9a5ea92c3d39ee08d70510a88dee5b3120bb74e58f7a431a5",
+      "policy.mjs": "bfc11cee8e43785a64595ff5f45dcb432fa66d8ee2d3d2e5c95e117ef36eb7ba",
+      "recovery.mjs": "50910bccb51628cd0966a7e03e62b27fae9021e7c5a03efda12e0d1ac9f8cb52",
+      "recursive.mjs": "c0b3089160235ec414ab1481b02ec9da600584555dfd47640b8e3c173a30771e",
+      "repair.mjs": "201921c5dcf4c9dbc121e173b65686b7708b6e9b2f4236f2827e58e7fd8d9f99",
+      "run.mjs": "02d79025d1a75eba1c4b219175bab58aaeaceedcc4c3fe464153445d43493ba6",
+      "runtime.mjs": "eebe0bfb646340787897c6cb656c13c2def590b0c11fd084ed28e3e4eaf40802",
+      "scaling.mjs": "9c34ddc69acd4feea1f6217a270c8bc94fb09bb6a7a22bff14d115a95a84ece3",
+      "semantic.mjs": "797ae4893fdebb1df4f67968885b6b9b1e3cf9a76186f2537da2dddbec165cce",
+      "verification.mjs": "4dee650829d8dd84048fdc750e79af1a98d2eab62908b757e9f14703bce49a73",
+      "web.mjs": "4f08f4f02e930c7882877da555bd884349e96d1d30684a638b883a1b6a0c356b",
+      "window.mjs": "277578e1d11fc0f491ee7f3d2660b7803c8a91d988f9b456bd1c987ffec244f6",
+      "workspace.mjs": "4b626029de23da7bc33048fd61ad55523f057b37b1f9ab6a331ffd965b67b1dd"
+    },
+    "limit": 12,
+    "timeout": 90000,
+    "temperature": 0,
+    "max_tokens": 768
+  },
+  "audit": {
+    "protocol": "e19f1983bdd6f7fece0c2ea15481d41b2fa3693afa93a867b50604ad1fef8811",
+    "events": "96bdffd9c4bc0f6da90719bb585b9c16cae67ca29b583324b9f743d629062623"
+  },
+  "scorer": "9ab5c7f48cdbcb71cedde2676b1815e3c1b89796ca908c81aee5395d7cefc2b0",
+  "validator": "2533ed1a1d67766ffe9dd89dc2fb3e862928e5d83eadcb8d93843d1491ffd13d",
+  "public": {
+    "lite": {
+      "revision": "40f164d5b8f1d249bf95a6df8b74b577fd8e519d",
+      "submission": "20241028_agentless-1.5_gpt4o",
+      "sha256": "b38533bcb21bd9f6a750712e71ce92e6502fe08b25db36d40c16b889d66204af",
+      "resolved": 96,
+      "matched": []
+    },
+    "verified": {
+      "revision": "40f164d5b8f1d249bf95a6df8b74b577fd8e519d",
+      "submission": "20241028_agentless-1.5_gpt4o",
+      "sha256": "d4348eed42bb970040e057b353ddc04e94b9e0c0a1b3685242c9e1647a8c82a2",
+      "resolved": 194,
+      "matched": [
+        "pallets__flask-5014"
+      ]
+    }
+  },
+  "summary": {
+    "dsh-native": {
+      "resolved": 0,
+      "finished": 2,
+      "inferences": 41,
+      "tokens": 115884,
+      "ms": 45602,
+      "exhausted": 2,
+      "timeout": 0,
+      "patches": 0,
+      "grep": 0,
+      "read": 0,
+      "edit": 0
+    },
+    "dsh-rr": {
+      "resolved": 0,
+      "finished": 3,
+      "inferences": 38,
+      "tokens": 104967,
+      "ms": 42534,
+      "exhausted": 1,
+      "timeout": 0,
+      "patches": 0,
+      "grep": 0,
+      "read": 0,
+      "edit": 0
+    },
+    "pi-native": {
+      "resolved": 0,
+      "finished": 3,
+      "inferences": 18,
+      "tokens": 39089,
+      "ms": 14616,
+      "exhausted": 1,
+      "timeout": 0,
+      "patches": 0,
+      "grep": 0,
+      "read": 0,
+      "edit": 0
+    },
+    "pi-rr": {
+      "resolved": 0,
+      "finished": 4,
+      "inferences": 17,
+      "tokens": 33685,
+      "ms": 13788,
+      "exhausted": 0,
+      "timeout": 0,
+      "patches": 0,
+      "grep": 0,
+      "read": 0,
+      "edit": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "pallets__flask-4045",
+      "baseline": {
+        "apply": true,
+        "exit": 1,
+        "failToPass": 0,
+        "passToPass": 50,
+        "collected": 179
+      },
+      "reference": {
+        "apply": true,
+        "exit": 0,
+        "failToPass": 2,
+        "passToPass": 50,
+        "collected": 179
+      },
+      "dsh-native": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "edit",
+          "read",
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 26484,
+        "finished": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 50,
+          "collected": 179
+        },
+        "bytes": 0,
+        "requests": 10,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 10,
+        "ms": 11122,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "2aaf81c57a9a4fd42343333c61a049c08f353717533b4eba144777015c132282"
+      },
+      "dsh-rr": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "edit",
+          "read",
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 26527,
+        "finished": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 50,
+          "collected": 179
+        },
+        "bytes": 0,
+        "requests": 10,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 10,
+        "ms": 10877,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "36c64eaf42e3615cf1a4b3ab7a4bf358a47144077adcdc68b446fae81a853e7e"
+      },
+      "pi-native": {
+        "attempts": [
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 3379,
+        "finished": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 50,
+          "collected": 179
+        },
+        "bytes": 0,
+        "requests": 2,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 2,
+        "ms": 1912,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "9310b79ba814667c77cc6eb76f1f4dccaa1b365ffc1f26ba5793eb7c47a1fbeb"
+      },
+      "pi-rr": {
+        "attempts": [
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 3369,
+        "finished": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 50,
+          "collected": 179
+        },
+        "bytes": 0,
+        "requests": 2,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 2,
+        "ms": 2028,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "d646f650ada94598ecdc6cc470ac2a14e26986e9c23d14b4d2e5700554e55c58"
+      }
+    },
+    {
+      "id": "pallets__flask-4992",
+      "baseline": {
+        "apply": true,
+        "exit": 1,
+        "failToPass": 0,
+        "passToPass": 18,
+        "collected": 19
+      },
+      "reference": {
+        "apply": true,
+        "exit": 0,
+        "failToPass": 1,
+        "passToPass": 18,
+        "collected": 19
+      },
+      "dsh-native": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "edit",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 36629,
+        "finished": false,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 18,
+          "collected": 19
+        },
+        "bytes": 0,
+        "requests": 12,
+        "exhausted": true,
+        "status": 1,
+        "timeout": false,
+        "inferences": 12,
+        "ms": 13820,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "415c0ab4be0789ae6c85a9952a32870d1e0f2185e485c28904f64c42d51b4f73"
+      },
+      "dsh-rr": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "edit",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 36855,
+        "finished": false,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 18,
+          "collected": 19
+        },
+        "bytes": 0,
+        "requests": 12,
+        "exhausted": true,
+        "status": 1,
+        "timeout": false,
+        "inferences": 12,
+        "ms": 14171,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "2d22b9f605d30a2d74f92a553ce9d2e8abcd051ea8bd195b09cdb25f3e515c68"
+      },
+      "pi-native": {
+        "attempts": [
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 3897,
+        "finished": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 18,
+          "collected": 19
+        },
+        "bytes": 0,
+        "requests": 2,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 2,
+        "ms": 2227,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "c8e85d373690df2981453b5c198f9bfd64dab223afe6d0f8fdaebada8c0535b7"
+      },
+      "pi-rr": {
+        "attempts": [
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 3905,
+        "finished": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 18,
+          "collected": 19
+        },
+        "bytes": 0,
+        "requests": 2,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 2,
+        "ms": 2328,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "d2401965cf4836efee013b9505e923553912293745792bd1c92bfb44b08ccf52"
+      }
+    },
+    {
+      "id": "pallets__flask-5063",
+      "baseline": {
+        "apply": true,
+        "exit": 1,
+        "failToPass": 0,
+        "passToPass": 54,
+        "collected": 57
+      },
+      "reference": {
+        "apply": true,
+        "exit": 0,
+        "failToPass": 2,
+        "passToPass": 54,
+        "collected": 57
+      },
+      "dsh-native": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 18494,
+        "finished": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 54,
+          "collected": 57
+        },
+        "bytes": 0,
+        "requests": 7,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 7,
+        "ms": 7821,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "211d4c3cae4c5775d36fe33deb95c5ef994408b78393b563948226b4358a631a"
+      },
+      "dsh-rr": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 18547,
+        "finished": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 54,
+          "collected": 57
+        },
+        "bytes": 0,
+        "requests": 7,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 7,
+        "ms": 7762,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "e1651ca41a95e32079240d727a21e7aab2fda561293cbbbb8c0bb952d04f7520"
+      },
+      "pi-native": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 28441,
+        "finished": false,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 54,
+          "collected": 57
+        },
+        "bytes": 0,
+        "requests": 12,
+        "exhausted": true,
+        "status": 1,
+        "timeout": false,
+        "inferences": 12,
+        "ms": 8281,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "75186bd5bfcc0c799cae12c00c7410f15cef6b3db7fe519a4508a60ee936cb97"
+      },
+      "pi-rr": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "grep",
+          "edit",
+          "read",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 22990,
+        "finished": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 54,
+          "collected": 57
+        },
+        "bytes": 0,
+        "requests": 10,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 11,
+        "ms": 7261,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "59e6ba77513a669a4f9ba31419e865bcebc9dc5683c0c272faa4288d01d138a1"
+      }
+    },
+    {
+      "id": "pallets__flask-5014",
+      "baseline": {
+        "apply": true,
+        "exit": 1,
+        "failToPass": 0,
+        "passToPass": 59,
+        "collected": 60
+      },
+      "reference": {
+        "apply": true,
+        "exit": 0,
+        "failToPass": 1,
+        "passToPass": 59,
+        "collected": 60
+      },
+      "dsh-native": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 34277,
+        "finished": false,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 59,
+          "collected": 60
+        },
+        "bytes": 0,
+        "requests": 12,
+        "exhausted": true,
+        "status": 1,
+        "timeout": false,
+        "inferences": 12,
+        "ms": 12839,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "d27bd55363d902150fe13c9679c7d6e43a817c158e2bad57b2eaf4d29c251695"
+      },
+      "dsh-rr": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "edit",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 23038,
+        "finished": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 59,
+          "collected": 60
+        },
+        "bytes": 0,
+        "requests": 9,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 9,
+        "ms": 9724,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "55da578e0b61d64467d604ef751e61d5e4b1ff45055797fbc79494919c1aeed1"
+      },
+      "pi-native": {
+        "attempts": [
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 3372,
+        "finished": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 59,
+          "collected": 60
+        },
+        "bytes": 0,
+        "requests": 2,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 2,
+        "ms": 2196,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "b100cb070b417b4120610c3a60a9290257997f8ff3716e1db12c2737b5eeb6a7"
+      },
+      "pi-rr": {
+        "attempts": [
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 3421,
+        "finished": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 59,
+          "collected": 60
+        },
+        "bytes": 0,
+        "requests": 2,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 2,
+        "ms": 2171,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "36780b540232737c23def196e6d4bb6ef46d26356bc0b7882579829ffe27b2b1"
+      }
+    }
+  ]
+}

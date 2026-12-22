@@ -1,0 +1,826 @@
+{
+  "protocol": {
+    "node": "v24.22.3",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "input": "e313e0ee0c94d12185343b3775ef9119bd0d2ab47bf64735b91edd091e156015",
+    "host": "c198816e7852cff2dff480ab1e7b4fbb540af5bc1d8eb8e024c712ae22095d4b",
+    "guard": "fd7c000815a55652d66b17f08dc7f6496fd70b92832116d95fa20f76a037ee73",
+    "piGuard": "d82e167804ab551a82cb7c7814e3e1e414bfa23dafce0618688023e7921de894",
+    "pi": "e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774",
+    "dsh": "d35e3bd512c438ff509e4b0d0a39fc63d07076d340ea9d6a2a848c3a7c7e74ce",
+    "locks": [
+      "6070bfdb4b837ad09640cc4dec440872579eb2414cc64001ff86d837f0b381ea",
+      "2b8470d7829bac53448c552f106378c037b779df76de63cd60f0efdce79b19a4",
+      "5cc847df966e5c594a53e7c75794b3c8353416506541c3bdcfbb36072e4c67d6"
+    ],
+    "sources": {
+      "agent.mjs": "0c3a8ff706c071a038227858a28c778069d35f89f1369fef102bacc3f2ac81c8",
+      "choices.mjs": "0a5279ca3b009a030ef2fa9fe476bf8d9c36e43db95b9b3375b4849460ab54b4",
+      "cli.mjs": "82afa65c2d0d5dea22b26cd8ac66de2f2e5fc5b21c846e6be3651f1579897b8d",
+      "completion.mjs": "dcc2dd60dc0a4ea003a98909809aa8d3088006d251b60e28bbeab959daf4c475",
+      "compose.mjs": "4de91e508c0333669ba33e66646e184b0561886ad3f4c4eced4a0a9e10d021bc",
+      "example-check.mjs": "aa40866776e9ba0a1dae55e53c112a336bd7bedf4d05899c32e04de23932ee95",
+      "example-repair.mjs": "9181b084ea6c5c91996ee86cde92c5fa72a031ea9017949bb924a41b46e705f8",
+      "failures.mjs": "94976502067724b373edc9530d3c036fed31a83bad85f82b7206fe0d4ce9bc5a",
+      "investigation.mjs": "5f8ac3abd4fea51f3073df4fed73291babf4748d34987a5a6983ba5e8a7fe418",
+      "local.mjs": "b01101e76869854544eb07bf3b732fa548f44cbaa75a5054c86a9278da030f2f",
+      "localization.mjs": "b5a5dbc0abcdca1f07be620cc2fbf3a0ee4b1581d7ff26ba3d3766300b4d4c2a",
+      "models.mjs": "e6b2c3f206e0db6c696360835cd684ca3d46d5f1eea2b4bdfa2b92ddb874aa3b",
+      "plugin.mjs": "c2da9c96d32379b9a5ea92c3d39ee08d70510a88dee5b3120bb74e58f7a431a5",
+      "policy.mjs": "bfc11cee8e43785a64595ff5f45dcb432fa66d8ee2d3d2e5c95e117ef36eb7ba",
+      "recovery.mjs": "50910bccb51628cd0966a7e03e62b27fae9021e7c5a03efda12e0d1ac9f8cb52",
+      "recursive.mjs": "c0b3089160235ec414ab1481b02ec9da600584555dfd47640b8e3c173a30771e",
+      "repair.mjs": "201921c5dcf4c9dbc121e173b65686b7708b6e9b2f4236f2827e58e7fd8d9f99",
+      "run.mjs": "02d79025d1a75eba1c4b219175bab58aaeaceedcc4c3fe464153445d43493ba6",
+      "runtime.mjs": "eebe0bfb646340787897c6cb656c13c2def590b0c11fd084ed28e3e4eaf40802",
+      "scaling.mjs": "9c34ddc69acd4feea1f6217a270c8bc94fb09bb6a7a22bff14d115a95a84ece3",
+      "semantic.mjs": "797ae4893fdebb1df4f67968885b6b9b1e3cf9a76186f2537da2dddbec165cce",
+      "verification.mjs": "4dee650829d8dd84048fdc750e79af1a98d2eab62908b757e9f14703bce49a73",
+      "web.mjs": "4f08f4f02e930c7882877da555bd884349e96d1d30684a638b883a1b6a0c356b",
+      "window.mjs": "277578e1d11fc0f491ee7f3d2660b7803c8a91d988f9b456bd1c987ffec244f6",
+      "workspace.mjs": "4b626029de23da7bc33048fd61ad55523f057b37b1f9ab6a331ffd965b67b1dd"
+    },
+    "inventory": false,
+    "limit": 12,
+    "timeout": 90000,
+    "temperature": 0,
+    "max_tokens": 768
+  },
+  "audit": {
+    "protocol": "0b996139d4f3922bc25b6c37deab66bab0576fe269ed004fe3d26352a65a8765",
+    "events": "2e2fc67718b6509b5470554eabfd3b8320dc0d9b4ab51c535dc07ea2fd2c057c"
+  },
+  "scorer": "27e5fb9a1d2350898ed235354bd076270552f3ce6642429122701863de24eb4e",
+  "validator": "2533ed1a1d67766ffe9dd89dc2fb3e862928e5d83eadcb8d93843d1491ffd13d",
+  "public": {
+    "lite": {
+      "revision": "40f164d5b8f1d249bf95a6df8b74b577fd8e519d",
+      "submission": "20241028_agentless-1.5_gpt4o",
+      "sha256": "b38533bcb21bd9f6a750712e71ce92e6502fe08b25db36d40c16b889d66204af",
+      "resolved": 96,
+      "matched": []
+    },
+    "verified": {
+      "revision": "40f164d5b8f1d249bf95a6df8b74b577fd8e519d",
+      "submission": "20241028_agentless-1.5_gpt4o",
+      "sha256": "d4348eed42bb970040e057b353ddc04e94b9e0c0a1b3685242c9e1647a8c82a2",
+      "resolved": 194,
+      "matched": [
+        "pallets__flask-5014"
+      ]
+    }
+  },
+  "summary": {
+    "dsh-native": {
+      "resolved": 0,
+      "finished": 2,
+      "inferences": 34,
+      "tokens": 94113,
+      "ms": 40866,
+      "exhausted": 2,
+      "timeout": 0,
+      "readReferenceFile": 0,
+      "proposedEdit": 1,
+      "patches": 0,
+      "grep": 0,
+      "read": 0,
+      "edit": 0
+    },
+    "dsh-rr": {
+      "resolved": 1,
+      "finished": 3,
+      "inferences": 21,
+      "tokens": 58639,
+      "ms": 25790,
+      "exhausted": 1,
+      "timeout": 0,
+      "readReferenceFile": 3,
+      "proposedEdit": 2,
+      "patches": 2,
+      "grep": 4,
+      "read": 4,
+      "edit": 2
+    },
+    "pi-native": {
+      "resolved": 0,
+      "finished": 4,
+      "inferences": 16,
+      "tokens": 31340,
+      "ms": 13758,
+      "exhausted": 0,
+      "timeout": 0,
+      "readReferenceFile": 0,
+      "proposedEdit": 4,
+      "patches": 0,
+      "grep": 0,
+      "read": 0,
+      "edit": 0
+    },
+    "pi-rr": {
+      "resolved": 0,
+      "finished": 3,
+      "inferences": 24,
+      "tokens": 43015,
+      "ms": 22187,
+      "exhausted": 0,
+      "timeout": 0,
+      "readReferenceFile": 3,
+      "proposedEdit": 0,
+      "patches": 0,
+      "grep": 4,
+      "read": 4,
+      "edit": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "pallets__flask-4045",
+      "baseline": {
+        "apply": true,
+        "exit": 1,
+        "failToPass": 0,
+        "passToPass": 50,
+        "collected": 179
+      },
+      "reference": {
+        "apply": true,
+        "exit": 0,
+        "failToPass": 2,
+        "passToPass": 50,
+        "collected": 179
+      },
+      "dsh-native": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 16588,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": false,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 50,
+          "collected": 179
+        },
+        "bytes": 0,
+        "requests": 7,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 7,
+        "ms": 7784,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "0fec6b6153540c6df592fb7ca2ec0f2c7910abc5783ae06ad3bdbc8e66269c50"
+      },
+      "dsh-rr": {
+        "attempts": [
+          "grep",
+          "read",
+          "read",
+          "edit",
+          "read"
+        ],
+        "completed": [
+          "grep",
+          "read",
+          "read",
+          "edit",
+          "read"
+        ],
+        "tokens": 1222,
+        "finished": true,
+        "readPaths": [
+          "src/flask/blueprints.py"
+        ],
+        "readReferenceFile": true,
+        "proposedEdit": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 50,
+          "collected": 179
+        },
+        "bytes": 520,
+        "requests": 6,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 2,
+        "ms": 2704,
+        "patch": "94c3c02d4923358f65427951e0702b8a014d4289f4b39e2f334d48de5478d0e1",
+        "transcript": "bbe7c938584581db497f722dc46373ac104cda904a5243d1b65f417f0a199a11"
+      },
+      "pi-native": {
+        "attempts": [
+          "read",
+          "edit",
+          "read",
+          "read",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 11521,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 50,
+          "collected": 179
+        },
+        "bytes": 0,
+        "requests": 6,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 6,
+        "ms": 4700,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "b878242056d3f6b12522357f9d3855afbca63e39ffde7fecae8f6adfb9b3f5a5"
+      },
+      "pi-rr": {
+        "attempts": [
+          "grep",
+          "read",
+          "read",
+          "read",
+          "read",
+          "grep"
+        ],
+        "completed": [
+          "grep",
+          "read",
+          "read",
+          "read",
+          "read",
+          "grep"
+        ],
+        "tokens": 5271,
+        "finished": true,
+        "readPaths": [
+          "src/flask/app.py",
+          "src/flask/blueprints.py",
+          "src/flask/wrappers.py"
+        ],
+        "readReferenceFile": true,
+        "proposedEdit": false,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 50,
+          "collected": 179
+        },
+        "bytes": 0,
+        "requests": 7,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 6,
+        "ms": 2622,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "ea7ad84b51cd464b70d795aae99734450f29aa80b7b6656d875b7b9ea4503f7f"
+      }
+    },
+    {
+      "id": "pallets__flask-4992",
+      "baseline": {
+        "apply": true,
+        "exit": 1,
+        "failToPass": 0,
+        "passToPass": 18,
+        "collected": 19
+      },
+      "reference": {
+        "apply": true,
+        "exit": 0,
+        "failToPass": 1,
+        "passToPass": 18,
+        "collected": 19
+      },
+      "dsh-native": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "edit",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 36312,
+        "finished": false,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 18,
+          "collected": 19
+        },
+        "bytes": 0,
+        "requests": 12,
+        "exhausted": true,
+        "status": 1,
+        "timeout": false,
+        "inferences": 12,
+        "ms": 14366,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "f7990b2f57861b973033d4c5536c178be1a3bf71c70a56e1c65edb3262f59069"
+      },
+      "dsh-rr": {
+        "attempts": [
+          "grep",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "grep",
+          "read",
+          "read"
+        ],
+        "completed": [
+          "grep",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "grep"
+        ],
+        "tokens": 49603,
+        "finished": false,
+        "readPaths": [
+          "src/flask/config.py",
+          "src/flask/json/__init__.py",
+          "src/flask/json/provider.py",
+          "src/flask/testing.py"
+        ],
+        "readReferenceFile": true,
+        "proposedEdit": false,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 18,
+          "collected": 19
+        },
+        "bytes": 0,
+        "requests": 12,
+        "exhausted": true,
+        "status": 1,
+        "timeout": false,
+        "inferences": 13,
+        "ms": 14510,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "3df89b9d18e9c3f80d49685faf32b481c01a3499bc87a06b3f367708b5bb31e8"
+      },
+      "pi-native": {
+        "attempts": [
+          "read",
+          "edit",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 7957,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 18,
+          "collected": 19
+        },
+        "bytes": 0,
+        "requests": 4,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 4,
+        "ms": 3465,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "b6b68ec33c88cc04a53d7b3dffe6a4950bf76dea819d31afd2c3f0c899991cfe"
+      },
+      "pi-rr": {
+        "attempts": [
+          "grep",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "grep"
+        ],
+        "completed": [
+          "grep",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "grep"
+        ],
+        "tokens": 29173,
+        "finished": false,
+        "readPaths": [
+          "src/flask/config.py",
+          "src/flask/json/__init__.py",
+          "src/flask/json/provider.py",
+          "src/flask/testing.py"
+        ],
+        "readReferenceFile": true,
+        "proposedEdit": false,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 18,
+          "collected": 19
+        },
+        "bytes": 0,
+        "requests": 11,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 12,
+        "ms": 14654,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "25d10c0d1a69ba06c6fd3ddd33ebe33c5f5f23cf45620b0f538658006e1f7719"
+      }
+    },
+    {
+      "id": "pallets__flask-5063",
+      "baseline": {
+        "apply": true,
+        "exit": 1,
+        "failToPass": 0,
+        "passToPass": 54,
+        "collected": 57
+      },
+      "reference": {
+        "apply": true,
+        "exit": 0,
+        "failToPass": 2,
+        "passToPass": 54,
+        "collected": 57
+      },
+      "dsh-native": {
+        "attempts": [
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 7105,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": false,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 54,
+          "collected": 57
+        },
+        "bytes": 0,
+        "requests": 3,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 3,
+        "ms": 5194,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "050a94c466ea1ca16f3dab6f541dcbbe37ff55dd583fbb0cc579de2551d088f6"
+      },
+      "dsh-rr": {
+        "attempts": [
+          "grep",
+          "read",
+          "read",
+          "read",
+          "read",
+          "grep"
+        ],
+        "completed": [
+          "grep",
+          "read",
+          "read",
+          "read",
+          "read",
+          "grep"
+        ],
+        "tokens": 7176,
+        "finished": true,
+        "readPaths": [
+          "src/flask/app.py",
+          "src/flask/blueprints.py"
+        ],
+        "readReferenceFile": false,
+        "proposedEdit": false,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 54,
+          "collected": 57
+        },
+        "bytes": 0,
+        "requests": 7,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 5,
+        "ms": 5959,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "198229a23a656f1ab871b79af7df4d0b03096c55dffa829b6cbb23bbbf57e94b"
+      },
+      "pi-native": {
+        "attempts": [
+          "read",
+          "read",
+          "edit",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 8510,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 54,
+          "collected": 57
+        },
+        "bytes": 0,
+        "requests": 4,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 4,
+        "ms": 3609,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "93f0f409c5e38085539a7f516c78b71355b74ee8d303be34670e51e8469456bf"
+      },
+      "pi-rr": {
+        "attempts": [
+          "grep",
+          "read",
+          "read",
+          "read",
+          "read",
+          "grep"
+        ],
+        "completed": [
+          "grep",
+          "read",
+          "read",
+          "read",
+          "read",
+          "grep"
+        ],
+        "tokens": 7789,
+        "finished": true,
+        "readPaths": [
+          "src/flask/app.py",
+          "src/flask/blueprints.py"
+        ],
+        "readReferenceFile": false,
+        "proposedEdit": false,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 54,
+          "collected": 57
+        },
+        "bytes": 0,
+        "requests": 7,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 5,
+        "ms": 3954,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "8aeb72c3d03ceb9aef2cad27b361a2304e90373d2f5bae096d9978dc5a70b8f6"
+      }
+    },
+    {
+      "id": "pallets__flask-5014",
+      "baseline": {
+        "apply": true,
+        "exit": 1,
+        "failToPass": 0,
+        "passToPass": 59,
+        "collected": 60
+      },
+      "reference": {
+        "apply": true,
+        "exit": 0,
+        "failToPass": 1,
+        "passToPass": 59,
+        "collected": 60
+      },
+      "dsh-native": {
+        "attempts": [
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read"
+        ],
+        "completed": [],
+        "tokens": 34108,
+        "finished": false,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": false,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 59,
+          "collected": 60
+        },
+        "bytes": 0,
+        "requests": 12,
+        "exhausted": true,
+        "status": 1,
+        "timeout": false,
+        "inferences": 12,
+        "ms": 13522,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "7266ffd1bf2cbf8edcb8af45043eec0d4eda813577ca84f2994b5e900197a7bf"
+      },
+      "dsh-rr": {
+        "attempts": [
+          "grep",
+          "read",
+          "read",
+          "edit",
+          "read"
+        ],
+        "completed": [
+          "grep",
+          "read",
+          "read",
+          "edit",
+          "read"
+        ],
+        "tokens": 638,
+        "finished": true,
+        "readPaths": [
+          "src/flask/blueprints.py"
+        ],
+        "readReferenceFile": true,
+        "proposedEdit": true,
+        "resolved": true,
+        "test": {
+          "apply": true,
+          "exit": 0,
+          "failToPass": 1,
+          "passToPass": 59,
+          "collected": 60
+        },
+        "bytes": 512,
+        "requests": 6,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 1,
+        "ms": 2617,
+        "patch": "eb88faf7936faf45c56172522f4c1d516d65723d4d8d4f43a372f7ab309472a5",
+        "transcript": "f83033f6d16c9a77d37c89629cfaa40e1ac0f22c82e370fedd62d8e7effedb99"
+      },
+      "pi-native": {
+        "attempts": [
+          "read",
+          "edit"
+        ],
+        "completed": [],
+        "tokens": 3352,
+        "finished": true,
+        "readPaths": [],
+        "readReferenceFile": false,
+        "proposedEdit": true,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 59,
+          "collected": 60
+        },
+        "bytes": 0,
+        "requests": 2,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 2,
+        "ms": 1984,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "cf7db8b96c7ee5ef454c1847bf5f88a45ed688fb3f6dcb818021e143b30985df"
+      },
+      "pi-rr": {
+        "attempts": [
+          "grep",
+          "read",
+          "read",
+          "grep"
+        ],
+        "completed": [
+          "grep",
+          "read",
+          "read",
+          "grep"
+        ],
+        "tokens": 782,
+        "finished": true,
+        "readPaths": [
+          "src/flask/blueprints.py"
+        ],
+        "readReferenceFile": true,
+        "proposedEdit": false,
+        "resolved": false,
+        "test": {
+          "apply": true,
+          "exit": 1,
+          "failToPass": 0,
+          "passToPass": 59,
+          "collected": 60
+        },
+        "bytes": 0,
+        "requests": 5,
+        "exhausted": false,
+        "status": 0,
+        "timeout": false,
+        "inferences": 1,
+        "ms": 957,
+        "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transcript": "8ff6b3c4ea8361b9583a3faa4198c03130e34322a95423f163192d7ad5bb3a28"
+      }
+    }
+  ]
+}

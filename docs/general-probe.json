@@ -1,0 +1,69 @@
+[
+  {
+    "model": "rereact-local",
+    "label": "one",
+    "passed": true,
+    "error": null,
+    "observed": [
+      "opal"
+    ],
+    "tokens": 467
+  },
+  {
+    "model": "rereact-local",
+    "label": "both",
+    "passed": true,
+    "error": null,
+    "observed": [
+      "cedar",
+      "opal"
+    ],
+    "tokens": 568
+  },
+  {
+    "model": "rereact-local",
+    "label": "plain",
+    "passed": false,
+    "tokens": 62,
+    "merges": 0
+  },
+  {
+    "model": "rereact-local",
+    "label": "analysis",
+    "passed": false,
+    "tokens": 80,
+    "merges": 0
+  },
+  {
+    "model": "rereact",
+    "label": "one",
+    "passed": false,
+    "error": null,
+    "observed": [],
+    "tokens": 335
+  },
+  {
+    "model": "rereact",
+    "label": "both",
+    "passed": false,
+    "error": null,
+    "observed": [
+      "cedar"
+    ],
+    "tokens": 735
+  },
+  {
+    "model": "rereact",
+    "label": "plain",
+    "passed": false,
+    "tokens": 256,
+    "merges": 0
+  },
+  {
+    "model": "rereact",
+    "label": "analysis",
+    "passed": true,
+    "tokens": 1134,
+    "merges": 1
+  }
+]

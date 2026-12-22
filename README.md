@@ -57,6 +57,10 @@ pip install -e ".[dev]"
 
 ## Coding with DeepSeek Harness
 
+See the [runtime capability review](docs/runtime-scope.zh.md) and the
+[paired DSH and Pi trials](docs/repair-benchmarks.zh.md) for the limits of
+the local model endpoint and the evidence from tool-free function repair.
+
 The [native CLI and Web release candidate](native/README.md) extends the
 official DSH coding loop. Use the standard chat or `--agent` to work
 directly in your project. The model can break a step into smaller actions,
@@ -462,6 +466,38 @@ buys *coverage*, not *aggregation*, and [§11](docs/findings.md) records the
 attempt and the failing cases.
 
 ## LongBench v2 accuracy and citation matches
+
+The [native runtime evaluation](docs/runtime-benchmarks.zh.md) covers the
+complete LongBench v2 Short split and two BFCL V4 non-live categories.
+It measures direct and recursive inference separately from the Python
+experiments below. Contiguous input coverage can be audited even when
+the generated notes miss key evidence.
+
+The [follow-up experiments](docs/recovery-benchmarks.zh.md) separate extra
+recursion from extra evidence. On 63 previously processed prompts, splitting
+unquoted leaves again changed the score from 16 to 14. The default runtime
+instead checks for unfinished plan steps, failed inspections and explicit
+unknowns before deciding whether a new observation would help.
+
+In a local read-only DSH diagnostic, Qwen3-0.6B returned the exact requested
+setting on 0/12 new tasks with stock DSH, 1/12 with focused inspection, and
+11/12 when the runtime also showed the observed assignment again at answer
+time. Both enhanced modes found the value on 11/12 tasks. These generated
+single-setting lookups measure evidence use and output format. They do not
+establish general coding gains or an advantage from deeper recursion.
+
+The [HumanEvalFix repair study](docs/repair-benchmarks.zh.md) runs the local
+model in fresh DSH workspaces. It checks final patches against withheld
+tests and separates tool selection, verification retries, failure evidence
+and an additional diagnostic call. The agent protocol differs from the
+single-generation benchmark. A separate docs-only run covers all 164
+JavaScript tasks. Qwen3-0.6B passed 12 on the first response and 29 with
+an experimental independent rewrite. Matched resampling passed 12.
+Checking examples from the documentation and generating further corrections
+raised the total to 40. Stock DSH with tools disabled passed 2. Applying
+the independent rewrite offline to those DSH responses passed 17. The
+report compares these results with OctoPack Table 14 and details the
+sampling and execution differences.
 
 [LongBench v2](https://arxiv.org/abs/2412.15204) uses four options and a
 reference letter for each question. We separated input preparation, inference

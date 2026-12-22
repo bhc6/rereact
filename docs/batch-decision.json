@@ -1,0 +1,335 @@
+{
+  "protocol": {
+    "runner": "00e98e0d2f0deccc2bb3e6208610660ccc2ed106caf779c776d30962517e6fb8",
+    "local": "08308c0b9d1d5198fb7b32bcc6b993d066760b0a696f4397ff3d2fa8f01efd71",
+    "recovery": "61e70bb39283a9739aee4db6dccdd2a47023b7100ca402386f72fde50c75df37",
+    "weights": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "temperature": 0,
+    "max_tokens": 96,
+    "repeats": 3
+  },
+  "summary": [
+    {
+      "model": "rereact-local",
+      "proposed": 1,
+      "delivered": 0,
+      "calls": 19,
+      "tokens": 7314
+    },
+    {
+      "model": "rereact",
+      "proposed": 18,
+      "delivered": 5,
+      "calls": 53,
+      "tokens": 16829
+    }
+  ],
+  "rows": [
+    {
+      "domain": "stock",
+      "reverse": false,
+      "input": "0209d4f1045edbc111e68071b2710443f5de1ff0f1482b14bc666b536cdb11b6",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 398,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 968,
+        "correct": true,
+        "delivered": false
+      }
+    },
+    {
+      "domain": "stock",
+      "reverse": true,
+      "input": "f779c920f7a1d00065436a3aaaf5993896d77aa7c931f69197f73359528efab2",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 432,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 982,
+        "correct": true,
+        "delivered": false
+      }
+    },
+    {
+      "domain": "status",
+      "reverse": false,
+      "input": "bc1e4a6a9c9fdd3146d7f4fd5f5a22552b246764a338a0b848312c8283e8596a",
+      "rereact-local": {
+        "calls": 2,
+        "tokens": 627,
+        "correct": true,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 2,
+        "tokens": 743,
+        "correct": true,
+        "delivered": true
+      }
+    },
+    {
+      "domain": "status",
+      "reverse": true,
+      "input": "3dddb04d180898342a7cd1802637c33ad436591088b039c80211b5f9c2bfcf70",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 393,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 952,
+        "correct": true,
+        "delivered": true
+      }
+    },
+    {
+      "domain": "archive",
+      "reverse": false,
+      "input": "09c048bd657c402a8987c4faa2b0990d1cdebcabc9739a6c9c7d25912f808878",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 377,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 900,
+        "correct": true,
+        "delivered": false
+      }
+    },
+    {
+      "domain": "archive",
+      "reverse": true,
+      "input": "45c8716ca71394f46002940c282f3b0945cb86d22d809a5d7c93755acd02ba9f",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 386,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 955,
+        "correct": true,
+        "delivered": false
+      }
+    },
+    {
+      "domain": "stock",
+      "reverse": false,
+      "input": "b2123661f60062595a5de50c7e88c4f325e7db6a8dfa33ba04c8ba09f457956a",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 398,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 971,
+        "correct": true,
+        "delivered": false
+      }
+    },
+    {
+      "domain": "stock",
+      "reverse": true,
+      "input": "2ecf0598679b89631e3b07521c597e5a22c54f5df7cde9ffcfbe3d0e56cdf288",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 421,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 957,
+        "correct": true,
+        "delivered": false
+      }
+    },
+    {
+      "domain": "status",
+      "reverse": false,
+      "input": "38c9e1b4c81303a0cd50d9a8ad2a8a03109100e93f13fed846eb66ef376b109b",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 409,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 1006,
+        "correct": true,
+        "delivered": false
+      }
+    },
+    {
+      "domain": "status",
+      "reverse": true,
+      "input": "65632e98b3ac36fafc4d69a1254b26ad220a11c2408353d377ee90292135ccbb",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 389,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 938,
+        "correct": true,
+        "delivered": true
+      }
+    },
+    {
+      "domain": "archive",
+      "reverse": false,
+      "input": "1d556ee965cb752ee7be6fcbe5d868f75fccb3d35badd69bd19812fbf4029cab",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 376,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 928,
+        "correct": true,
+        "delivered": false
+      }
+    },
+    {
+      "domain": "archive",
+      "reverse": true,
+      "input": "9f76814b804dbf2a79cb0b5eb0f6f1de9b26b6909ec174b6ccb30d2b2309ad7d",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 371,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 913,
+        "correct": true,
+        "delivered": false
+      }
+    },
+    {
+      "domain": "stock",
+      "reverse": false,
+      "input": "4247fd7628b5e45eb0544adff63a2c7d70f17c7c2d8dfe72fc351aee3010ceaf",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 403,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 952,
+        "correct": true,
+        "delivered": false
+      }
+    },
+    {
+      "domain": "stock",
+      "reverse": true,
+      "input": "5a25630941786fc72b0019ab44353b6364457275a21e61224bfab07fe639e446",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 383,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 939,
+        "correct": true,
+        "delivered": false
+      }
+    },
+    {
+      "domain": "status",
+      "reverse": false,
+      "input": "7928319807e4a7a9ac084bf52472ed366885a2c5f274f31b38c71804c5dd79e3",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 381,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 907,
+        "correct": true,
+        "delivered": true
+      }
+    },
+    {
+      "domain": "status",
+      "reverse": true,
+      "input": "a408081a9156ec40a64e70f6f27930a9d3b9b19bbc85a974dee3d2c8354f9c3e",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 388,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 930,
+        "correct": true,
+        "delivered": true
+      }
+    },
+    {
+      "domain": "archive",
+      "reverse": false,
+      "input": "2d771539b53cb64ee5dbbedf477c631a4c6cf45289591f98ea6b588d9453a0e8",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 384,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 933,
+        "correct": true,
+        "delivered": false
+      }
+    },
+    {
+      "domain": "archive",
+      "reverse": true,
+      "input": "fff7c97da568187a9551b093b9cfa81a4e6dbc32d49b1319c660cb90074b78a5",
+      "rereact-local": {
+        "calls": 1,
+        "tokens": 398,
+        "correct": false,
+        "delivered": false
+      },
+      "rereact": {
+        "calls": 3,
+        "tokens": 955,
+        "correct": true,
+        "delivered": false
+      }
+    }
+  ]
+}
