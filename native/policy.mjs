@@ -19,6 +19,20 @@ export function localPath(root, path) {
   return key.split(sep).join('/')
 }
 
+// Files a model should not be shown even when they sit inside the workspace.
+// Matches the blocklist rereact/dsh/host.mjs applies on the Python side, so
+// the two editors refuse the same things.
+//
+// Applied where a MODEL asks to read, not inside localPath: workspace.mjs
+// also calls localPath on every tracked file to build the review copy, and a
+// repository that tracks a development certificate must still be copyable.
+const credential = /^(?:\.ssh|\.aws|\.gnupg|\.npmrc|\.pypirc|\.netrc|secrets\.json|credentials(?:\.json)?|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|.*\.(?:key|pem|pfx|p12|keystore|jks))$/i
+
+export function modelReadable(key) {
+  if (key.split('/').some(part => credential.test(part))) throw Error('Credential files are not shown to the model')
+  return key
+}
+
 export function version(root, path) {
   const file = resolve(root, localPath(root, path))
   const stat = lstatSync(file)

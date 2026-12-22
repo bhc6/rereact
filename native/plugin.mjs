@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { Budget, checked, claim, localPath, route, save, version } from './policy.mjs'
+import { Budget, checked, claim, localPath, modelReadable, route, save, version } from './policy.mjs'
 
 export const name = 'rereact'
 export const inject = ['agents', 'tools', 'agentTeams', 'subagents', 'llm']
@@ -92,19 +92,50 @@ export function apply(ctx, config = {}) {
       && args.command === config.check && args.timeoutMs === 60000 && Object.keys(args).length === 3) return
     if (!allowed.includes(name) && name !== 'edit') return 'Only approved ReReAct tools are available'
     if (name.startsWith('rereact_')) return
+    let key
     try {
-      const key = localPath(root, name === 'edit' || name === 'read' ? args.file_path : args.path ?? '.')
-      if (name === 'edit') {
-        if (owner !== agent || !editable.has(key)) return 'This file is not approved for editing'
-        if (busy()) return 'Wait for outstanding operations and evidence before editing'
-        if (observed.get(key) !== version(root, key)) return 'Read the current file before editing'
-      }
+      key = localPath(root, name === 'edit' || name === 'read' ? args.file_path : args.path ?? '.')
     } catch {
       return 'Only existing local workspace paths are available'
+    }
+    try {
+      modelReadable(key)
+    } catch {
+      return 'Credential files are not shown to the model'
+    }
+    if (name === 'edit') {
+      if (owner !== agent || !editable.has(key)) return 'This file is not approved for editing'
+      if (busy()) return 'Wait for outstanding operations and evidence before editing'
+      try {
+        if (observed.get(key) !== version(root, key)) return 'Read the current file before editing'
+      } catch {
+        return 'Only existing local workspace files are available'
+      }
     }
   })
 
   ctx.on('tools/execute', async (exec, next) => {
+    if (exec.name === 'grep' || exec.name === 'glob') {
+      const result = await next()
+      if (result.isError) return result
+      const field = exec.name === 'grep' ? 'matches' : 'paths'
+      const entries = result.value[field]
+      const readable = new Map()
+      const filtered = entries.filter(entry => {
+        const path = field === 'matches' ? entry.path : entry
+        if (!readable.has(path)) {
+          try {
+            modelReadable(localPath(root, path))
+            readable.set(path, true)
+          } catch {
+            readable.set(path, false)
+          }
+        }
+        return readable.get(path)
+      })
+      if (filtered.length === entries.length) return result
+      return { isError: false, value: { ...result.value, [field]: filtered } }
+    }
     if (exec.name === 'read') {
       const path = localPath(root, exec.arguments.file_path)
       const before = version(root, path)
