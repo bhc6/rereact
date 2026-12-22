@@ -262,7 +262,7 @@ test('run the same discovered module test before editing and after a change, and
 })
 
 test('a change outside the host read invalidates the repository verification', () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'rr-source-')))
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'rr-source-')))
   try {
     assert.equal(new Verification(root, goal, true).note(), undefined)
     const watch = new Verification(root, goal, true, true)
