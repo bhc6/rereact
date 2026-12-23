@@ -14,8 +14,11 @@ export function localPath(root, path) {
   if (typeof path !== 'string' || path.includes('\0')) throw Error('Invalid path')
   const target = resolve(root, path)
   const key = relative(root, target)
+  const real = realpathSync.native(target)
+  if (process.env.DEBUG_CHECKS && relative(target, real) !== '')
+    console.error('localPath escape', { root, path, target, real, key, delta: relative(target, real) })
   if (isAbsolute(key) || key.split(sep).some(part => /^(?:\.\.|\.git|\.env(?:\..*)?)$/i.test(part) || part.includes(':'))
-    || relative(target, realpathSync.native(target)) !== '') throw Error('Path outside the permitted workspace or linked')
+    || relative(target, real) !== '') throw Error('Path outside the permitted workspace or linked')
   return key.split(sep).join('/')
 }
 
