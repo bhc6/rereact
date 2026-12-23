@@ -9,11 +9,13 @@ from swe_holdout import ROOT, checkout, digest
 ARMS = [host + "-" + mode for host in ("dsh", "pi") for mode in ("native", "single", "rr")]
 
 
-def prepare(out):
+def prepare(out, previous_runs=()):
     policy = strategy()
     previous = json.loads((ROOT / "swe-generalize/public.json").read_bytes())
     policy.update(repos=["psf/requests", "sympy/sympy"], count=1, arms=ARMS,
                   host=digest(Path("examples/repo_trials.mjs")), sampler=digest(Path(__file__)))
+    for directory in previous_runs:
+        previous.extend(json.loads((directory / "public.json").read_bytes()))
     policy["exclude"] = sorted(set(policy["exclude"]).union(task["instance_id"] for task in previous))
     out.mkdir(exist_ok=True)
     policy_file = out / "strategy.json"
@@ -41,4 +43,4 @@ def prepare(out):
 
 
 if __name__ == "__main__":
-    prepare(Path(sys.argv[1]))
+    prepare(Path(sys.argv[1]), [Path(argument) for argument in sys.argv[2:]])

@@ -7,6 +7,7 @@ import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, parseEnv } from 'node:util'
 import { digest, integer, save } from './policy.mjs'
+import { learnPolicy } from './continuation.mjs'
 import { agentProfile, dsh, execute, profile, settings, setup, stop } from './run.mjs'
 import { agentModels, modelKeys, planModels } from './models.mjs'
 import { transfer } from './workspace.mjs'
@@ -19,10 +20,16 @@ const help = [
   '  --strategy                auto focuses on demand, atomic takes one action per step, native uses stock DSH',
   '  --compare-port N          also start stock DSH on a separate Web port with the same backing model',
   '  --gguf FILE --runtime DIR  local GPU model and trusted node-llama-cpp installation for Web or --agent',
-  '  --serve [--port N]        serve a GGUF on loopback with REREACT_SERVE_KEY for external clients',
+  '  --serve [--port N]        serve the general runtime on loopback with REREACT_SERVE_KEY',
+  '  --upstream-bytes N        optional byte budget for upstream requests before recursive reduction',
   '  --guided                  experimental small-file assistance for a local model in auto or atomic mode',
   '  --repository-repair       experimental Python repository repair for local rereact with pytest',
   '  --zero-domain             local rereact with model-directed reasoning and host tools only',
+  '  --no-recursion            disable decision splits and recovery branches in zero-domain mode',
+  '  --check-search MODE      opt into verified edit search (source, independent, dialogue, mentor, adaptive, contract, function, behavior or recursive)',
+  '  --check-rounds N         bounded number of verified edit-search rounds (default 4)',
+  '  --experience FILE         trusted offline recovery outcomes for zero-domain mode',
+  '  --upstream MODEL          serve rereact over REREACT_BASE_URL and REREACT_API_KEY',
   '  --resume SESSION --json   continue a DSH session or stream DSH events with --agent',
   '  --env FILE                load trusted provider settings for the DSH model picker',
   '  --model ID                rereact selects the automatic runtime over the configured default model',
@@ -122,6 +129,9 @@ async function main() {
     guided: { type: 'boolean' }, serve: { type: 'boolean' }, 'select-evidence': { type: 'boolean' },
     'repository-repair': { type: 'boolean' },
     'zero-domain': { type: 'boolean' },
+    'no-recursion': { type: 'boolean' }, experience: string,
+    'check-search': string, 'check-rounds': string,
+    upstream: string, 'upstream-bytes': string,
     web: { type: 'boolean' }, port: string, 'compare-port': string, 'no-open': { type: 'boolean' },
     'print-patch': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
   } })
@@ -143,9 +153,26 @@ async function main() {
   const editable = values.edit ?? []
   const writing = editable.length > 0
   const task = positionals.join(' ').trim()
+  if (values['upstream-bytes'] !== undefined) {
+    if (!values.upstream) throw Error(help)
+    values['upstream-bytes'] = integer(values['upstream-bytes'], 0, 4194304)
+    if (values['upstream-bytes'] < 8192) throw Error(help)
+  }
+  if (values['check-search'] !== undefined) {
+    const modes = new Set(['source', 'independent', 'dialogue', 'mentor', 'adaptive', 'contract', 'function', 'behavior', 'recursive'])
+    if (!modes.has(values['check-search'])) throw Error(help)
+    values['check-rounds'] = integer(values['check-rounds'] ?? '4', 1, 8)
+  } else if (values['check-rounds'] !== undefined) throw Error(help)
+  if (values.upstream !== undefined) {
+    if (!values.upstream.trim() || !values.serve || values.gguf || values.runtime || values['select-evidence'])
+      throw Error(help)
+    values['zero-domain'] = true
+  }
   if (values.serve) {
-    if (positionals.length || !values.gguf || Object.keys(values).some(key =>
-      !['serve', 'port', 'gguf', 'runtime', 'select-evidence'].includes(key))) throw Error(help)
+    if (!values['select-evidence']) values['zero-domain'] = true
+    if (positionals.length || !(values.gguf || values.upstream) || Object.keys(values).some(key =>
+      !['serve', 'port', 'gguf', 'runtime', 'select-evidence', 'zero-domain', 'no-recursion', 'experience',
+        'upstream', 'upstream-bytes', 'check-search', 'check-rounds'].includes(key))) throw Error(help)
     if (!/^[!-~]{16,}$/.test(process.env.REREACT_SERVE_KEY ?? ''))
       throw Error('Set a private REREACT_SERVE_KEY of at least 16 characters')
     values.port = integer(values.port, 18850, 65535)
@@ -167,7 +194,13 @@ async function main() {
   } else if (!values.serve && (!task || writing !== Boolean(values.check?.trim()) || (writing && values.resume))) throw Error(help)
   if (values.resume && !/^session-[a-f0-9-]{36}$/.test(values.resume)) throw Error('Invalid session ID')
   if (values.guided && (!values.gguf || values.strategy === 'native')) throw Error(help)
-  if (values['zero-domain'] && (!values.gguf || values.guided || values['repository-repair'] ||
+  if ((values['no-recursion'] || values.experience) && !values['zero-domain'] ||
+      values['no-recursion'] && values.experience) throw Error(help)
+  if (values['check-search'] !== undefined && values['no-recursion']) throw Error(
+    '--check-search cannot be combined with --no-recursion')
+  if (values['check-search'] !== undefined && !values['zero-domain'] && !values.upstream) throw Error(
+    '--check-search requires --zero-domain or --upstream')
+  if (values['zero-domain'] && (!(values.gguf || values.upstream) || values.guided || values['repository-repair'] ||
       values['select-evidence'] || (values.strategy ?? 'auto') !== 'auto')) throw Error(help)
   if (values['repository-repair'] && (!values.gguf || values.guided || values.serve ||
       (values.strategy ?? 'auto') !== 'auto' || values['permission-mode'] === 'read-only' ||
@@ -199,17 +232,23 @@ async function main() {
   const cancel = () => control.abort()
   process.once('SIGINT', cancel)
   process.once('SIGTERM', cancel)
-  if (values.gguf) {
+  if (values.gguf || values.upstream) {
     const { localChat, localServer } = await import('./local.mjs')
-    const engine = await localChat(realpathSync.native(values.runtime), realpathSync.native(values.gguf),
-      { ground: Boolean(values.guided), selectEvidence: values['select-evidence'],
-        zeroDomain: Boolean(values['zero-domain']),
-        readOnly: values['permission-mode'] === 'read-only' })
+    const common = { recursion: !values['no-recursion'],
+      policy: values.experience ? learnPolicy(JSON.parse(readFileSync(values.experience, 'utf8'))) : undefined,
+      ...(values['check-search'] && { checkSearch: { mode: values['check-search'], rounds: values['check-rounds'] } }) }
+    const engine = values.upstream
+      ? (await import('./upstream.mjs')).upstreamChat(env, values.upstream,
+        { ...common, window: values['upstream-bytes'] })
+      : await localChat(realpathSync.native(values.runtime), realpathSync.native(values.gguf),
+        { ...common, ground: Boolean(values.guided), selectEvidence: values['select-evidence'],
+          zeroDomain: Boolean(values['zero-domain']), readOnly: values['permission-mode'] === 'read-only' })
     let server
     try {
       if (values.serve) {
         server = await localServer(engine, { key: env.REREACT_SERVE_KEY, port: values.port })
-        console.log('ReReAct listening at', server.env.REREACT_BASE_URL, 'with rereact, rereact-local and rereact-sections')
+        console.log('ReReAct listening at', server.env.REREACT_BASE_URL, 'with',
+          engine.models?.join(', ') ?? 'rereact, rereact-local and rereact-sections')
         if (!control.signal.aborted)
           await new Promise(resolve => control.signal.addEventListener('abort', resolve, { once: true }))
         return

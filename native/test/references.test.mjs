@@ -20,6 +20,29 @@ const choose = reference => ({ calls: [{ functionName: 'rereact_select_reference
 const infer = (input, callback, record) => generalStep(input, callback, new AbortController().signal, record)
 const keys = step => step.tools[0].function.parameters.properties.reference.enum
 
+test('a requested read precedes a blind edit without adding permission fields or overriding restrictions', async () => {
+  for (const field of ['file_path', 'path']) {
+    const input = request(field)
+    input.tools.push(tool('edit', { [field]: string }, [field]))
+    const path = 'lib/rules.ts'
+    const original = { calls: [{ functionName: 'edit', params: { [field]: path, extra: 'discard' } }] }
+    const run = async content => {
+      input.messages[0].content = content
+      return infer(input, async () => original)
+    }
+    const goal = 'Fix the behavior. Read lib/rules.ts. Edit the implementation.'
+    assert.deepEqual((await run(goal)).calls, [{ functionName: 'read', params: { [field]: path } }])
+    for (const other of ['Do not read lib/rules.ts.', 'Read elsewhere.ts.', 'Read lib/rules.ts lines 8-10.',
+      'Read lib/rules.ts. Read app.ts.', 'Example: Read lib/rules.ts.', 'Read ../lib/rules.ts.',
+      'Read lib/rules.ts. Ask first.', 'Skip tools. Read lib/rules.ts.']) assert.equal(await run(other), original)
+    input.tools[1].annotations = { readOnlyHint: false }
+    assert.equal(await run(goal), original)
+    delete input.tools[1].annotations
+    input.tools[1].function.parameters.required.push('offset')
+    assert.equal(await run(goal), original)
+  }
+})
+
 test('the original request supplies discovery choices and a miss retires its term', async () => {
   const input = request('file_path')
   const result = await infer(input, async step => {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { localChat, localServer } from '../native/local.mjs'
 import { digest } from '../native/policy.mjs'
@@ -53,7 +53,15 @@ async function run() {
   const input = readFileSync(blind, 'utf8')
   if (digest(input) !== 'd22c259c2c621f74021692df02df4d3bd0dd622dd43b1f7373ac40bfe5e4485a' || digest(readFileSync(weights)) !==
     '9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031') throw Error('Blind data or model changed')
-  const engine = await localChat(source, weights)
+  const mode = process.argv[6]
+  const options = mode ? { zeroDomain: true, recursion: mode === '--zero-domain' } : {}
+  const freeze = () => JSON.stringify({ options, blind: digest(input), weights: digest(readFileSync(weights)),
+    script: digest(readFileSync(new URL(import.meta.url))),
+    sources: Object.fromEntries(readdirSync('native').filter(file => file.endsWith('.mjs')).sort()
+      .map(file => [file, digest(readFileSync(join('native', file)))])) })
+  const startProtocol = freeze()
+  writeFileSync(path('protocol.json'), startProtocol, { flag: 'wx' })
+  const engine = await localChat(source, weights, options)
   const token = randomUUID()
   let server
   try {
@@ -71,7 +79,8 @@ async function run() {
         if (response.ok && (result.model !== model || result.rereact_trace)) throw Error('Unexpected model or recursion')
         const choice = result.choices?.[0]
         appendFileSync(filename, encode([{ id, model, request: digest(body), ms: Math.round(performance.now() - start),
-          usage: result.usage, status: choice?.finish_reason ?? result.error?.message ?? 'error',
+          usage: result.usage, reasoning: result.rereact_reasoning?.kind,
+          status: choice?.finish_reason ?? result.error?.message ?? 'error',
           content: choice?.message.content, calls: choice?.message.tool_calls?.map(call => call.function) ?? [] }]),
         { flush: true })
       }
@@ -81,6 +90,9 @@ async function run() {
     await server?.close()
     await engine.close()
   }
+  if (startProtocol !== freeze() || input !== readFileSync(blind, 'utf8')) throw Error('Trial changed')
+  writeFileSync(path('seal.json'), JSON.stringify({ events: digest(readFileSync(filename)),
+    protocol: digest(startProtocol) }), { flag: 'wx' })
 }
 
 if (stage === 'prepare') {
@@ -88,5 +100,6 @@ if (stage === 'prepare') {
   mkdirSync(directory)
   writeFileSync(blind, data)
   console.log(digest(data))
-} else if (stage === 'run' && weights && process.argv.length === 6) await run()
+} else if (stage === 'run' && weights && (process.argv.length === 6 ||
+    process.argv.length === 7 && ['--zero-domain', '--no-recursion'].includes(process.argv[6]))) await run()
 else throw Error('Expected prepare or run')

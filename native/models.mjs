@@ -15,7 +15,7 @@ export const modelKeys = [
   ...routes.flatMap(([, , key, , model]) => [key, model]),
 ]
 
-function endpointUrl(endpoint) {
+export function endpointUrl(endpoint) {
   if (URL.canParse(endpoint)) {
     const url = new URL(endpoint)
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)

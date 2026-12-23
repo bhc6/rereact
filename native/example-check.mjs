@@ -1,6 +1,16 @@
 import { documentedCalls, refineExamples } from './example-repair.mjs'
 
-export async function observeExamples(name, code, examples, signal) {
+function errorCategory(vm, classify, error) {
+  if (!classify) return 'evaluation-error'
+  const answer = vm.callFunction(classify, vm.undefined, error)
+  if (answer.error) {
+    answer.error.dispose()
+    return 'evaluation-error'
+  }
+  try { return vm.getString(answer.value) } finally { answer.value.dispose() }
+}
+
+export async function observeExamples(name, code, examples, signal, onIssue) {
   if (!/^[a-zA-Z_$][\w$]*$/.test(name) || !examples.length || examples.length > 16 || code.length > 9000) return
   signal.throwIfAborted()
   const { getQuickJS } = await import('quickjs-emscripten')
@@ -9,25 +19,43 @@ export async function observeExamples(name, code, examples, signal) {
   const results = []
   for (const { args, value } of examples) {
     signal.throwIfAborted()
-    if (performance.now() >= expires) return
+    if (performance.now() >= expires) { onIssue?.('deadline'); return }
     const vm = engine.newContext()
     try {
       vm.runtime.setMemoryLimit(8 * 1024 * 1024)
       vm.runtime.setMaxStackSize(256 * 1024)
       vm.runtime.setInterruptHandler(() => signal.aborted || performance.now() >= expires)
       const input = JSON.stringify(JSON.stringify(args))
-      const result = vm.evalCode(code + '\n;JSON.stringify(' + name + '(...JSON.parse(' + input + ')))')
+      const classifier = onIssue && vm.evalCode(
+        '((proto, syntax, reference, type) => error => {' +
+        'const kind = proto(error); return kind === syntax ? "SyntaxError" : kind === reference ? "ReferenceError" : ' +
+        'kind === type ? "TypeError" : "evaluation-error"' +
+        '})(Object.getPrototypeOf, SyntaxError.prototype, ReferenceError.prototype, TypeError.prototype)')
+      if (classifier?.error) {
+        classifier.error.dispose()
+        return
+      }
+      let result, category
+      try {
+        result = vm.evalCode(code + '\n;JSON.stringify(' + name + '(...JSON.parse(' + input + ')))')
+        if (result.error) {
+          try {
+            if (performance.now() < expires) category = errorCategory(vm, classifier?.value, result.error)
+          } finally { result.error.dispose() }
+        }
+      } finally { classifier?.value?.dispose() }
       if (result.error) {
-        result.error.dispose()
+        signal.throwIfAborted()
+        onIssue?.(performance.now() >= expires || !category ? 'deadline' : category)
         return
       }
       try {
-        if (vm.typeof(result.value) !== 'string') return
+        if (vm.typeof(result.value) !== 'string') { onIssue?.('non-json'); return }
         const serialized = vm.getString(result.value)
-        if (serialized.length > 4096) return
+        if (serialized.length > 4096) { onIssue?.('output-limit'); return }
         const actual = JSON.parse(serialized)
         results.push({ passed: serialized === JSON.stringify(value), actual })
-      } catch { return } finally { result.value.dispose() }
+      } catch { onIssue?.('serialization'); return } finally { result.value.dispose() }
     } finally {
       vm.dispose()
     }

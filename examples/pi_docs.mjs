@@ -12,16 +12,17 @@ import { firstPrompt, inputHash } from './fix_docs_native.mjs'
 async function run(input, out, runtime, weights, pi, arm, limit = '164') {
   assert.equal(hash(input), inputHash)
   assert.equal(hash(weights), weightHash)
-  assert(['native', 'rereact'].includes(arm))
+  assert(['native', 'rereact', 'general', 'single'].includes(arm))
   const model = arm === 'native' ? 'rereact-local' : 'rereact'
   const cli = resolve(pi, 'node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js')
-  const protocol = { model, input: inputHash, sampling, weights: weightHash, node: process.version, pi: hash(cli),
+  const protocol = { model, arm, input: inputHash, sampling, weights: weightHash, node: process.version, pi: hash(cli),
     runner: hash(new URL(import.meta.url)), lock: hash(join(pi, 'package-lock.json')), count: Number(limit) }
   mkdirSync(out)
   const file = name => join(out, name)
   save(file('protocol.json'), protocol)
   let active, server
-  const engine = await localChat(runtime, weights, { onInference() { active.calls++ } })
+  const engine = await localChat(runtime, weights, { zeroDomain: ['general', 'single'].includes(arm),
+    recursion: arm !== 'single', onInference() { active.calls++ } })
   try {
     server = await localServer({ respond(request, response, signal, settings) {
       assert.equal(request.model, model)

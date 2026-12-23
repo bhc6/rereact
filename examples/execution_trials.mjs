@@ -36,9 +36,14 @@ const string = { type: 'string' }
 const tools = [{ type: 'function', function: { name: 'edit', description: 'Replace one exact substring in the file.',
   parameters: { type: 'object', additionalProperties: false, required: ['file_path', 'old_string', 'new_string'],
     properties: { file_path: string, old_string: string, new_string: string } } } }]
-const arms = ['rereact-local', 'rereact']
+const ablate = process.argv[5] === '--ablate'
+const arms = ablate ? ['rereact-local', 'single', 'rereact'] : ['rereact-local', 'rereact']
 const rows = []
-const engine = await localChat(runtime, weights, { zeroDomain: true })
+const options = { zeroDomain: true }
+let reviews
+const engine = await localChat(runtime, weights, { zeroDomain: true,
+  get recursion() { return options.recursion },
+  onReasoning(event) { reviews.push(event) } })
 try {
   for (const [index, task] of tasks.entries()) {
     const read = { file_path: 'unit.py', offset: 1, limit: 100 }
@@ -49,7 +54,10 @@ try {
         task.source.split('\n').map((line, number) => (number + 1) + ': ' + line).join('\n') +
         '\n\n(End of file - total 2 lines)\n</content>' }]
     const row = { ...task }
-    for (const model of index % 2 ? [...arms].reverse() : arms) {
+    for (const arm of index % 2 ? [...arms].reverse() : arms) {
+      const model = arm === 'single' ? 'rereact' : arm
+      options.recursion = arm !== 'single'
+      reviews = []
       let response
       const start = performance.now()
       await engine.respond({ model, messages, tools, temperature: 0, max_tokens: 512, rereact_trace: true },
@@ -66,7 +74,7 @@ try {
             task.source.indexOf(before) === task.source.lastIndexOf(before))
           result.candidate = task.source.replace(before, () => after)
       }
-      row[model] = result
+      row[arm] = { ...result, reviews }
     }
     rows.push(row)
   }
@@ -82,4 +90,4 @@ for (const [index, row] of rows.entries()) {
   }
   console.log(row.name, ...arms.map(model => row[model].passed), row.rereact.trace?.attempts?.map(item => item.execution ?? item.reason))
 }
-writeFileSync(output, JSON.stringify({ protocol, seal, rows }, null, 2) + '\n', { flag: 'wx' })
+writeFileSync(output, JSON.stringify({ protocol, arms, seal, rows }, null, 2) + '\n', { flag: 'wx' })

@@ -2,6 +2,8 @@
 
 **A capability-bounded recursive agent harness for small language models.**
 
+[Public benchmark ablations and limitations](docs/public-ablation.zh.md) · [Machine-readable results](docs/public-ablation.json)
+
 Most agent frameworks assume the model is the capable part and the harness is
 plumbing. ReReAct assumes the opposite: the model is a 2B-parameter component
 that is reliable on narrow operations and unreliable on anything wider, and the
@@ -466,6 +468,16 @@ buys *coverage*, not *aggregation*, and [§11](docs/findings.md) records the
 attempt and the failing cases.
 
 ## LongBench v2 accuracy and citation matches
+
+The [runtime roadmap evaluation](docs/road-report.zh.md) covers nested
+host handoffs, offline budget selection and paired DSH and Pi runs.
+The Pi general runtime passed 13 of 164 JavaScript repair tasks versus
+9 for stock Pi. The paired difference remains inconclusive.
+
+The [continuation study](docs/continuation-benchmarks.zh.md) compares
+native DSH and Pi with decision recursion enabled and disabled. On four
+Flask development tasks, the runtime found relevant files more often,
+but none of the six groups delivered a passing patch.
 
 The [native runtime evaluation](docs/runtime-benchmarks.zh.md) covers the
 complete LongBench v2 Short split and two BFCL V4 non-live categories.

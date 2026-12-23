@@ -74,7 +74,8 @@ def score(out, target):
                         **{field: event[field] for field in ("reviews", "inferences", "patch", "transcript",
                                                             "status", "timeout", "ms")},
                         "test": result, "requests": len(event["requests"]), "bytes": len(diff),
-                        "resolved": bool(valid and diff and passed(result) and not event["timeout"] and event["status"] == 0)}
+                        "resolved": bool(valid and diff and passed(result) and not event["timeout"]
+                                         and not event.get("exhausted") and event["status"] == 0)}
         rows.append(row)
         print(key, valid, row["publicResolved"], [row[arm]["resolved"] for arm in ARMS], flush=True)
     with target.open("x", encoding="utf8") as report:

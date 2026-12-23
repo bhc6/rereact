@@ -9,11 +9,14 @@ import { generateSections } from './compose.mjs'
 import { digest } from './policy.mjs'
 import { currentTask, policyMessages, project } from './scaling.mjs'
 import { recursiveView } from './recursive.mjs'
+import { Continuations } from './continuation.mjs'
 import { recoveryPlan, recoveryRequest, recoverLocal, resumeGoal, sourcePlan } from './recovery.mjs'
 import { refineCompletion, repairStep } from './repair.mjs'
 import { repositoryStep } from './localization.mjs'
 import { investigate } from './investigation.mjs'
 import { generalStep } from './general.mjs'
+import { spanRequest } from './edit-review.mjs'
+import { proposalBudget } from './revision.mjs'
 
 const hostContextOnly = { size: () => { throw Error('Local context window exceeded') } }
 
@@ -52,7 +55,13 @@ export function localHistory(messages) {
   return history
 }
 
-export async function generateLocal(chat, request, signal) {
+export async function generateLocal(chat, request, signal, { thoughtTokens = 0, outputLimit = 768 } = {}) {
+  if (!Number.isSafeInteger(outputLimit) || outputLimit < 1 || outputLimit > 32768 ||
+      !Number.isSafeInteger(thoughtTokens) || thoughtTokens < 0 || thoughtTokens > outputLimit)
+    throw Error('Invalid local generation limits')
+  const maxTokens = Math.min(outputLimit, request.max_completion_tokens ?? request.max_tokens ?? 768)
+  const proposal = request[proposalBudget]
+  let thoughtUsed = 0
   const tools = request.tool_choice === 'none' ? [] : request.tools ?? []
   const functions = Object.fromEntries(tools.map(({ function: fn }) => [fn.name, {
     description: fn.description, params: fn.parameters,
@@ -61,14 +70,17 @@ export async function generateLocal(chat, request, signal) {
     functions: tools.length ? functions : undefined, signal, temperature: request.temperature ?? 0,
     ...(request.top_p !== undefined && { topP: request.top_p }),
     ...(request.seed !== undefined && { seed: request.seed }),
-    maxTokens: Math.min(768, request.max_completion_tokens ?? request.max_tokens ?? 768),
-    budgets: { thoughtTokens: 0 },
+    maxTokens, budgets: { thoughtTokens: Math.min(proposal ?? thoughtTokens, maxTokens - 1) },
+    ...(proposal !== undefined && { onResponseChunk(chunk) {
+      if (chunk.segmentType === 'thought') thoughtUsed += chunk.tokens.length
+    } }),
     contextShift: hostContextOnly,
   })
   const calls = answer.functionCalls ?? []
   if (calls.some(call => !Object.hasOwn(functions, call.functionName))) throw Error('Tool unavailable')
-  if (answer.metadata.stopReason === 'maxTokens') return { content: answer.response, truncated: true }
-  return { content: answer.response, calls }
+  const usage = proposal !== undefined ? { thoughtUsed } : {}
+  if (answer.metadata.stopReason === 'maxTokens') return { content: answer.response, truncated: true, ...usage }
+  return { content: answer.response, calls, ...usage }
 }
 
 function focusTool(tool, keys, fields = {}) {
@@ -79,13 +91,13 @@ function focusTool(tool, keys, fields = {}) {
     properties: { ...properties, ...fields } } } }
 }
 
-export async function automatic(request, infer, signal, count, { selectEvidence, window, onTrace, onDelivery, reviewMode, recovery, refocus = true, repair, onCandidate, semanticChecks, investigateSource = repair !== 'off', zeroDomain = false, onReasoning, verifyEdit } = {}) {
+export async function automatic(request, infer, signal, count, { selectEvidence, window, onTrace, onDelivery, reviewMode, recovery, refocus = true, repair, onCandidate, semanticChecks, investigateSource = repair !== 'off', zeroDomain = false, onReasoning, verifyEdit, continuations, recursion, policy, lineRecovery, spanRecovery, checkSearch, sourceRoot, blockRecovery } = {}) {
   const { messages, tools } = request
   if (summaryRequest(messages)) return infer(request, signal)
   const task = currentTask(messages)
   if (!task) return infer(request, signal)
   if (zeroDomain) {
-    const general = input => generalStep(input, infer, signal, onReasoning, verifyEdit)
+    const general = input => generalStep(input, infer, signal, onReasoning, verifyEdit, { continuations, recursion, policy, lineRecovery, spanRecovery, checkSearch, sourceRoot, blockRecovery })
     try {
       return await general(request)
     } catch (error) {
@@ -93,7 +105,8 @@ export async function automatic(request, infer, signal, count, { selectEvidence,
       if (!window || error.message !== 'Local context window exceeded') throw error
       const policies = policyMessages(messages)
       const expanded = await recursiveView(messages, {
-        count, window, signal, reserve: 1024 + policies.reduce((sum, item) => sum + count(textOf(item)), 0),
+        count, window, signal, reviewMode: reviewMode ?? 'more-sources',
+        reserve: 1024 + policies.reduce((sum, item) => sum + count(textOf(item)), 0),
         infer: async (prompt, active, maxTokens = 192) => {
           const note = await infer({ model: request.model, max_tokens: maxTokens,
             messages: [...policies, { role: 'user', content: prompt }] }, active)
@@ -223,6 +236,7 @@ export async function automatic(request, infer, signal, count, { selectEvidence,
 }
 
 export async function localChat(runtime, weights, options = {}) {
+  const continuations = new Continuations()
   const loader = createRequire(resolve(runtime, 'package.json'))
   const { getLlama, LlamaChat, LlamaChatSession, LlamaLogLevel } =
     await import(pathToFileURL(loader.resolve('node-llama-cpp')))
@@ -310,7 +324,14 @@ export async function localChat(runtime, weights, options = {}) {
     await sequence.clearHistory()
     const chat = new LlamaChat({ contextSequence: sequence })
     try {
-      return await generateLocal(chat, request, signal)
+      const beforeInference = sequence.tokenMeter.getState()
+      try {
+        return await generateLocal(chat, request, signal, request[spanRequest] && options.spanGeneration
+          ? options.spanGeneration : options.generation)
+      } finally {
+        const { usedInputTokens, usedOutputTokens } = sequence.tokenMeter.diff(beforeInference)
+        options.onUsage?.(usedInputTokens + usedOutputTokens)
+      }
     } finally {
       chat.dispose({ disposeSequence: false })
     }
@@ -326,7 +347,7 @@ export async function localChat(runtime, weights, options = {}) {
     else if (settings.sections) result = await generateSections(request, native, signal,
       text => model.tokenize(text).length, digest)
     else if (request.model === 'rereact') result = await automatic(request, native, signal,
-      text => model.tokenize(text).length, { ...options, window: sequence.contextSize,
+      text => model.tokenize(text).length, { ...options, continuations, window: sequence.contextSize,
         repair: settings.external || options.readOnly ? 'off' : options.repair,
         investigateSource: !options.readOnly && options.repair !== 'off',
         onReasoning: value => { reasoning = value; options.onReasoning?.(value) },
@@ -345,34 +366,10 @@ export async function localChat(runtime, weights, options = {}) {
     }
     signal.throwIfAborted()
     const { usedInputTokens, usedOutputTokens } = sequence.tokenMeter.diff(before)
-    const delta = { role: 'assistant', content: result.content }
-    if (result.calls?.length) delta.tool_calls = result.calls.map(({ functionName, params }, index) => ({
-      index, id: 'call-' + randomUUID(), type: 'function',
-      function: { name: functionName, arguments: JSON.stringify(params ?? {}) },
-    }))
-    const reason = result.truncated ? 'length' : delta.tool_calls ? 'tool_calls' : 'stop'
     const usage = { prompt_tokens: usedInputTokens, completion_tokens: usedOutputTokens,
       total_tokens: usedInputTokens + usedOutputTokens }
-    const base = { id: 'chatcmpl-' + randomUUID(), model: request.model, created: Math.floor(Date.now() / 1000) }
-    if (settings.external && trace && request.rereact_trace === true) base.rereact_trace = trace
-    if (settings.external && reasoning && request.rereact_trace === true) base.rereact_reasoning = reasoning
-    if (settings.external && delivery && request.rereact_trace === true) base.rereact_delivery = delivery
-    if (settings.external && !request.stream) {
-      const message = { ...delta, content: delta.content ?? null }
-      if (delta.tool_calls) message.tool_calls = delta.tool_calls.map(({ id, type, function: fn }) => ({ id, type, function: fn }))
-      response.writeHead(200, { 'Content-Type': 'application/json' })
-      return response.end(JSON.stringify({ ...base, object: 'chat.completion', usage,
-        choices: [{ index: 0, message, finish_reason: reason }] }))
-    }
-    response.writeHead(200, { 'Content-Type': 'text/event-stream' })
-    const send = chunk => response.write('data: ' + JSON.stringify({ ...base,
-      object: 'chat.completion.chunk', ...chunk }) + '\n\n')
-    send({ choices: [{ index: 0, delta, finish_reason: null }] })
-    delete base.rereact_trace
-    delete base.rereact_delivery
-    send({ choices: [{ index: 0, delta: {}, finish_reason: reason }] })
-    if (!settings.external || request.stream_options?.include_usage) send({ choices: [], usage })
-    response.end('data: [DONE]\n\n')
+    return sendCompletion(request, response, result, usage, settings, continuations,
+      { trace, reasoning, delivery }, options.onActions)
   }
   const queue = serial(respond)
   return { respond: queue.run, tokenize: text => model.tokenize(text), detokenize: tokens => model.detokenize(tokens),
@@ -382,6 +379,39 @@ export async function localChat(runtime, weights, options = {}) {
     await model.dispose()
     await llama.dispose()
   } }
+}
+
+export function sendCompletion(request, response, result, usage, settings, continuations, { trace, reasoning, delivery }, charge) {
+  charge?.(result.calls ?? [])
+  const delta = { role: 'assistant', content: result.content }
+  if (result.calls?.length) delta.tool_calls = result.calls.map(({ functionName, params }, index) => ({
+    index, id: 'call-' + randomUUID(), type: 'function',
+    function: { name: functionName, arguments: JSON.stringify(params ?? {}) },
+  }))
+  if (result.continuation && delta.tool_calls?.length === 1)
+    continuations.save(delta.tool_calls[0].id, result.continuation)
+  const reason = result.truncated ? 'length' : delta.tool_calls ? 'tool_calls' : 'stop'
+  const base = { id: 'chatcmpl-' + randomUUID(), model: request.model, created: Math.floor(Date.now() / 1000) }
+  if (settings.external && trace && request.rereact_trace === true) base.rereact_trace = trace
+  if (settings.external && reasoning && request.rereact_trace === true) base.rereact_reasoning = reasoning
+  if (settings.external && delivery && request.rereact_trace === true) base.rereact_delivery = delivery
+  if (settings.external && !request.stream) {
+    const message = { ...delta, content: delta.content ?? null }
+    if (delta.tool_calls) message.tool_calls = delta.tool_calls.map(({ id, type, function: fn }) => ({ id, type, function: fn }))
+    response.writeHead(200, { 'Content-Type': 'application/json' })
+    return response.end(JSON.stringify({ ...base, object: 'chat.completion', usage,
+      choices: [{ index: 0, message, finish_reason: reason }] }))
+  }
+  response.writeHead(200, { 'Content-Type': 'text/event-stream' })
+  const send = chunk => response.write('data: ' + JSON.stringify({ ...base,
+    object: 'chat.completion.chunk', ...chunk }) + '\n\n')
+  send({ choices: [{ index: 0, delta, finish_reason: null }] })
+  delete base.rereact_trace
+  delete base.rereact_reasoning
+  delete base.rereact_delivery
+  send({ choices: [{ index: 0, delta: {}, finish_reason: reason }] })
+  if (!settings.external || request.stream_options?.include_usage) send({ choices: [], usage })
+  response.end('data: [DONE]\n\n')
 }
 
 export function selectAction(menu, answer) {
@@ -409,6 +439,7 @@ export function serial(infer) {
       return infer(request, response, signal, settings)
     })
     tail = result.catch(() => {})
+    result.then(() => { pending-- }, () => { pending-- })
     const canceled = Promise.withResolvers()
     const abort = () => canceled.reject(signal.reason)
     signal.addEventListener('abort', abort, { once: true })
@@ -416,7 +447,6 @@ export function serial(infer) {
       return await Promise.race([result, canceled.promise])
     } finally {
       signal.removeEventListener('abort', abort)
-      pending--
     }
   }
   return { run, drain: () => tail }
@@ -424,7 +454,7 @@ export function serial(infer) {
 
 export async function localServer(engine, external) {
   const key = external?.key ?? randomUUID()
-  const models = ['rereact', 'rereact-local', 'rereact-sections']
+  const models = engine.models ?? ['rereact', 'rereact-local', 'rereact-sections']
   const lifetime = new AbortController()
   const server = createServer(async (req, res) => {
     if (req.headers.authorization !== 'Bearer ' + key) return res.writeHead(403).end()
@@ -438,11 +468,12 @@ export async function localServer(engine, external) {
     const controller = new AbortController()
     res.once('close', () => { if (!res.writableEnded) controller.abort() })
     try {
-      let body = ''
+      let body = '', bytes = 0
       req.setEncoding('utf8')
       for await (const chunk of req) {
+        bytes += Buffer.byteLength(chunk)
+        if (bytes > 4 * 1024 * 1024) return res.writeHead(413).end()
         body += chunk
-        if (body.length > 4 * 1024 * 1024) return res.writeHead(413).end()
       }
       const request = JSON.parse(body)
       request.tools ??= []

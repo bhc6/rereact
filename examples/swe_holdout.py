@@ -46,7 +46,8 @@ def checkout(home, task, archives=ARCHIVES):
     with zipfile.ZipFile(archive) as package:
         package.extractall(home)
     project = home / (task["repo"].split("/")[1] + "-" + commit)
-    for args in [["init", "-q"], ["config", "core.autocrlf", "false"], ["add", "-f", "."]]:
+    for args in [["init", "-q"], ["config", "core.autocrlf", "false"],
+                 ["config", "core.longpaths", "true"], ["add", "-f", "."]]:
         subprocess.run(["git", *args], cwd=project, check=True)
     return project
 

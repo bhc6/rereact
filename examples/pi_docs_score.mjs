@@ -10,11 +10,12 @@ import { verifyDocs } from './fix_docs_score.mjs'
 import { paired } from './fix_score.mjs'
 import { dataset, revision, sha } from './fix_tasks.mjs'
 
-async function predictions(directory, model, tasks, dsh) {
+export async function predictions(directory, model, tasks, dsh, historical) {
   const { audit, protocol, events } = sealed(directory)
   assert.equal(protocol.input, inputHash)
   assert.equal(protocol.weights, weightHash)
-  if (!dsh) assert.equal(protocol.runner, hash(new URL('./pi_docs.mjs', import.meta.url)))
+  if (historical) assert.deepEqual(audit, historical)
+  else if (!dsh) assert.equal(protocol.runner, hash(new URL('./pi_docs.mjs', import.meta.url)))
   assert.deepEqual(protocol.sampling, sampling)
   assert.equal(dsh ? protocol.backend ?? 'rereact-local' : protocol.model, model)
   if (!dsh) assert.equal(protocol.count, tasks.length)
@@ -58,37 +59,39 @@ async function predictions(directory, model, tasks, dsh) {
   return { audit, protocol, answers }
 }
 
-const [base, native, enhanced, dataFile, report, mode] = process.argv.slice(2)
-assert(mode === undefined || mode === '--dsh')
-const dsh = mode === '--dsh'
-const cwd = realpathSync.native(base)
-const input = join(cwd, 'input.jsonl')
-assert.equal(hash(input), inputHash)
-assert.equal(hash(join(cwd, 'node_modules/js-md5/src/md5.js')), 'e2d6d6818e2d63adc7c7e7aa13e445cd2c65da05f313ea6c9f54ee4e35733f0f')
-const tasks = lines(input)
-const arms = { native: await predictions(native, 'rereact-local', tasks, dsh), rereact: await predictions(enhanced, 'rereact', tasks, dsh) }
-for (const key of dsh ? ['dsh', 'model', 'node'] : ['pi', 'lock', 'node']) assert.equal(arms.native.protocol[key], arms.rereact.protocol[key])
-const data = dataset(dataFile)
-assert.equal(digest(blind(data)), inputHash)
-const rows = []
-for (const [index, item] of data.entries()) {
-  assert(verifyDocs(cwd, item, item.prompt + item.canonical_solution))
-  assert(!verifyDocs(cwd, item, tasks[index].source))
-  const row = { id: item.task_id }
-  for (const [arm, run] of Object.entries(arms)) {
-    const { code, ...trace } = run.answers[index]
-    row[arm] = { ...trace, candidate: digest(code), passed: trace.completed && verifyDocs(cwd, item, code) }
+if (import.meta.main) {
+  const [base, native, enhanced, dataFile, report, mode] = process.argv.slice(2)
+  assert(mode === undefined || mode === '--dsh')
+  const dsh = mode === '--dsh'
+  const cwd = realpathSync.native(base)
+  const input = join(cwd, 'input.jsonl')
+  assert.equal(hash(input), inputHash)
+  assert.equal(hash(join(cwd, 'node_modules/js-md5/src/md5.js')), 'e2d6d6818e2d63adc7c7e7aa13e445cd2c65da05f313ea6c9f54ee4e35733f0f')
+  const tasks = lines(input)
+  const arms = { native: await predictions(native, 'rereact-local', tasks, dsh), rereact: await predictions(enhanced, 'rereact', tasks, dsh) }
+  for (const key of dsh ? ['dsh', 'model', 'node'] : ['pi', 'lock', 'node']) assert.equal(arms.native.protocol[key], arms.rereact.protocol[key])
+  const data = dataset(dataFile)
+  assert.equal(digest(blind(data)), inputHash)
+  const rows = []
+  for (const [index, item] of data.entries()) {
+    assert(verifyDocs(cwd, item, item.prompt + item.canonical_solution))
+    assert(!verifyDocs(cwd, item, tasks[index].source))
+    const row = { id: item.task_id }
+    for (const [arm, run] of Object.entries(arms)) {
+      const { code, ...trace } = run.answers[index]
+      row[arm] = { ...trace, candidate: digest(code), passed: trace.completed && verifyDocs(cwd, item, code) }
+    }
+    rows.push(row)
   }
-  rows.push(row)
+  const summary = Object.keys(arms).map(arm => {
+    const total = key => rows.reduce((sum, row) => sum + Number(row[arm][key]), 0)
+    return { arm, passed: total('passed'), completed: total('completed'), calls: total('calls'), tokens: total('tokens') }
+  })
+  const comparison = paired(rows.flatMap(row => Object.keys(arms).map(arm =>
+    ({ id: row.id, arm, delivered: row[arm].passed }))), 'rereact', 'native')
+  save(report, { revision, sha, n: rows.length, scorer: hash(new URL(import.meta.url)),
+    protocols: Object.fromEntries(Object.entries(arms).map(([arm, { protocol, audit }]) => [arm, { protocol, audit }])),
+    summary, comparison, rows })
+  console.table(summary)
+  console.log(comparison)
 }
-const summary = Object.keys(arms).map(arm => {
-  const total = key => rows.reduce((sum, row) => sum + Number(row[arm][key]), 0)
-  return { arm, passed: total('passed'), completed: total('completed'), calls: total('calls'), tokens: total('tokens') }
-})
-const comparison = paired(rows.flatMap(row => Object.keys(arms).map(arm =>
-  ({ id: row.id, arm, delivered: row[arm].passed }))), 'rereact', 'native')
-save(report, { revision, sha, n: rows.length, scorer: hash(new URL(import.meta.url)),
-  protocols: Object.fromEntries(Object.entries(arms).map(([arm, { protocol, audit }]) => [arm, { protocol, audit }])),
-  summary, comparison, rows })
-console.table(summary)
-console.log(comparison)

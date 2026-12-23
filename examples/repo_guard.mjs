@@ -18,9 +18,16 @@ export function denial(name, input, cwd = process.cwd()) {
     try {
       if (target !== realpathSync.native(target)) return outside
     } catch (error) {
-      if (error.code === 'ENOENT' && realpathSync.native(dirname(target)) === dirname(target))
-        return 'File not found'
-      return outside
+      if (error.code !== 'ENOENT') return outside
+      for (let parent = dirname(target); parent !== root; parent = dirname(parent)) {
+        if (dirname(parent) === parent) return outside
+        try {
+          return realpathSync.native(parent) === parent ? 'File not found' : outside
+        } catch (cause) {
+          if (cause.code !== 'ENOENT') return outside
+        }
+      }
+      return 'File not found'
     }
   } catch { return outside }
 }

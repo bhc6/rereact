@@ -128,6 +128,11 @@ def reference(wheel, public):
 def evaluate(directory, tasks, check):
     prompts = rows(directory / "blind.jsonl", BLIND)
     events, log = read_events(directory)
+    if (directory / "protocol.json").exists():
+        seal = json.loads((directory / "seal.json").read_bytes())
+        checked(directory / "protocol.json", seal["protocol"])
+        if log != seal["events"]:
+            raise ValueError("Trial changed")
     if (len(prompts) != len(tasks) or len(events) != 2 * len(tasks)
             or set(tasks) != {row["id"] for row in prompts}):
         raise ValueError("Incomplete evaluation")

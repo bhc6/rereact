@@ -6,6 +6,7 @@ from pathlib import Path
 from swe_flask import dataset, digest, prepare, public_results, validate
 
 ARMS = ("dsh-native", "dsh-rr", "pi-native", "pi-rr")
+ABLATION = (*ARMS, "dsh-single", "pi-single")
 
 
 def progress(path, pi, project, targets):
@@ -46,6 +47,8 @@ def progress(path, pi, project, targets):
 
 
 def score(root, target):
+    if not __debug__:
+        raise RuntimeError("Scoring requires assertions")
     runs = root / "runs"
     audit = json.loads((runs / "audit.json").read_bytes())
     for name in ("protocol", "events"):
@@ -54,12 +57,13 @@ def score(root, target):
     assert digest(root / "public.json") == protocol["input"]
     events = json.loads((runs / "events.json").read_bytes())
     records = {entry["key"]: entry for entry in events}
-    assert len(records) == len(events) == 16
+    arms = ABLATION if protocol.get("ablate") else ARMS
+    assert len(records) == len(events) == len(arms) * 4
     logs = root / "validation"
     logs.mkdir(exist_ok=True)
     rows = []
     for index, item in enumerate(dataset()):
-        group = [records[f"{index}-{arm}"] for arm in ARMS]
+        group = [records[f"{index}-{arm}"] for arm in arms]
         assert len({(event["goal"], event["base"]) for event in group}) == 1
         baseline = validate(index, item, b"", logs, f"{index}-base")
         reference = validate(index, item, item["patch"].encode(), logs, f"{index}-reference")
@@ -67,9 +71,9 @@ def score(root, target):
         assert reference["exit"] == 0 and reference["failToPass"] == len(item["FAIL_TO_PASS"]) > 0
         assert baseline["passToPass"] == reference["passToPass"] == len(item["PASS_TO_PASS"])
         row = {"id": item["instance_id"], "baseline": baseline, "reference": reference}
-        for arm, event in zip(ARMS, group, strict=True):
+        for arm, event in zip(arms, group, strict=True):
             assert event["id"] == row["id"] and event["arm"] == arm
-            assert event["model"] == ("rereact" if arm.endswith("-rr") else "rereact-local")
+            assert event["model"] == ("rereact-local" if arm.endswith("-native") else "rereact")
             assert 0 < len(event["requests"]) <= protocol["limit"]
             tools = {"read", "grep", "edit"}
             assert set(event["requests"][0]["tools"]) == tools
@@ -80,7 +84,8 @@ def score(root, target):
             assert digest(patch) == event["patch"] and digest(transcript) == event["transcript"]
             diff = patch.read_bytes()
             result = validate(index, item, diff, logs, event["key"]) if diff else baseline
-            passed = bool(diff and result.get("exit") == 0 and all(
+            passed = bool(diff and not event["timeout"] and event["status"] == 0 and not event.get("exhausted")
+                          and result.get("exit") == 0 and all(
                 result[field] == reference[field] for field in ("failToPass", "passToPass")))
             targets = {line[6:] for line in item["patch"].splitlines() if line.startswith("+++ b/")}
             project = root / event["key"] / ("flask-" + item["base_commit"])
@@ -98,11 +103,11 @@ def score(root, target):
                         "exhausted": event.get("exhausted", False),
                         **{key: event[key] for key in ("status", "timeout", "inferences", "ms", "patch", "transcript")}}
         rows.append(row)
-        print(row["id"], [row[arm]["resolved"] for arm in ARMS], flush=True)
+        print(row["id"], [row[arm]["resolved"] for arm in arms], flush=True)
     summary = {}
-    for arm in ARMS:
+    for arm in arms:
         entries = [row[arm] for row in rows]
-        summary[arm] = {key: sum(entry[key] for entry in entries)
+        summary[arm] = {key: sum(bool(entry[key]) if key == "exhausted" else entry[key] for entry in entries)
                         for key in ("resolved", "finished", "inferences", "tokens", "ms", "exhausted", "timeout",
                                     "readReferenceFile", "proposedEdit", "searchHit", "selections", "merges",
                                     "reviewedEdits", "approvedEdits", "revisedEdits")}
@@ -119,6 +124,6 @@ def score(root, target):
 
 if __name__ == "__main__":
     if sys.argv[1] == "prepare":
-        prepare(Path(sys.argv[2]), ARMS)
+        prepare(Path(sys.argv[2]), ABLATION if "--ablate" in sys.argv else ARMS)
     elif sys.argv[1] == "score":
         score(Path(sys.argv[2]), Path(sys.argv[3]))
