@@ -28,6 +28,7 @@ jobs:
       - run: npm test
         env:
           REREACT_BROWSER: ${{ runner.os == 'Windows' && 'chrome' || '' }}
+          DEBUG_CHECKS: ${{ runner.os == 'Windows' && '1' || '' }}
       - run: npm pack --dry-run --ignore-scripts
 
   dsh-contract:
