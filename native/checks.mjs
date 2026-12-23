@@ -88,8 +88,7 @@ export function workspaceVerifier({ root, editable, checks, timeout = 30000 }) {
         return { status: 'pass', directory: dir, patch: digest(patch) }
       }
       return { status: 'pass' }
-    } catch (error) {
-      if (process.env.DEBUG_CHECKS) console.error('workspaceVerifier:', error.stack || error)
+    } catch {
       signal?.throwIfAborted()
       return unknown
     } finally {
