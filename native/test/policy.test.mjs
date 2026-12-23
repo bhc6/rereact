@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { checked, Budget, route, claim, localPath, modelReadable } from '../policy.mjs'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../plugin.mjs'
@@ -88,6 +89,23 @@ test('paths are bounded by the canonical workspace', () => {
   for (const path of ['..', '.git/config', '.env', '.env.local', '.git', '.env:stream']) {
     assert.throws(() => localPath(root, path))
   }
+})
+
+test('workspace aliases preserve valid files and still reject escapes', context => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'rereact-policy-root-')))
+  const alias = join(tmpdir(), 'rereact-policy-alias-' + randomUUID())
+  const outside = join(tmpdir(), 'rereact-policy-outside-' + randomUUID())
+  context.after(() => {
+    rmSync(alias, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true })
+    rmSync(outside, { recursive: true, force: true })
+  })
+  mkdirSync(join(root, 'src'))
+  writeFileSync(join(root, 'src', 'file'), 'fixture')
+  mkdirSync(outside)
+  symlinkSync(root, alias, process.platform === 'win32' ? 'junction' : 'dir')
+  assert.equal(localPath(alias, 'src/file'), 'src/file')
+  assert.throws(() => localPath(alias, '../' + outside.split(/[\\/]/).at(-1)))
 })
 
 test('credential files inside the workspace are not shown to the model', context => {
