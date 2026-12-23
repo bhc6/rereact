@@ -210,7 +210,9 @@ test('inference queue serializes work, honors cancellation and recovers after a 
 
 test('canceled queued work still occupies the queue until it is drained', async () => {
   const gate = Promise.withResolvers()
+  const calls = []
   const queue = serial(async number => {
+    calls.push(number)
     if (number === 1) await gate.promise
   })
   const running = new AbortController()
@@ -226,6 +228,9 @@ test('canceled queued work still occupies the queue until it is drained', async 
   await assert.rejects(queue.run(10, null, running.signal), /Local inference queue full/)
   gate.resolve()
   await Promise.all([first, queue.drain()])
+  assert.deepEqual(calls, [1])
+  await queue.run(11, null, running.signal)
+  assert.deepEqual(calls, [1, 11])
 })
 
 test('a failed check keeps reference material for diagnosis and still needs a new read before editing', () => {
