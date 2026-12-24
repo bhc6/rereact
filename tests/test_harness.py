@@ -421,7 +421,7 @@ class Recording:
 
 def test_the_kernel_sends_node_inputs_once():
     provider = Recording(weak_above(1, "narrow"))
-    harness = build([provider], budget=Budget(max_depth=4), system_prompt=None)
+    harness = build([provider], budget=Budget(max_depth=4))
     harness.run(TASK, make_state())
 
     assert any("INPUTS:" in prompt for prompt, _ in provider.calls)

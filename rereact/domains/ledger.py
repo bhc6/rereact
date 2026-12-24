@@ -138,6 +138,7 @@ class LedgerDomain(BaseDomain):
             state.tolerance,
             repr(expr),
             node.inputs.get("quantity"),
+            _SYSTEM,  # a prompt edit must not reuse answers from the old one
         )
 
     def root(self, task: str, env: EnvState) -> TaskNode:

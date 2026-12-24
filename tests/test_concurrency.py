@@ -363,3 +363,43 @@ def test_a_payload_that_will_not_encode_stays_in_memory(tmp_path):
 
     with PersistentCache(path, namespace="ns") as fresh:
         assert fresh.get("k") == (False, None)
+
+
+def test_a_changed_system_prompt_is_a_different_key():
+    """A domain's ``_SYSTEM`` is sent with every leaf call but never appears in
+    the rendered context. Without it in ``cache_inputs`` a prompt edit would
+    quietly serve answers that were generated under the previous wording."""
+    from rereact.domains import ledger, textops
+
+    def key(domain, node, env):
+        harness = build_harness(domain, [(weak_above(1, "m"), 1.0)])
+        return harness._cache_key("m", _context(harness, node, env), env)
+
+    def _context(harness, node, env):
+        from rereact.context import GlobalGoal, NodeContext
+
+        return NodeContext(node=node, global_goal=GlobalGoal("t"), evidence=())
+
+    state = make_state()
+    node = textops.TextOpsDomain().root(TASK, state)
+    before = key(textops.TextOpsDomain(), node, state)
+    original = textops._SYSTEM
+    try:
+        textops._SYSTEM = original + " Answer in French."
+        after = key(textops.TextOpsDomain(), node, state)
+    finally:
+        textops._SYSTEM = original
+    assert before != after
+
+    env = ledger.LedgerState(document="Revenue is 5.", quantities={"revenue": 5.0})
+    env.expression = ledger.Expr(op="value", name="revenue")
+    lnode = ledger.LedgerDomain().root("q", env)
+    lbefore = key(ledger.LedgerDomain(), lnode, env)
+    loriginal = ledger._SYSTEM
+    try:
+        ledger._SYSTEM = loriginal + " Answer in French."
+        lafter = key(ledger.LedgerDomain(), lnode, env)
+    finally:
+        ledger._SYSTEM = loriginal
+    assert lbefore != lafter
+

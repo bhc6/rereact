@@ -82,6 +82,67 @@ def _norm(text: str) -> str:
     return _WS.sub(" ", (text or "")).strip().lower()
 
 
+#: Failure text the kernel records in ``last_failure``. A leaf prompt built
+#: outside ``NodeContext.render`` has to carry the reason itself, but the
+#: kernel puts *any* failure there -- a grounding rejection, a malformed
+#: reply, a provider outage -- and telling a model that produced invalid JSON
+#: to "quote exactly or return an empty list" steers it to the empty answer,
+#: which verifies. So the reason is classified and each kind gets its own
+#: correction, with the raw text left out of the prompt.
+_FAILURE_NOTES = (
+    ("quote not found", "A quote you gave is not in the text. Copy the exact "
+     "characters from the session above, or return an empty list."),
+    ("expected a list", 'Your last reply was not the required shape. Reply with '
+     'JSON only: {"quotes": ["..."]}.'),
+    ("expected a json object", 'Your last reply was not a JSON object. Reply '
+     'with JSON only: {"quotes": ["..."]}.'),
+    ("no proposed passage", "None of your quotes were found in the text. Copy "
+     "the exact characters from the excerpt above, or return an empty list."),
+)
+
+
+def _retry_note(failure: Any) -> str:
+    """The correction to append after a failed attempt, or ``""``.
+
+    An unrecognised failure -- a provider outage, a timeout -- gets nothing.
+    Retrying it is the retry policy's job, and a correction aimed at the model
+    would only mislead it about what went wrong.
+    """
+    text = _norm(str(failure or ""))
+    if not text:
+        return ""
+    for marker, note in _FAILURE_NOTES:
+        if marker in text:
+            return f"\n\nTHE PREVIOUS ATTEMPT WAS REJECTED. {note}"
+    return ""
+
+
+def _dated_lines(evidence: Sequence[Mapping[str, str]]) -> list[str]:
+    """One line per distinct quote, carrying every date it was said on.
+
+    Dropping the repeat was wrong in a way no prompt could repair. With
+    "Paris" in January, "Berlin" in February and "Paris" again in March, the
+    March line was discarded as a duplicate and the model -- following the
+    rule that the later date wins -- answered Berlin from the two lines left.
+    Keeping the dates on one line preserves both the saving and the order.
+
+    Lines are ordered by their *latest* date, so the freshest evidence sits
+    last and survives the tail clip that the answering step applies.
+    """
+    order: dict[str, list[str]] = {}
+    quotes: dict[str, str] = {}
+    for item in evidence:
+        key = _norm(item["quote"])
+        if not key:
+            continue
+        dates = order.setdefault(key, [])
+        quotes.setdefault(key, item["quote"])
+        if item["date"] not in dates:
+            dates.append(item["date"])
+    ranked = sorted(order, key=lambda key: max(order[key]))
+    return [f"[{', '.join(sorted(order[key]))}] {quotes[key]}" for key in ranked]
+
+
 _COUNTING = re.compile(
     r"\bhow (?:many|much|long|often)\b|\bhow (?:\w+ ){1,2}(?:many|much)\b"
     r"|\btotal\b|\bin all\b|\baltogether\b|\bcombined\b",
@@ -196,6 +257,8 @@ EVIDENCE (each item quoted from a dated session):
 
 List every distinct item that the question is asking about. Rules:
 - One line per distinct item, as a short noun phrase.
+- A quote line may carry several dates. Those are the times it was said, not
+  necessarily separate items.
 - The SAME item mentioned in two sessions is ONE item. Merge them.
 - Two different items mentioned in one session are TWO items. Split them.
 - Include an item even if it is mentioned only in passing.
@@ -225,7 +288,9 @@ use your summary. Rules:
 Reply with JSON only: {{"summary": "<two or three sentences>"}}"""
 
 _ANSWER = """Answer a question using evidence gathered from a long chat history.
-Each item below was quoted verbatim from a dated session with this user.
+Lines under QUOTES were copied verbatim from a dated session with this user.
+Anything under SUMMARIES or ITEMS was written by a model and may be wrong;
+check it against the quotes before you rely on it.
 
 QUESTION: {question}
 {asked}
@@ -239,6 +304,9 @@ Rules:
   changed their mind or updated the fact. Say the current one.
 - Dates are relative to when the question was asked. Compute intervals from
   the dates shown.
+- A line may carry several dates, which are the times that quote was said.
+  Repeated mentions can be one fact restated or separate events; count
+  whichever the question asks for.
 - If the question asks "how many", count the DISTINCT things the evidence
   names. The same item mentioned in two sessions is one item, not two.
 - Answer facts from the evidence only, with no outside knowledge. If the
@@ -558,12 +626,9 @@ class LongMemDomain(BaseDomain):
         # This prompt is built without ``context.render()``, so a retry has to
         # be told what went wrong here. At temperature 0 it would otherwise
         # send the same request again and get the same rejected reply.
-        failure = getattr(context, "last_failure", None)
-        if failure:
-            prompt += (
-                f"\n\nTHE PREVIOUS ATTEMPT WAS REJECTED: {str(failure)[:300]}\n"
-                "Copy quotes exactly from the text above, or return an empty list."
-            )
+        correction = _retry_note(getattr(context, "last_failure", None))
+        if correction:
+            prompt += correction
         data = self._ask(executor, prompt, tokens=400)
         quotes = data.get("quotes")
         if isinstance(quotes, str):
@@ -721,14 +786,7 @@ class LongMemDomain(BaseDomain):
             state.answer = "The chat history does not contain this information."
             return state.answer
 
-        seen: set[str] = set()
-        lines: list[str] = []
-        for item in state.evidence:
-            key = _norm(item["quote"])
-            if key in seen:
-                continue  # the same fact quoted by two sessions adds nothing
-            seen.add(key)
-            lines.append(f"[{item['date']}] {item['quote']}")
+        lines = _dated_lines(state.evidence)
 
         asked = (
             f"(The question is being asked on {state.question_date}.)\n"

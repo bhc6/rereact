@@ -58,7 +58,6 @@ class Harness:
     tau: float = 0.85
     learn: bool = True
     trace: bool = True
-    system_prompt: str | None = None
     #: Sibling concurrency. Default is sequential; raise it for domains whose
     #: leaves are independent and I/O-bound, which is the common case.
     parallelism: Parallelism = field(default_factory=Parallelism)

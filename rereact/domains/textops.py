@@ -220,7 +220,10 @@ class TextOpsDomain(BaseDomain):
             (spec.name, spec.description, spec.grounded, repr(spec.kind), spec.required)
             for spec in self._fields_for(node, state)
         ]
-        return source, specs, self.max_section_chars
+        # ``_SYSTEM`` is sent with every leaf call but is not part of the
+        # rendered context, so without it here a prompt edit would silently
+        # serve answers generated under the previous wording.
+        return source, specs, self.max_section_chars, _SYSTEM
 
     def siblings_are_independent(self, node: TaskNode, env: EnvState) -> bool:
         """Always true here: extraction is map-style.
