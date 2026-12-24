@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import pytest
 
+from rereact.context import UNTRUSTED_TEXT, GlobalGoal, NodeContext
 from rereact.domains.longmem import (
     NODE_CHUNK,
     NODE_HISTORY,
@@ -469,3 +470,28 @@ def test_an_empty_summary_is_dropped_not_echoed():
     )
     d.answer(st, provider)
     assert st.summaries == ["the real finding"]
+
+
+def test_every_prompt_frames_the_history_as_data():
+    d = LongMemDomain(synthesise=True, synthesis_slice=4)
+    st = _with_quotes(8)
+    st.question = "How many findings were there?"
+    provider = Scripted(
+        '{"summary": "a"}', '{"summary": "b"}', '{"items": ["a"]}', '{"answer": "8"}'
+    )
+    assert d.answer(st, provider) == "8"
+    prompts = [*provider.prompts, d._session_prompt(st, "some session")]
+    assert len(prompts) == 5
+    assert all(UNTRUSTED_TEXT in prompt for prompt in prompts)
+
+
+def test_a_retry_tells_the_leaf_why_it_was_rejected(domain):
+    st = state(1)
+    node = TaskNode(node_type=NODE_SESSION, goal="g", inputs={"index": 0, "date": "d"})
+    provider = Scripted('{"quotes": []}', '{"quotes": []}')
+    for failure in (None, "quote not found in the session: 'made up'"):
+        ctx = NodeContext(node=node, global_goal=GlobalGoal("t"), last_failure=failure)
+        domain.execute_session(node, st, provider, ctx)
+    first, second = provider.prompts
+    assert "REJECTED" not in first
+    assert second.startswith(first) and "made up" in second

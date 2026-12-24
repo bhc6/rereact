@@ -10,6 +10,7 @@ import pytest
 from conftest import TRUTH, broken, competent, make_state, weak_above
 from rereact import build_harness
 from rereact.capability import CapabilityTable, Ladder, ModelTier
+from rereact.context import UNTRUSTED_TEXT, GlobalGoal
 from rereact.domains.textops import NODE_DOCUMENT, NODE_FIELD, NODE_SECTION, TextOpsDomain
 from rereact.errors import ProviderError
 from rereact.harness import Harness
@@ -400,3 +401,39 @@ def test_a_child_is_told_what_its_parent_established():
         "every node below the root received parent=None; the downward "
         "residual is declared but never populated"
     )
+
+
+# -- prompt assembly ----------------------------------------------------
+
+
+class Recording:
+    """Delegates to a provider and keeps what it was sent."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.model_id = inner.model_id
+        self.calls = []
+
+    def complete(self, prompt, **kwargs):
+        self.calls.append((prompt, kwargs.get("system")))
+        return self.inner.complete(prompt, **kwargs)
+
+
+def test_the_kernel_sends_node_inputs_once():
+    provider = Recording(weak_above(1, "narrow"))
+    harness = build([provider], budget=Budget(max_depth=4), system_prompt=None)
+    harness.run(TASK, make_state())
+
+    assert any("INPUTS:" in prompt for prompt, _ in provider.calls)
+    assert all("FROM PARENT" not in prompt for prompt, _ in provider.calls)
+    assert all(UNTRUSTED_TEXT in system for _, system in provider.calls)
+
+
+def test_rules_that_do_not_fit_are_traced():
+    class ManyRules(TextOpsDomain):
+        def global_goal(self, task, env):
+            return GlobalGoal(task, invariants=tuple(f"Rule {i}." for i in range(999)))
+
+    report = build_harness(ManyRules(), [(competent(), 1.0)]).run(TASK, make_state())
+    events = [e for e in report.events if e.kind == "rules_omitted"]
+    assert events and "Rule 998." in events[0].data["rules"]

@@ -148,3 +148,71 @@ def test_a_long_objective_with_no_list_still_clips():
     """Prose has no structure to exploit, so clipping is the honest fallback."""
     goal = GlobalGoal(objective="x" * 2000)
     assert len(goal.render()) <= 600
+
+
+# -- rules and repetition -----------------------------------------------
+
+
+def test_inputs_and_shared_rules_are_rendered_once():
+    rule = "Copy values verbatim from the text."
+    node = make_node(inputs={"section": 1}, constraints=(rule, "Use null."))
+    rendered = NodeContext(
+        node=node,
+        global_goal=GlobalGoal("task", invariants=(rule,)),
+        parent_bindings={"section": 1, "currency": "EUR"},
+    ).render()
+
+    assert rendered.count("section: 1") == 1
+    assert rendered.count(rule) == 1
+    assert "Use null." in rendered
+    assert "FROM PARENT:\n  currency: EUR" in rendered, "new bindings must survive"
+
+
+def test_a_binding_that_differs_from_the_input_is_kept():
+    rendered = NodeContext(
+        node=make_node(inputs={"unit": "k"}),
+        global_goal=GlobalGoal("task"),
+        parent_bindings={"unit": "m"},
+    ).render()
+    assert "unit: k" in rendered and "unit: m" in rendered
+
+
+def test_a_long_goal_does_not_push_out_the_inputs():
+    rendered = NodeContext(
+        node=make_node(goal="z" * 5000, inputs={"section": 7}),
+        global_goal=GlobalGoal("task"),
+    ).render()
+    assert "section: 7" in rendered
+
+
+def test_rules_do_not_compete_with_the_objective():
+    rules = tuple(f"Rule {i} always holds." for i in range(1, 60))
+    ctx = NodeContext(
+        node=make_node(), global_goal=GlobalGoal("x" * 5000, invariants=rules)
+    )
+    rendered = ctx.render()
+    assert all(rule in rendered for rule in rules)
+    assert ctx.omitted_rules() == ()
+
+
+def test_rules_over_budget_are_dropped_whole_and_declared():
+    rules = tuple(f"Rule {i} always holds." for i in range(1, 501))
+    ctx = NodeContext(node=make_node(), global_goal=GlobalGoal("t", invariants=rules))
+    rendered = ctx.render()
+    omitted = ctx.omitted_rules()
+
+    assert omitted
+    assert f"... and {len(omitted)} more rule(s) not shown" in rendered
+    shown = [ln[4:] for ln in rendered.splitlines() if ln.startswith("  - ")]
+    assert (*shown, *omitted) == rules, "every rule is either whole or reported"
+
+
+def test_an_invariant_that_did_not_fit_is_still_shown_as_a_constraint():
+    late = "Never send email."
+    ctx = NodeContext(
+        node=make_node(constraints=(late,)),
+        global_goal=GlobalGoal("t", invariants=("a" * 90, late)),
+        budget_rules=100,
+    )
+    assert ctx.render().count(late) == 1
+    assert ctx.omitted_rules() == ()

@@ -276,7 +276,7 @@ class Harness:
         node never inherits its parent's transcript -- holds for every path
         through the kernel, batched or not.
         """
-        return NodeContext(
+        context = NodeContext(
             node=node,
             global_goal=r.goal,
             parent_bindings=dict(node.inputs),
@@ -286,6 +286,15 @@ class Harness:
             attempt=attempt,
             last_failure=last_failure if self.retry.require_difference else None,
         )
+        omitted = context.omitted_rules()
+        if omitted:
+            r.ctx.log(
+                "rules_omitted",
+                node,
+                f"{len(omitted)} rule(s) did not fit in the prompt",
+                rules=omitted,
+            )
+        return context
 
     def _accept(
         self,

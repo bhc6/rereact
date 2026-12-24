@@ -46,6 +46,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ..context import UNTRUSTED_TEXT
 from ..errors import ProviderError
 from ..providers.base import Provider, parse_json_loose
 from .longmem import LongMemDomain, LongMemState, Session
@@ -107,6 +108,8 @@ apart -- including evidence that RULES ONE OUT.
 EXCERPT:
 {excerpt}
 
+{untrusted}
+
 Quote VERBATIM from the excerpt above. Most excerpts contain nothing relevant;
 if this one does not, return an empty list. That is expected and never
 penalised. Do not quote something merely because it shares a word with an
@@ -126,6 +129,8 @@ QUESTION: {question}
 
 EVIDENCE:
 {evidence}
+
+{untrusted}
 
 Pick the option the evidence best supports. If the evidence is thin or absent,
 still pick the most plausible option -- there is always exactly one correct
@@ -207,7 +212,10 @@ class LongBenchDomain(LongMemDomain):
         """
         assert isinstance(state, LongBenchState)
         return _EXTRACT_MC.format(
-            question=state.question, excerpt=rendered, **self._opts(state)
+            question=state.question,
+            excerpt=rendered,
+            untrusted=UNTRUSTED_TEXT,
+            **self._opts(state),
         )
 
     def answer(self, env: Any, executor: Provider) -> str:
@@ -230,7 +238,10 @@ class LongBenchDomain(LongMemDomain):
         try:
             reply = executor.complete(
                 _ANSWER_MC.format(
-                    question=state.question, evidence=evidence, **self._opts(state)
+                    question=state.question,
+                    evidence=evidence,
+                    untrusted=UNTRUSTED_TEXT,
+                    **self._opts(state),
                 ),
                 max_tokens=300,
                 temperature=0.0,

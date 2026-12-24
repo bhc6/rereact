@@ -57,7 +57,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from ..context import GlobalGoal
+from ..context import UNTRUSTED_TEXT, GlobalGoal
 from ..domain import BaseDomain, EnvState
 from ..errors import ProviderError
 from ..providers.base import Provider, parse_json_loose
@@ -173,6 +173,8 @@ QUESTION: {question}
 SESSION:
 {session}
 
+{untrusted}
+
 Quote any passage from this session that helps answer the question -- facts the
 user stated, preferences they expressed, events with dates, or corrections to
 something said earlier. Quote VERBATIM from the session above.
@@ -189,6 +191,8 @@ QUESTION: {question}
 
 EVIDENCE (each item quoted from a dated session):
 {evidence}
+
+{untrusted}
 
 List every distinct item that the question is asking about. Rules:
 - One line per distinct item, as a short noun phrase.
@@ -208,6 +212,8 @@ QUESTION: {question}
 QUOTES FROM THIS SLICE (each from a dated session):
 {evidence}
 
+{untrusted}
+
 Write what these quotes establish, so that someone who never sees them can
 use your summary. Rules:
 - Keep every date and every number. They are what later steps compute with.
@@ -226,6 +232,8 @@ QUESTION: {question}
 EVIDENCE:
 {evidence}
 
+{untrusted}
+
 Rules:
 - If two items conflict, the one from the LATER date is current -- the user
   changed their mind or updated the fact. Say the current one.
@@ -233,13 +241,14 @@ Rules:
   the dates shown.
 - If the question asks "how many", count the DISTINCT things the evidence
   names. The same item mentioned in two sessions is one item, not two.
-- If the question asks for a suggestion, recommendation or advice, give one,
-  and make it fit what the evidence says this user likes, owns, or has
-  already tried. Do not reply that the history lacks the answer -- the
-  evidence is about the user, not about the suggestion.
-- Otherwise answer the fact from the evidence only, with no outside
-  knowledge, and say plainly when the evidence does not contain it. Do not
-  guess a fact.
+- Answer facts from the evidence only, with no outside knowledge. If the
+  evidence does not contain the fact, say so plainly. Do not guess, and do not
+  offer a suggestion instead. Questions about what was said, done, owned or
+  recommended in the past are questions of fact.
+- Only when QUESTION itself asks you for a new suggestion, recommendation or
+  advice: give one, and make it fit what the evidence says this user likes,
+  owns, or has already tried. The evidence describes the user; it does not
+  need to contain the suggestion.
 
 Reply with JSON only: {{"answer": "<answer>", "basis": "<the date(s) you used>"}}"""
 
@@ -509,7 +518,10 @@ class LongMemDomain(BaseDomain):
         this pack instead of forking it.
         """
         return _EXTRACT.format(
-            question=state.question, asked=asked, session=rendered
+            question=state.question,
+            asked=asked,
+            session=rendered,
+            untrusted=UNTRUSTED_TEXT,
         )
 
     def _session_prompt(self, state: LongMemState, rendered: str) -> str:
@@ -542,11 +554,17 @@ class LongMemDomain(BaseDomain):
         session = self._session(node, state)
         turns = self._turns(node, state)
         rendered = session.render(turns)
-        data = self._ask(
-            executor,
-            self._session_prompt(state, rendered),
-            tokens=400,
-        )
+        prompt = self._session_prompt(state, rendered)
+        # This prompt is built without ``context.render()``, so a retry has to
+        # be told what went wrong here. At temperature 0 it would otherwise
+        # send the same request again and get the same rejected reply.
+        failure = getattr(context, "last_failure", None)
+        if failure:
+            prompt += (
+                f"\n\nTHE PREVIOUS ATTEMPT WAS REJECTED: {str(failure)[:300]}\n"
+                "Copy quotes exactly from the text above, or return an empty list."
+            )
+        data = self._ask(executor, prompt, tokens=400)
         quotes = data.get("quotes")
         if isinstance(quotes, str):
             quotes = [quotes]
@@ -729,6 +747,7 @@ class LongMemDomain(BaseDomain):
                     question=state.question,
                     asked=asked,
                     evidence=evidence,
+                    untrusted=UNTRUSTED_TEXT,
                 ),
                 tokens=400,
             )
@@ -777,7 +796,9 @@ class LongMemDomain(BaseDomain):
                 data = self._ask(
                     executor,
                     _SYNTHESISE.format(
-                        question=state.question, evidence="\n".join(group)
+                        question=state.question,
+                        evidence="\n".join(group),
+                        untrusted=UNTRUSTED_TEXT,
                     ),
                     tokens=300,
                 )
@@ -820,7 +841,9 @@ class LongMemDomain(BaseDomain):
         try:
             data = self._ask(
                 executor,
-                _ENUMERATE.format(question=state.question, evidence=evidence),
+                _ENUMERATE.format(
+                    question=state.question, evidence=evidence, untrusted=UNTRUSTED_TEXT
+                ),
                 tokens=500,
             )
         except (ProviderError, ValueError, json.JSONDecodeError):
