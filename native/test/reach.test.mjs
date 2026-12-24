@@ -27,3 +27,15 @@ test('only the region arm reveals the reference lines', () => {
   assert.match(prompt(task, 'region'), /# Lines to replace\n```python\n        return b\n```/)
   for (const arm of ['function', 'lines']) assert.doesNotMatch(prompt(task, arm), /Lines to replace/)
 })
+
+test('the reference change reaches the oracle edit prompt and nothing else', async () => {
+  const { intentPrompt, editPrompt, statedIntent } = await import('../../examples/intent_generate.mjs')
+  const secret = 'SECRET-REFERENCE'
+  assert.doesNotMatch(intentPrompt(task), /SECRET/)
+  assert.doesNotMatch(prompt(task, 'region'), /SECRET/)
+  assert.match(editPrompt(task, secret), /SECRET-REFERENCE/)
+  assert.match(intentPrompt(task), /no change needed/)
+  assert.equal(statedIntent('<think>x</think>\nNo change needed.').reason, 'declined')
+  assert.equal(statedIntent('```python\ncode\n```').reason, 'empty')
+  assert.equal(statedIntent('Raise the minimum to 3.9.0.').intent, 'Raise the minimum to 3.9.0.')
+})

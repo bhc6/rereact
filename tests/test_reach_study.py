@@ -2,6 +2,7 @@ import subprocess
 
 import pytest
 
+from examples.intent_study import reference_lines, required_change
 from examples.reach_score import classify, summarize, unified
 from examples.reach_study import changed_region, eligible, enclosing
 
@@ -64,3 +65,19 @@ def test_generated_diff_applies_with_and_without_a_final_newline(tmp_path):
         subprocess.run(["git", "apply", "-"], cwd=root, check=True,
                        input=unified("pkg/m.py", "a = 1\nb = 2" + ending, after).encode())
         assert (root / "pkg/m.py").read_bytes().replace(b"\r\n", b"\n") == after.encode()
+
+
+def test_the_reference_change_is_recovered_for_the_target_lines():
+    patch = ("diff --git a/m.py b/m.py\n--- a/m.py\n+++ b/m.py\n"
+             "@@ -5,3 +5,3 @@\n context\n-    old = 1\n+    new = 2\n more\n")
+    assert reference_lines(patch, 6, 6) == "    new = 2"
+    task = {"source": "\n".join(f"line{i}" for i in range(1, 9)), "first": 6, "last": 6}
+    assert required_change(task, patch).endswith("    new = 2")
+
+
+def test_an_edit_that_only_deletes_or_matches_is_not_an_oracle_hint():
+    task = {"source": "a\nb\nc\n", "first": 2, "last": 2}
+    assert required_change(task, "--- a/m.py\n@@ -2,1 +2,0 @@\n-b\n") is None
+    assert required_change(task, "--- a/m.py\n@@ -2,1 +2,1 @@\n-b\n+b\n") is None
+
+
