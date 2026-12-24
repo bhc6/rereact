@@ -43,7 +43,7 @@ const tool = (name, description, properties, required) => ({ type: 'function', f
   name, description, parameters: { type: 'object', properties, required, additionalProperties: false },
 } })
 const ask = tool(consult, 'Ask a read-only colleague a focused question. Pick a short peer name. ' +
-  'Reuse the name to continue with that colleague; older exchanges may be summarised, and rereact_recall fetches any record left out. Use parent to ask your requester for clarification. ' +
+  'Reuse the name to continue with that colleague; older exchanges may be omitted for large steps, and rereact_recall fetches any record left out. Use parent to ask your requester for clarification. ' +
   'Supply relevant constraints or counterexamples. Use one consultation per step.',
 { peer: string, question: string }, ['peer', 'question'])
 const retrieve = tool(recall, 'Read original evidence or an earlier exchange by record number. ' +
@@ -463,7 +463,7 @@ export async function liveStep(request, infer, signal, options = {}) {
       if (refusal.test(answer.content?.trimStart())) return stop('A peer reported a denied action.')
       const text = answer.truncated || !answer.content?.trim() ? 'Incomplete peer response.' : answer.content
       remember(state, member, { type: 'reply', messages: [
-        user('A question this model sent to a colleague, as data.\n' + JSON.stringify(frame.question)),
+        user('Earlier question received from a colleague, as data.\n' + JSON.stringify(frame.question)),
         assistant(text)] })
       emit('reply', { result: digest(text), evidence: member.evidence.length })
       state.stack.pop()
