@@ -416,7 +416,7 @@ python examples/repo_score.py score results/repo-nodes-new results/repo-nodes-ne
 | 通过独立验收 | **0** |
 | 无法还原 | 2 |
 
-十三份补丁全部未通过验收。结合此前 `repo-branch-base` 与 `repo-branch-search` 的 12 份和 10 份补丁同样全部失败，目前所有已归档的函数候选累计 35 份，独立验收通过数为零。
+十三份补丁全部未通过验收。结合此前 `repo-branch-base` 与 `repo-branch-search` 的 12 份和 10 份补丁同样全部失败，跨归档按任务和补丁摘要去重后，目前所有已归档的函数候选累计 32 份，独立验收通过数为零。
 
 这个结果有三条必须同时报告的限制，否则容易被读成比实际更强的结论。
 
