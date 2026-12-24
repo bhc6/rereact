@@ -41,10 +41,16 @@ HumanEvalFix JavaScript docs-only 全部 164 题。前八组复用已封存的�
 
 LongBench v2 Short 使用历史 540 条响应，本轮重新核对题面、模板、轨迹并评分。无上下文 47/180，首尾截断 53/180，递归 49/180。没有重新生成长文答案。该子集无法直接对照全榜。
 
-SWE-bench Lite 从全部仓库排除历史注册实例，按既有确定性顺序冻结 8 个仓库的 65 个候选，注册摘要 `d5068b9b6d87fa7f156324da83f43369f48be0f4042d24f8abdcaa05d83c70b5`。两种宿主、六组策略、1/2/4/8 倍预算。按顺序取首 50 个有效配对，所有生成封存后才可运行官方评分。当前尚无满足条件的官方结果。
+SWE-bench Lite 从全部仓库排除历史注册实例，按既有确定性顺序冻结 8 个仓库的 65 个候选，注册摘要 `d5068b9b6d87fa7f156324da83f43369f48be0f4042d24f8abdcaa05d83c70b5`。两种宿主、六组策略、1/2/4/8 倍预算。按顺序取首 50 个有效配对，所有生成封存后才可运行官方评分。这份八仓库注册尚无完整评分。另一次 [v7 三仓库实验](scaling-study.zh.md)使用独立清单，在官方评分器下各组均为 0/50。两次注册应分别报告。
 
 ## 复核方法
 
 使用 [历史冻结记录](scaling-study.zh.md)和 `examples/probe_study.mjs` 中的四个事件摘要。该脚本拒绝不同的基线记录。运行 `node examples/probe_study.mjs run results/public-ablation-1/code`，封存后运行 `node examples/probe_study.mjs score results/public-ablation-1/code`。评分前重放新增调用，逐题运行参考正对照。公开仓库不包含本机模型日志、权重及验收数据。只有本机保留原始记录时才能完全复算历史候选。
 
 按 [双组工具评测命令](continuation-benchmarks.zh.md)准备 no-recursion 和 zero-domain 两个子目录，按 [长文协议](runtime-benchmarks.zh.md)准备 long 子目录。在新输出路径执行 `python -m examples.public_ablation results/public-ablation-1 results/recomputed.json`。仓库注册命令为 `python -m examples.scaling_study results/scaling-public-rc4 --all-repositories`。本地历史排除列表变化时会产生不同注册，不能与本批混用。
+
+## 文档样例能否当作验收依据
+
+在仓库根目录运行 `node examples/audit_doc_examples.mjs`，默认读取本地的 `results/humanevalpack-fix-js.jsonl`。也可以把已下载的数据文件路径作为第一个参数。脚本核对固定版本的数据摘要，从题面和原始错误实现提取样例，用参考实现和 QuickJS 离线检查。参考实现仅用于这一步诊断。输出不得用于生成、挑选或训练。
+
+在 Node 24.22.3 下复核 164 题，101 题的参考实现通过全部提取样例，4 题存在差异，58 题未能提取样例，另 1 题执行结果未知。差异发生在 JavaScript 的 56、71、103、116 题。该检查衡量文档样例与参考实现的一致性，无法度量模型解题率。公开样例适合用于寻找反例，不能单独证明修改正确。
