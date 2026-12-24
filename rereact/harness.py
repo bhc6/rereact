@@ -271,9 +271,11 @@ class Harness:
     ) -> NodeContext:
         """Assemble ``C_v``.
 
-        The only place a node's prompt is built, so the projection rule -- a
-        node never inherits its parent's transcript -- holds for every path
-        through the kernel, batched or not.
+        The one place the kernel builds a node's *context object*, so the
+        projection rule -- a node never inherits its parent's transcript --
+        holds for every path through the kernel, batched or not. A domain may
+        still build its own request text without calling ``render()`` (LongMem
+        does), so this is not the only place a prompt is written.
         """
         context = NodeContext(
             node=node,
@@ -290,7 +292,7 @@ class Harness:
             r.ctx.log(
                 "rules_omitted",
                 node,
-                f"{len(omitted)} rule(s) did not fit in the prompt",
+                f"{len(omitted)} rule(s) did not fit in NodeContext.render()'s budget",
                 rules=omitted,
             )
         return context
