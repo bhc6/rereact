@@ -86,6 +86,28 @@ test('a truncated response after inspection can seek evidence without dispatchin
   assert.deepEqual((await run(request, [partial, other], options)).calls, other.calls)
 })
 
+test('a recovery probe preserves room to merge and stops spending when a second probe would crowd it out', async () => {
+  let remaining = 2000
+  const options = { continuations: new Continuations(), remainingTokens: () => remaining, count: () => 100 }
+  const events = []
+  let calls = 0
+  const result = await generalStep(input, async () => {
+    calls++
+    if (calls === 1) return text('Unknown')
+    if (calls === 2) {
+      remaining = 1000
+      return text('one distinct finding')
+    }
+    return text('merged')
+  }, new AbortController().signal, event => events.push(event), undefined, options)
+  assert.equal(result.content, 'merged')
+  assert.equal(calls, 3)
+  assert.ok(events.some(event => event.reason === 'insufficient-budget'))
+  remaining = 0
+  const fallback = text('Unknown')
+  assert.equal(await run(input, [fallback], options), fallback)
+})
+
 test('inference budgets are learned from outcomes while permission denials remain terminal', async () => {
   const options = { continuations: new Continuations(), policy: { unresolved: 2 } }
   const replies = [text('Unknown'), text('left'), text('right'), text('Unknown'), text('resolved')]

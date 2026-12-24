@@ -208,6 +208,30 @@ test('inference queue serializes work, honors cancellation and recovers after a 
   assert.deepEqual(calls, [1, 3, 4])
 })
 
+test('draining a canceled inference waits for final usage before changing trial owners', async () => {
+  const started = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const controller = new AbortController()
+  const charges = []
+  let owner = 'first'
+  const queue = serial(async () => {
+    started.resolve()
+    await release.promise
+    charges.push(owner)
+  })
+  const running = queue.run({}, null, controller.signal)
+  await started.promise
+  controller.abort()
+  await assert.rejects(running, { name: 'AbortError' })
+  const drained = queue.drain().then(() => { owner = 'second' })
+  await Promise.resolve()
+  assert.equal(owner, 'first')
+  release.resolve()
+  await drained
+  assert.deepEqual(charges, ['first'])
+  assert.equal(owner, 'second')
+})
+
 test('canceled queued work still occupies the queue until it is drained', async () => {
   const gate = Promise.withResolvers()
   const calls = []

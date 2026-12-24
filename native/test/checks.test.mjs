@@ -30,6 +30,8 @@ test('batch verification uses original offsets, a single reviewable patch and re
   const changes = [{ path: 'module', offset: 3, source: 'three', candidate: 'C' },
     { path: 'module', source: 'one', candidate: 'A\nB' },
     { path: 'caller', source: 'original', candidate: 'changed', complete: true }]
+  assert.equal((await verify({ ...changes[0], anchor: 'e' })).status, 'fail')
+  assert.equal((await verify({ ...changes[0], anchor: 'absent' })).status, 'unknown')
   for (const invalid of [[], [...changes, changes[1]], [...changes, { ...changes[0], path: 'other' }],
     [changes[0], { ...changes[2], source: 'stale' }]]) {
     assert.equal((await verify.review(invalid)).status, 'unknown')

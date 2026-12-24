@@ -24,12 +24,12 @@ function scalarCheck(source, goal) {
   return test
 }
 
-export function executionCheck({ source, goal, path, complete, offset }, verifyEdit, signal) {
+export function executionCheck({ source, goal, path, complete, offset, checkAnchor }, verifyEdit, signal) {
   const local = complete && scalarCheck(source, goal)
   if (!local && !verifyEdit) return
   const evaluate = async (before, after) => {
     const candidate = source.replace(before, () => after)
-    const input = Object.freeze({ source, candidate, path, complete, offset })
+    const input = Object.freeze({ source, candidate, path, complete, offset, ...(checkAnchor && { anchor: before }) })
     for (const check of [verifyEdit, local]) {
       if (!check) continue
       signal?.throwIfAborted()
@@ -46,7 +46,8 @@ export function executionCheck({ source, goal, path, complete, offset }, verifyE
       const detailed = Array.isArray(checks) && checks.length > 0 && checks.length <= 16 &&
         Array.from(checks).every(item => ['pass', 'fail'].includes(item?.status) && typeof item.feedback === 'string' &&
           item.feedback.length <= 1024) && checks.some(item => item.status === 'fail')
-      return { status: 'fail', ...(detailed && { checks: checks.map(({ status, feedback }) => ({ status, feedback })),
+      return { status: 'fail', ...(check === verifyEdit && result.conflict === true && { conflict: true }),
+        ...(detailed && { checks: checks.map(({ status, feedback }) => ({ status, feedback })),
         verifier: check === local ? 'local' : 'host' }), feedback: typeof feedback === 'string' && feedback.length <= 1024
         ? feedback : 'The check failed.' }
     }

@@ -166,6 +166,44 @@ test('an explicit decision not to select is preserved', async () => {
   }), decision)
 })
 
+test('a missing read retires its path but preserves earlier host evidence under both schemas', async () => {
+  for (const field of ['path', 'file_path']) {
+    const hits = field === 'path' ? 'gone.ts:2: value\nengine.ts:53: DeltaMeter' :
+      'module/lib/gone.ts\nLine 2: value\nmodule/lib/engine.ts\nLine 53: DeltaMeter'
+    const missing = pair('File not found', 'lost', 'read')
+    missing[0].tool_calls[0].function.arguments = JSON.stringify({ [field]: 'module/lib/gone.ts' })
+    const input = request(field, ...pair(hits), ...missing, ...pair('No matches found', 'later'))
+    const original = structuredClone(input)
+    input.max_tokens = 98
+    const result = await infer(input, async step => {
+      assert.equal(step.max_completion_tokens, 98)
+      assert.deepEqual(keys(step), ['module/lib/engine.ts:53'])
+      return choose(keys(step)[0])
+    })
+    assert.equal(result.calls[0].params[field], 'module/lib/engine.ts')
+    assert.deepEqual(input.messages, original.messages)
+    missing[1].content = 'Permission denied'
+    await infer(input, async step => {
+      assert.equal(step, input)
+      return { calls: [{ functionName: 'read' }] }
+    })
+  }
+})
+
+test('a distinct unread span in the same file can support a failed edit', async () => {
+  const visit = pair('contents', 'seen', 'read')
+  visit[0].tool_calls[0].function.arguments = JSON.stringify({ path: 'module/lib/codec.ts', offset: 1, limit: 60 })
+  const input = request('path', ...pair('codec.ts:14: value\ncodec.ts:220: DeltaMeter'), ...visit)
+  input.messages[0].content = input.messages[0].content.replace('read', 'read then edit')
+  input.tools.push(tool('edit', {}, []))
+  const result = await infer(input, async step => {
+    if (step === input) return { content: 'incomplete' }
+    assert.deepEqual(keys(step), ['module/lib/codec.ts:220'])
+    return choose(keys(step)[0])
+  })
+  assert.equal(result.calls[0].params.offset, 204)
+})
+
 test('a serialized private selection must name just one permitted reference', async () => {
   const input = request('path')
   const serialized = { name: 'rereact_select_reference', arguments: { reference: 'DeltaMeter' } }

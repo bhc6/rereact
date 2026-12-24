@@ -24,6 +24,16 @@ export function keywords(issue) {
   return [...weights].sort((left, right) => right[1] - left[1]).slice(0, 16).map(([word]) => word)
 }
 
+export function commandTerms(issue) {
+  const title = new Set(keywords(issue.split('\n', 1)[0]))
+  const terms = new Set()
+  for (const match of issue.matchAll(/^\s*\$\s+[\w.-]+\s+([a-zA-Z][\w-]{2,50})\b/gm)) {
+    for (const word of match[1].toLowerCase().split(/[-_]/))
+      if (title.has(word)) terms.add(word)
+  }
+  return [...terms].slice(0, 3)
+}
+
 function candidates(output, words, issue) {
   const matches = []
   let path
