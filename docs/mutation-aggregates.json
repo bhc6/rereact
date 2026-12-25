@@ -1,0 +1,416 @@
+{
+  "report": {
+    "seal": {
+      "registration": "31c34622aaea239d8be20841fb2379d7d8ade94beb4c6bd0c4011a13f6d712fe",
+      "events": "5276758581ff7b1091e0ce7b97b7e974850e440c3bc18fa62a3251b35d0761b6",
+      "ms": 96706
+    },
+    "scorer": "f3e2c3c93135b13ef46d1888f54b47067c705ca71530a5ce5ce0c99f1d1f6453",
+    "ms": 128189,
+    "discrepancies": [],
+    "all": {
+      "n": 164,
+      "totals": {
+        "model": {
+          "candidates": 524,
+          "correct": 102,
+          "reach": 63,
+          "first": 27,
+          "publicPass": 117,
+          "falsePass": 30,
+          "both": 63,
+          "modelOnly": 0,
+          "baselineOnly": 0
+        },
+        "modelPublic": {
+          "candidates": 117,
+          "correct": 87,
+          "reach": 51,
+          "first": 49,
+          "publicPass": 117,
+          "falsePass": 30,
+          "both": 51,
+          "modelOnly": 12,
+          "baselineOnly": 0
+        },
+        "matched": {
+          "candidates": 519,
+          "correct": 25,
+          "reach": 21,
+          "first": 9,
+          "publicPass": 45,
+          "falsePass": 23,
+          "both": 13,
+          "modelOnly": 50,
+          "baselineOnly": 8
+        },
+        "raw8": {
+          "candidates": 1274,
+          "correct": 48,
+          "reach": 39,
+          "first": 9,
+          "publicPass": 77,
+          "falsePass": 42,
+          "both": 20,
+          "modelOnly": 43,
+          "baselineOnly": 19
+        },
+        "filtered8": {
+          "candidates": 706,
+          "correct": 148,
+          "reach": 62,
+          "first": 45,
+          "publicPass": 250,
+          "falsePass": 114,
+          "both": 30,
+          "modelOnly": 33,
+          "baselineOnly": 32
+        },
+        "filtered16": {
+          "candidates": 1248,
+          "correct": 155,
+          "reach": 66,
+          "first": 45,
+          "publicPass": 343,
+          "falsePass": 204,
+          "both": 30,
+          "modelOnly": 33,
+          "baselineOnly": 36
+        },
+        "modelSelected": {
+          "candidates": 155,
+          "correct": 58,
+          "reach": 58,
+          "first": 58,
+          "publicPass": 67,
+          "falsePass": 18,
+          "both": 58,
+          "modelOnly": 5,
+          "baselineOnly": 0
+        }
+      },
+      "inside": 7,
+      "outsideOnly": 33,
+      "decision": "stop"
+    },
+    "supported": {
+      "n": 106,
+      "totals": {
+        "model": {
+          "candidates": 450,
+          "correct": 91,
+          "reach": 53,
+          "first": 18,
+          "publicPass": 117,
+          "falsePass": 30,
+          "both": 53,
+          "modelOnly": 0,
+          "baselineOnly": 0
+        },
+        "modelPublic": {
+          "candidates": 117,
+          "correct": 87,
+          "reach": 51,
+          "first": 49,
+          "publicPass": 117,
+          "falsePass": 30,
+          "both": 51,
+          "modelOnly": 2,
+          "baselineOnly": 0
+        },
+        "matched": {
+          "candidates": 445,
+          "correct": 23,
+          "reach": 19,
+          "first": 8,
+          "publicPass": 45,
+          "falsePass": 23,
+          "both": 13,
+          "modelOnly": 40,
+          "baselineOnly": 6
+        },
+        "raw8": {
+          "candidates": 818,
+          "correct": 36,
+          "reach": 27,
+          "first": 8,
+          "publicPass": 77,
+          "falsePass": 42,
+          "both": 18,
+          "modelOnly": 35,
+          "baselineOnly": 9
+        },
+        "filtered8": {
+          "candidates": 250,
+          "correct": 136,
+          "reach": 50,
+          "first": 44,
+          "publicPass": 250,
+          "falsePass": 114,
+          "both": 28,
+          "modelOnly": 25,
+          "baselineOnly": 22
+        },
+        "filtered16": {
+          "candidates": 343,
+          "correct": 139,
+          "reach": 51,
+          "first": 44,
+          "publicPass": 343,
+          "falsePass": 204,
+          "both": 28,
+          "modelOnly": 25,
+          "baselineOnly": 23
+        },
+        "modelSelected": {
+          "candidates": 105,
+          "correct": 49,
+          "reach": 49,
+          "first": 49,
+          "publicPass": 67,
+          "falsePass": 18,
+          "both": 49,
+          "modelOnly": 4,
+          "baselineOnly": 0
+        }
+      },
+      "inside": 6,
+      "outsideOnly": 25,
+      "decision": "inconclusive"
+    },
+    "unsupported": {
+      "n": 58,
+      "totals": {
+        "model": {
+          "candidates": 74,
+          "correct": 11,
+          "reach": 10,
+          "first": 9,
+          "publicPass": 0,
+          "falsePass": 0,
+          "both": 10,
+          "modelOnly": 0,
+          "baselineOnly": 0
+        },
+        "modelPublic": {
+          "candidates": 0,
+          "correct": 0,
+          "reach": 0,
+          "first": 0,
+          "publicPass": 0,
+          "falsePass": 0,
+          "both": 0,
+          "modelOnly": 10,
+          "baselineOnly": 0
+        },
+        "matched": {
+          "candidates": 74,
+          "correct": 2,
+          "reach": 2,
+          "first": 1,
+          "publicPass": 0,
+          "falsePass": 0,
+          "both": 0,
+          "modelOnly": 10,
+          "baselineOnly": 2
+        },
+        "raw8": {
+          "candidates": 456,
+          "correct": 12,
+          "reach": 12,
+          "first": 1,
+          "publicPass": 0,
+          "falsePass": 0,
+          "both": 2,
+          "modelOnly": 8,
+          "baselineOnly": 10
+        },
+        "filtered8": {
+          "candidates": 456,
+          "correct": 12,
+          "reach": 12,
+          "first": 1,
+          "publicPass": 0,
+          "falsePass": 0,
+          "both": 2,
+          "modelOnly": 8,
+          "baselineOnly": 10
+        },
+        "filtered16": {
+          "candidates": 905,
+          "correct": 16,
+          "reach": 15,
+          "first": 1,
+          "publicPass": 0,
+          "falsePass": 0,
+          "both": 2,
+          "modelOnly": 8,
+          "baselineOnly": 13
+        },
+        "modelSelected": {
+          "candidates": 50,
+          "correct": 9,
+          "reach": 9,
+          "first": 9,
+          "publicPass": 0,
+          "falsePass": 0,
+          "both": 9,
+          "modelOnly": 1,
+          "baselineOnly": 0
+        }
+      },
+      "inside": 1,
+      "outsideOnly": 8,
+      "decision": "inconclusive"
+    }
+  },
+  "audit": {
+    "routes": "dc52416d0258c911581a7b138d6165918cc7d09ce8d9e191570f2739f79cffdc",
+    "judgments": "6a6e0cb27999d900b1353fb9e054ef8dfc5d9cc6cf868bb1a7a843e639653605",
+    "counts": {
+      "det_delivered": 62,
+      "det_false_public": 18,
+      "model_delivered": 117,
+      "model_false_public": 18,
+      "cascade_delivered": 139,
+      "cascade_false_public": 23,
+      "random_delivered": 103,
+      "random_false_public": 18,
+      "historical_delivered": 155,
+      "historical_false_public": 18,
+      "routed": 102,
+      "routed_success": 31,
+      "routed_success_no_examples": 9,
+      "searched": 15743,
+      "tested": 8211,
+      "accepted": 610,
+      "local_tasks": 6,
+      "only_nonlocal_outside": 33
+    },
+    "correct": {
+      "det": 44,
+      "model": 58,
+      "cascade": 75,
+      "random": 55,
+      "historical": 58,
+      "matched": 21,
+      "expanded": 66,
+      "nonlocal": 59
+    },
+    "tests": {
+      "model": {
+        "n": 164,
+        "wins": 18,
+        "losses": 1,
+        "p": 7.62939453125e-05,
+        "delta": 0.10365853658536585,
+        "ci": [
+          0.054878048780487805,
+          0.1524390243902439
+        ]
+      },
+      "det": {
+        "n": 164,
+        "wins": 31,
+        "losses": 0,
+        "p": 9.313225746154785e-10,
+        "delta": 0.18902439024390244,
+        "ci": [
+          0.13414634146341464,
+          0.25
+        ]
+      },
+      "random": {
+        "n": 164,
+        "wins": 20,
+        "losses": 0,
+        "p": 1.9073486328125e-06,
+        "delta": 0.12195121951219512,
+        "ci": [
+          0.07317073170731707,
+          0.17682926829268292
+        ]
+      },
+      "historical": {
+        "n": 164,
+        "wins": 18,
+        "losses": 1,
+        "p": 7.62939453125e-05,
+        "delta": 0.10365853658536585,
+        "ci": [
+          0.054878048780487805,
+          0.1524390243902439
+        ]
+      },
+      "nonlocal_vs_matched": {
+        "n": 164,
+        "wins": 49,
+        "losses": 11,
+        "p": 7.561280982396751e-07,
+        "delta": 0.23170731707317074,
+        "ci": [
+          0.14634146341463414,
+          0.3170731707317073
+        ]
+      },
+      "nonlocal_vs_expanded": {
+        "n": 164,
+        "wins": 33,
+        "losses": 40,
+        "p": 0.48278855684402133,
+        "delta": -0.042682926829268296,
+        "ci": [
+          -0.14634146341463414,
+          0.06097560975609756
+        ]
+      }
+    }
+  },
+  "order": {
+    "correct": {
+      "det_first": 75,
+      "pool_first": 73,
+      "det_only": 44,
+      "pool_only": 58,
+      "both_oracle": 76,
+      "no_local": 75,
+      "det_no_abstain": 45
+    },
+    "counts": {
+      "det_first_delivered": 139,
+      "pool_first_delivered": 139,
+      "det_only_delivered": 62,
+      "pool_only_delivered": 117,
+      "both_oracle_delivered": 132,
+      "no_local_delivered": 139,
+      "det_no_abstain_delivered": 162,
+      "all_pool_tokens": 223146,
+      "all_pool_calls": 652,
+      "all_pool_ms": 360245,
+      "det_first_probes": 3849,
+      "fallback_pool_tokens": 119900,
+      "fallback_pool_calls": 337,
+      "fallback_pool_ms": 189078,
+      "pool_first_probes": 1650
+    },
+    "both_available": {
+      "det1_pool1": 26,
+      "det1_pool0": 3,
+      "det0_pool1": 1,
+      "det0_pool0": 10
+    },
+    "random_routing_expectation": 52.70731707317073,
+    "random_priority_expectation": 74.0,
+    "order_test": {
+      "n": 164,
+      "wins": 3,
+      "losses": 1,
+      "p": 0.625,
+      "delta": 0.012195121951219513,
+      "ci": [
+        -0.012195121951219513,
+        0.036585365853658534
+      ]
+    }
+  }
+}

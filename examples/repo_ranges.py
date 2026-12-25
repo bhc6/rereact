@@ -5,7 +5,10 @@ import re
 import sys
 from pathlib import Path
 
-from swe_flask import dataset, digest
+if __package__:
+    from examples.swe_flask import dataset, digest
+else:
+    from swe_flask import dataset, digest
 
 
 def changed_lines(patch):
@@ -75,6 +78,59 @@ def measure(directory):
     return totals
 
 
-if __name__ == "__main__":
+def sealed_ranges(directory):
+    from collections import Counter
+
+    import duckdb
+
+    from examples.scaling_score import read_arm, select, trial_paths
+
+    summary = json.loads((directory / "summary.json").read_bytes())
+    seal = json.loads((directory / "seal.json").read_bytes())
+    if digest(directory / "seal.json") != summary["seal"] or any(
+            not (directory / name).resolve().is_relative_to(directory.resolve()) or
+            digest(directory / name) != expected for name, expected in seal.items()):
+        raise ValueError("Sealed inputs changed")
+    manifest = json.loads((directory / "registration.json").read_bytes())
+    parquet = directory.parent / "swe-lite.parquet"
+    if digest(parquet) != manifest["dataset"]:
+        raise ValueError("Dataset mismatch")
+    identifiers = summary["ids"]
+    order = [name for name in manifest["ids"] if name not in summary["rejected"]]
+    if identifiers != order[:manifest["target"]] or len(set(identifiers)) != manifest["target"]:
+        raise ValueError("Unexpected evaluation cohort")
+    with duckdb.connect() as connection:
+        references = {name: changed_lines(patch) for name, patch in connection.execute(
+            "SELECT instance_id, patch FROM read_parquet(?)", [str(parquet)]).fetchall() if name in identifiers}
+    totals = {}
+    for identifier in identifiers:
+        root = directory / identifier
+        targets = references[identifier]
+        if not targets:
+            raise ValueError("Missing reference locations")
+        paths = {path for path, _ in targets}
+        for host in manifest["hosts"]:
+            for arm in manifest["arms"]:
+                for multiple in manifest["multipliers"]:
+                    counts = totals.setdefault(f"{host}-{arm}-{multiple}", Counter())
+                    runs, observations = [], set()
+                    for folder, name in trial_paths(root, manifest, host, arm, multiple):
+                        if any((folder / filename).relative_to(directory).as_posix() not in seal for filename in
+                               ("events.json", f"0-{name}.json", f"0-{name}.jsonl", f"0-{name}.patch")):
+                            raise ValueError("Unsealed run")
+                        runs.append(read_arm(folder, name))
+                        observations.update(read_lines(folder / (runs[-1]["key"] + ".jsonl"), host == "pi"))
+                    result = select(runs)
+                    edits = changed_lines(result["diff"])
+                    counts.update(tasks=1, read_file=int(any(path in paths for path, _ in observations)),
+                                  read_range=int(bool(observations & targets)), delivered=int(result["delivered"]),
+                                  edited_file=int(any(path in paths for path, _ in edits)),
+                                  edited_range=int(bool(edits & targets)))
+    return totals
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["--sealed"]:
+    print(json.dumps(sealed_ranges(Path(sys.argv[2]))))
+elif __name__ == "__main__":
     for folder in sys.argv[1:]:
         print(folder, measure(Path(folder)))

@@ -57,6 +57,11 @@ inside that envelope.
 pip install -e ".[dev]"
 ```
 
+The deprecated `Harness(system_prompt=...)` argument remains accepted in its
+original position and has no effect. Configure prompts in the domain or provider.
+The optional [repair audit](docs/mbpp-cascade.zh.md) describes how to verify
+the published counts with the standard library and replay historical sources.
+
 ## Coding with DeepSeek Harness
 
 See the [runtime capability review](docs/runtime-scope.zh.md) and the
@@ -478,6 +483,13 @@ The [continuation study](docs/continuation-benchmarks.zh.md) compares
 native DSH and Pi with decision recursion enabled and disabled. On four
 Flask development tasks, the runtime found relevant files more often,
 but none of the six groups delivered a passing patch.
+
+In the [SWE-bench Lite study](docs/scaling-study.zh.md), Qwen3-0.6B
+resolved **0 of 50** preregistered tasks in every configuration on both
+hosts using the official evaluator locally. The [repository experiments](docs/discovery-study.zh.md)
+track subsequent changes on four repeatedly used Flask tasks. Those
+development results do not change the held-out score. Named peer
+conversations remain [opt-in](native/README.md#keep-a-conversation-with-a-peer).
 
 The [native runtime evaluation](docs/runtime-benchmarks.zh.md) covers the
 complete LongBench v2 Short split and two BFCL V4 non-live categories.

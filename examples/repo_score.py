@@ -12,6 +12,12 @@ ABLATION = (*ARMS, "dsh-single", "pi-single")
 def progress(path, pi, project, targets):
     stream = [json.loads(line) for line in path.read_bytes().splitlines()]
     if pi:
+        for event in stream:
+            if (event["type"] == "tool_execution_end" and event["toolName"] == "grep"
+                    and event.get("isError") and any(
+                        part.get("text", "").startswith("ripgrep (rg) is not available")
+                        for part in event["result"]["content"])):
+                raise RuntimeError(f"Invalid Pi trial {path.name}: ripgrep unavailable during search")
         inputs = {event["toolCallId"]: event["args"] for event in stream if event["type"] == "tool_execution_start"}
         reads = [inputs[event["toolCallId"]].get("path") for event in stream if event["type"] == "tool_execution_end"
                  and event["toolName"] == "read" and event.get("isError") is False]
@@ -46,6 +52,40 @@ def progress(path, pi, project, targets):
             "proposedEdit": "edit" in calls}
 
 
+def compare_nodes(control, treatment):
+    """Compare two scored development runs. An opened peer alone does not establish attribution."""
+    protocol = dict(treatment["protocol"])
+    if not protocol.pop("liveNodes", None) or protocol != control["protocol"]:
+        raise ValueError("Expected identical protocols except for liveNodes")
+    for key in ("scorer", "validator"):
+        if control[key] != treatment[key]:
+            raise ValueError(f"Different {key} versions")
+    paired = []
+    for before, after in zip(control["rows"], treatment["rows"], strict=True):
+        if before["id"] != after["id"] or before["baseline"] != after["baseline"] or before["reference"] != after["reference"]:
+            raise ValueError("Mismatched task or acceptance controls")
+        paired.append((before, after))
+    if len({before["id"] for before, _ in paired}) != len(paired) or not paired:
+        raise ValueError("Expected unique paired tasks")
+    result = {}
+    for arm in ARMS:
+        pairs = [(before[arm], after[arm]) for before, after in paired]
+        summary = {"wins": sum(after["resolved"] and not before["resolved"] for before, after in pairs),
+                   "losses": sum(before["resolved"] and not after["resolved"] for before, after in pairs)}
+        for label, group in zip(("off", "on"), zip(*pairs, strict=True), strict=True):
+            summary[label] = {
+                "tasks": len(group),
+                "resolved": sum(row["resolved"] for row in group),
+                "incorrectPatches": sum(bool(row["bytes"]) and not row["resolved"] for row in group),
+                "opened": sum(row["openedPeer"] for row in group),
+                "revisited": sum(row["revisitedPeer"] for row in group),
+                "resolvedAfterOpen": sum(row["openedPeer"] and row["resolved"] for row in group),
+                "tokens": sum(row["tokens"] for row in group),
+            }
+        result[arm] = summary
+    return result
+
+
 def score(root, target):
     if not __debug__:
         raise RuntimeError("Scoring requires assertions")
@@ -65,6 +105,10 @@ def score(root, target):
     for index, item in enumerate(dataset()):
         group = [records[f"{index}-{arm}"] for arm in arms]
         assert len({(event["goal"], event["base"]) for event in group}) == 1
+        if protocol.get("publicSuite"):
+            source = runs / f"{index}-public.json"
+            assert {event["publicBaseline"] for event in group} == {digest(source)}
+            assert json.loads(source.read_bytes())["base"] == group[0]["base"]
         baseline = validate(index, item, b"", logs, f"{index}-base")
         reference = validate(index, item, item["patch"].encode(), logs, f"{index}-reference")
         assert baseline["exit"] == 1 and baseline["failToPass"] == 0
@@ -82,6 +126,9 @@ def score(root, target):
             patch = runs / (event["key"] + ".patch")
             transcript = runs / (event["key"] + ".jsonl")
             assert digest(patch) == event["patch"] and digest(transcript) == event["transcript"]
+            if isinstance(protocol.get("blockRecovery"), dict) and protocol["blockRecovery"].get("guided"):
+                assert digest(runs / (event["key"] + "-conflicts.json")) == event["conflicts"]
+                assert digest(runs / (event["key"] + "-functions.json")) == event["functions"]
             diff = patch.read_bytes()
             result = validate(index, item, diff, logs, event["key"]) if diff else baseline
             passed = bool(diff and not event["timeout"] and event["status"] == 0 and not event.get("exhausted")
@@ -90,7 +137,9 @@ def score(root, target):
             targets = {line[6:] for line in item["patch"].splitlines() if line.startswith("+++ b/")}
             project = root / event["key"] / ("flask-" + item["base_commit"])
             reviews = [review for review in event["reviews"] if review.get("kind") == "edit-review"]
+            dialogue = {review["event"] for review in event["reviews"] if review.get("kind") == "dialogue"}
             row[arm] = {**progress(transcript, arm.startswith("pi-"), project, targets),
+                        "openedPeer": "open" in dialogue, "revisitedPeer": "follow-up" in dialogue,
                         "reviewedEdits": len(reviews),
                         "approvedEdits": sum(review["accepted"] for review in reviews),
                         "revisedEdits": sum(len(review["attempts"]) > 1 for review in reviews),
@@ -127,3 +176,5 @@ if __name__ == "__main__":
         prepare(Path(sys.argv[2]), ABLATION if "--ablate" in sys.argv else ARMS)
     elif sys.argv[1] == "score":
         score(Path(sys.argv[2]), Path(sys.argv[3]))
+    elif sys.argv[1] == "compare-nodes":
+        print(json.dumps(compare_nodes(*(json.loads(Path(file).read_bytes()) for file in sys.argv[2:])), indent=2))

@@ -25,8 +25,10 @@ const help = [
   '  --guided                  experimental small-file assistance for a local model in auto or atomic mode',
   '  --repository-repair       experimental Python repository repair for local rereact with pytest',
   '  --zero-domain             local rereact with model-directed reasoning and host tools only',
+  '  --live-nodes              allow private follow-up conversations inside rereact',
+  '  --node-calls N            shared inference allowance per dialogue (default 32)',
   '  --no-recursion            disable decision splits and recovery branches in zero-domain mode',
-  '  --check-search MODE      opt into verified edit search (source, independent, dialogue, mentor, adaptive, contract, function, behavior or recursive)',
+  '  --check-search MODE      opt into verified edit search (source, independent, dialogue, mentor, adaptive, contract, function, behavior, recursive or synthesis)',
   '  --check-rounds N         bounded number of verified edit-search rounds (default 4)',
   '  --experience FILE         trusted offline recovery outcomes for zero-domain mode',
   '  --upstream MODEL          serve rereact over REREACT_BASE_URL and REREACT_API_KEY',
@@ -129,6 +131,7 @@ async function main() {
     guided: { type: 'boolean' }, serve: { type: 'boolean' }, 'select-evidence': { type: 'boolean' },
     'repository-repair': { type: 'boolean' },
     'zero-domain': { type: 'boolean' },
+    'live-nodes': { type: 'boolean' }, 'node-calls': string,
     'no-recursion': { type: 'boolean' }, experience: string,
     'check-search': string, 'check-rounds': string,
     upstream: string, 'upstream-bytes': string,
@@ -159,10 +162,16 @@ async function main() {
     if (values['upstream-bytes'] < 8192) throw Error(help)
   }
   if (values['check-search'] !== undefined) {
-    const modes = new Set(['source', 'independent', 'dialogue', 'mentor', 'adaptive', 'contract', 'function', 'behavior', 'recursive'])
+    const modes = new Set(['source', 'independent', 'dialogue', 'mentor', 'adaptive', 'contract', 'function', 'behavior', 'recursive', 'synthesis'])
     if (!modes.has(values['check-search'])) throw Error(help)
-    values['check-rounds'] = integer(values['check-rounds'] ?? '4', 1, 8)
+    if (values['check-search'] !== 'synthesis') values['check-rounds'] = integer(values['check-rounds'] ?? '4', 1, 8)
+    else if (values['check-rounds'] !== undefined) throw Error('--check-rounds does not apply to synthesis')
   } else if (values['check-rounds'] !== undefined) throw Error(help)
+  if (values['node-calls'] !== undefined && !values['live-nodes']) throw Error(help)
+  if (values['live-nodes']) {
+    if (values['no-recursion'] || values['check-search'] || values.experience) throw Error(help)
+    values['zero-domain'] = true
+  }
   if (values.upstream !== undefined) {
     if (!values.upstream.trim() || !values.serve || values.gguf || values.runtime || values['select-evidence'])
       throw Error(help)
@@ -172,7 +181,7 @@ async function main() {
     if (!values['select-evidence']) values['zero-domain'] = true
     if (positionals.length || !(values.gguf || values.upstream) || Object.keys(values).some(key =>
       !['serve', 'port', 'gguf', 'runtime', 'select-evidence', 'zero-domain', 'no-recursion', 'experience',
-        'upstream', 'upstream-bytes', 'check-search', 'check-rounds'].includes(key))) throw Error(help)
+        'upstream', 'upstream-bytes', 'check-search', 'check-rounds', 'live-nodes', 'node-calls'].includes(key))) throw Error(help)
     if (!/^[!-~]{16,}$/.test(process.env.REREACT_SERVE_KEY ?? ''))
       throw Error('Set a private REREACT_SERVE_KEY of at least 16 characters')
     values.port = integer(values.port, 18850, 65535)
@@ -235,8 +244,10 @@ async function main() {
   if (values.gguf || values.upstream) {
     const { localChat, localServer } = await import('./local.mjs')
     const common = { recursion: !values['no-recursion'],
+      liveNodes: values['live-nodes'] && { calls: integer(values['node-calls'], 32, Number.MAX_SAFE_INTEGER) },
       policy: values.experience ? learnPolicy(JSON.parse(readFileSync(values.experience, 'utf8'))) : undefined,
-      ...(values['check-search'] && { checkSearch: { mode: values['check-search'], rounds: values['check-rounds'] } }) }
+      ...(values['check-search'] && { checkSearch: values['check-search'] === 'synthesis' ? 'synthesis' :
+        { mode: values['check-search'], rounds: values['check-rounds'] } }) }
     const engine = values.upstream
       ? (await import('./upstream.mjs')).upstreamChat(env, values.upstream,
         { ...common, window: values['upstream-bytes'] })

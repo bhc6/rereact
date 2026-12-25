@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 
+from rereact.context import UNTRUSTED_TEXT
 from rereact.domains.longbench import LongBenchDomain, LongBenchState, chunk
 from rereact.domains.longmem import NODE_SESSION, NODE_SPAN
 
@@ -195,3 +196,11 @@ def test_satisfies_the_domain_protocol(domain):
     from rereact.domain import DomainPack
 
     assert isinstance(domain, DomainPack)
+
+
+def test_both_prompts_frame_the_document_as_data(domain):
+    st = state()
+    provider = Replies('{"answer": "A"}')
+    domain.answer(st, provider)
+    assert UNTRUSTED_TEXT in provider.prompts[0]
+    assert UNTRUSTED_TEXT in domain._extract_prompt(st, "", "x")

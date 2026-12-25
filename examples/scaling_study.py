@@ -84,7 +84,8 @@ def freeze(out, experience=ROOT / "road-experience/experience.json", discovery=F
                     metric="First 50 valid pairs in order. Exclude only infrastructure or invalid baseline/gold controls. "
                            "Empty patches, agent timeouts, invalid outputs count as failures.",
                     controls="SWE-bench Lite, swebench 5.0.2, local Docker, max_workers=1",
-                    budget="Per-host native development p90. Charge all inferences and final host tool batches. "
+                    budget="Per-host native development maximum. Charge all inferences and final host tool batches. "
+                           "Time includes host startup through exit and pending inference, excluding patch collection. "
                            "Repeat uses native 1x plus a shared prefix of seven independent 1x trials.",
                     policy="Frozen development outcomes only. No location oracle, gold patches or evaluation tests.")
     if all_repositories:

@@ -1,0 +1,103 @@
+{
+  "seal": {
+    "registration": "5c59da4f43559c9954c2a117e10a423ca9c871d2630c8a96bde11676e0f07382",
+    "events": "eea05970da413826f5834875dc6cd7ed9092378c43949cc0436a845d1e37882b"
+  },
+  "passed": false,
+  "by_template": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "all": {
+    "n": 200,
+    "groups": {
+      "raw": 0,
+      "calibrated": 0,
+      "contrast": 0,
+      "shuffle": 0,
+      "parser": 50,
+      "lexical": 50,
+      "order": 0
+    },
+    "views": {
+      "raw": 0,
+      "calibrated": 107,
+      "contrast": 401,
+      "shuffle": 402,
+      "parser": 200,
+      "lexical": 200,
+      "order": 400
+    },
+    "tests": {
+      "parser": {
+        "n": 200,
+        "wins": 0,
+        "losses": 50,
+        "p": 1.7763568394002505e-15,
+        "delta": -0.25,
+        "ci": [
+          -0.31,
+          -0.195
+        ]
+      },
+      "shuffle": {
+        "n": 200,
+        "wins": 0,
+        "losses": 0,
+        "p": 1,
+        "delta": 0.0,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      }
+    }
+  },
+  "hard": {
+    "n": 150,
+    "groups": {
+      "raw": 0,
+      "calibrated": 0,
+      "contrast": 0,
+      "shuffle": 0,
+      "parser": 0,
+      "lexical": 50,
+      "order": 0
+    },
+    "views": {
+      "raw": 0,
+      "calibrated": 93,
+      "contrast": 301,
+      "shuffle": 302,
+      "parser": 0,
+      "lexical": 200,
+      "order": 300
+    },
+    "tests": {
+      "parser": {
+        "n": 150,
+        "wins": 0,
+        "losses": 0,
+        "p": 1,
+        "delta": 0.0,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      },
+      "shuffle": {
+        "n": 150,
+        "wins": 0,
+        "losses": 0,
+        "p": 1,
+        "delta": 0.0,
+        "ci": [
+          0.0,
+          0.0
+        ]
+      }
+    }
+  }
+}

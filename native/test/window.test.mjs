@@ -48,6 +48,26 @@ test('local chat preserves the full DSH transcript, nested schemas and parallel 
   assert.deepEqual(messages, original)
 })
 
+test('only rereact narrows oversized read limits to the host cap, preserving paths and batches', async () => {
+  const fields = { file_path: { type: 'string' },
+    offset: { type: 'number', description: '1-based first line to return. Defaults to 1.' },
+    limit: { type: 'number', description: 'Maximum number of lines to return. Defaults to 37.' } }
+  const tools = ['read', 'edit'].map(name => ({ function: { name, parameters: { type: 'object', properties: fields } } }))
+  const params = { file_path: 'src/notes.txt', offset: 17, limit: 1e16 }
+  const calls = [{ functionName: 'read', params }, { functionName: 'edit', params },
+    { functionName: 'read', params: { ...params, limit: 5 } }]
+  const original = structuredClone(calls)
+  const chat = { async generateResponse() { return { functionCalls: calls, metadata: {}, response: '' } } }
+  const generate = async model => (await generateLocal(chat, { model, tools, messages: [user('Read')] })).calls
+  assert.deepEqual(await generate('rereact-local'), original)
+  assert.deepEqual(await generate('rereact'), [{ ...calls[0], params: { ...params, limit: 37 } }, ...calls.slice(1)])
+  fields.limit.description = 'Default page size 37'
+  assert.deepEqual(await generate('rereact'), original)
+  fields.limit.maximum = 73
+  assert.equal((await generate('rereact'))[0].params.limit, 73)
+  assert.deepEqual(calls, original)
+})
+
 test('local backend rejects incomplete tool pairs and does not fabricate completed calls on truncation', async () => {
   const [call, result] = pair('a', '1')
   assert.throws(() => localHistory([result]), /Unpaired/)

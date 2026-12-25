@@ -55,6 +55,25 @@ export function localHistory(messages) {
   return history
 }
 
+function boundReadLimit(call, schema) {
+  if (call.functionName !== 'read') return call
+  const fields = schema?.properties
+  if (call.params?.offset === 0 && (fields?.offset?.minimum === 1 ||
+      fields?.offset?.description === '1-based first line to return. Defaults to 1.'))
+    call = { ...call, params: { ...call.params, offset: 1 } }
+  if (!Number.isInteger(call.params?.limit)) return call
+  const limit = fields?.limit
+  if (!['number', 'integer'].includes(limit?.type) || limit.enum || limit.const !== undefined) return call
+  let maximum = limit.maximum
+  if (maximum === undefined && fields.file_path?.type === 'string' &&
+      fields.offset?.description === '1-based first line to return. Defaults to 1.') {
+    const match = /^Maximum number of lines to return\. Defaults to (\d+)\.$/.exec(limit.description)
+    if (match) maximum = Number(match[1])
+  }
+  if (!Number.isSafeInteger(maximum) || maximum < 1 || call.params.limit <= maximum) return call
+  return { ...call, params: { ...call.params, limit: maximum } }
+}
+
 export async function generateLocal(chat, request, signal, { thoughtTokens = 0, outputLimit = 768 } = {}) {
   if (!Number.isSafeInteger(outputLimit) || outputLimit < 1 || outputLimit > 32768 ||
       !Number.isSafeInteger(thoughtTokens) || thoughtTokens < 0 || thoughtTokens > outputLimit)
@@ -80,7 +99,9 @@ export async function generateLocal(chat, request, signal, { thoughtTokens = 0, 
   if (calls.some(call => !Object.hasOwn(functions, call.functionName))) throw Error('Tool unavailable')
   const usage = proposal !== undefined ? { thoughtUsed } : {}
   if (answer.metadata.stopReason === 'maxTokens') return { content: answer.response, truncated: true, ...usage }
-  return { content: answer.response, calls, ...usage }
+  const actions = request.model === 'rereact'
+    ? calls.map(call => boundReadLimit(call, functions[call.functionName].params)) : calls
+  return { content: answer.response, calls: actions, ...usage }
 }
 
 function focusTool(tool, keys, fields = {}) {
@@ -91,13 +112,25 @@ function focusTool(tool, keys, fields = {}) {
     properties: { ...properties, ...fields } } } }
 }
 
-export async function automatic(request, infer, signal, count, { selectEvidence, window, onTrace, onDelivery, reviewMode, recovery, refocus = true, repair, onCandidate, semanticChecks, investigateSource = repair !== 'off', zeroDomain = false, onReasoning, verifyEdit, continuations, recursion, policy, lineRecovery, spanRecovery, checkSearch, sourceRoot, blockRecovery } = {}) {
+export async function automatic(request, infer, signal, count, { selectEvidence, window, onTrace, onDelivery, reviewMode, recovery, refocus = true, repair, onCandidate, semanticChecks, investigateSource = repair !== 'off', zeroDomain = false, onReasoning, verifyEdit, continuations, recursion, policy, lineRecovery, spanRecovery, checkSearch, sourceRoot, blockRecovery, dispatch, remainingTokens, liveNodes } = {}) {
   const { messages, tools } = request
   if (summaryRequest(messages)) return infer(request, signal)
   const task = currentTask(messages)
   if (!task) return infer(request, signal)
-  if (zeroDomain) {
-    const general = input => generalStep(input, infer, signal, onReasoning, verifyEdit, { continuations, recursion, policy, lineRecovery, spanRecovery, checkSearch, sourceRoot, blockRecovery })
+  if (zeroDomain || liveNodes) {
+    const general = async input => {
+      const canResume = !input.tools?.length && recursion !== false && policy?.truncated !== 0 &&
+        recovery !== 'off' && (!input.tool_choice || ['auto', 'none'].includes(input.tool_choice))
+      const cap = Math.min(input.max_completion_tokens ?? input.max_tokens ?? 768, 3072)
+      const resume = (messages, answer, generate, parts) =>
+        continueText({ ...input, messages }, answer, cap, generate, signal, count, remainingTokens, parts)
+      const result = await generalStep(input, infer, signal, onReasoning, verifyEdit, {
+        continuations, recursion, policy, lineRecovery, spanRecovery, checkSearch, sourceRoot, blockRecovery, dispatch,
+        remainingTokens, count, liveNodes, window, resumeText: canResume ? resume : undefined,
+      })
+      // A live dialogue owns its view and its remaining call allowance, including continuations.
+      return canResume && !liveNodes ? resume(input.messages, result, infer) : result
+    }
     try {
       return await general(request)
     } catch (error) {
@@ -218,21 +251,33 @@ export async function automatic(request, infer, signal, count, { selectEvidence,
       recheck = sourcePlan(messages, expanded.trace, { ...budget, onTrace })
   }
   result = await recoverLocal(view.stalled ? { ...request, messages: view.messages } : step, result, recheck ?? retry, infer, signal)
+  return continueText(step, result, cap, infer, signal, count, remainingTokens)
+}
+
+async function continueText(step, result, cap, infer, signal, count, remainingTokens, extraCalls = 3) {
   if (!result.truncated || !result.content || result.calls?.length || cap <= 768) return result
   let content = result.content
-  for (let part = 1; part < 4; part++) {
+  for (let part = 0; part < Math.min(3, extraCalls); part++) {
     signal.throwIfAborted()
     const remaining = cap - count(content)
     if (remaining <= 0) break
-    const next = await infer({ model: request.model, max_tokens: Math.min(768, remaining),
+    const followup = { model: step.model, max_tokens: Math.min(768, remaining),
+      temperature: step.temperature, top_p: step.top_p, seed: step.seed,
       messages: [...step.messages, { role: 'assistant', content }, { role: 'user',
-        content: 'Continue exactly where the answer stopped. Do not repeat the previous text or call tools.' }] }, signal)
+        content: 'Continue exactly where the answer stopped. Do not repeat the previous text or call tools.' }] }
+    if (remainingTokens && remainingTokens() < count(JSON.stringify(followup.messages)) + followup.max_tokens) break
+    const next = await infer(followup, signal)
+    signal.throwIfAborted()
     if (!next.content?.trim() || next.calls?.length || content.includes(next.content.trim()) ||
         count(content + next.content) > cap) break
     content += next.content
-    if (!next.truncated) return { content }
+    if (!next.truncated) {
+      const complete = { ...result, content }
+      delete complete.truncated
+      return complete
+    }
   }
-  return { content, truncated: true }
+  return content === result.content ? result : { ...result, content }
 }
 
 export async function localChat(runtime, weights, options = {}) {
@@ -372,7 +417,8 @@ export async function localChat(runtime, weights, options = {}) {
       { trace, reasoning, delivery }, options.onActions)
   }
   const queue = serial(respond)
-  return { respond: queue.run, tokenize: text => model.tokenize(text), detokenize: tokens => model.detokenize(tokens),
+  return { respond: queue.run, drain: queue.drain,
+    tokenize: text => model.tokenize(text), detokenize: tokens => model.detokenize(tokens),
     async close() {
     await queue.drain()
     await context.dispose()
@@ -388,7 +434,7 @@ export function sendCompletion(request, response, result, usage, settings, conti
     index, id: 'call-' + randomUUID(), type: 'function',
     function: { name: functionName, arguments: JSON.stringify(params ?? {}) },
   }))
-  if (result.continuation && delta.tool_calls?.length === 1)
+  if (result.continuation && delta.tool_calls?.length && (result.continuation.dialogue || delta.tool_calls.length === 1))
     continuations.save(delta.tool_calls[0].id, result.continuation)
   const reason = result.truncated ? 'length' : delta.tool_calls ? 'tool_calls' : 'stop'
   const base = { id: 'chatcmpl-' + randomUUID(), model: request.model, created: Math.floor(Date.now() / 1000) }

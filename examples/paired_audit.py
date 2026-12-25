@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -19,8 +20,24 @@ def check(condition, message):
         raise ValueError(message)
 
 
+def read_failure(output):
+    message = str(output).strip().removeprefix("Error: ")
+    if message == "Outside trial scope":
+        return "scope"
+    if message == "File not found":
+        return "missing"
+    if re.fullmatch(r"invalid arguments: limit must be less than or equal to \d+", message):
+        return "limit"
+    if message.startswith("invalid arguments:"):
+        return "arguments"
+    if "EISDIR" in message:
+        return "directory"
+    return "other"
+
+
 def stages(path, pi):
     calls, counts, observed = {}, Counter(), set()
+    terminal = None
     for line in path.read_bytes().splitlines():
         try:
             item = json.loads(line)
@@ -28,6 +45,11 @@ def stages(path, pi):
             counts["invalid_records"] += 1
             continue
         kind = item["type"]
+        if pi and kind == "message_end" and item["message"].get("role") == "assistant":
+            terminal = item["message"].get("stopReason")
+        elif not pi and kind == "final":
+            reason = item.get("reason")
+            terminal = reason.get("kind") if isinstance(reason, dict) else None
         if kind == ("tool_execution_start" if pi else "tool_call"):
             action = item["toolName" if pi else "tool"]
             calls[item["toolCallId" if pi else "callId"]] = action
@@ -44,12 +66,18 @@ def stages(path, pi):
             output = "\n".join(part.get("text", "") for part in output.get("content", []))
         if not success:
             counts["failed_" + action] += 1
+            if action == "read":
+                counts["read_failure_" + read_failure(output)] += 1
         elif action == "edit":
             counts["applied_edits"] += 1
         elif isinstance(output, str) and output.strip() and not output.strip().lower().startswith(
                 ("no matches", "no results", "no files", "error:", "file not found")):
             observed.add(output.strip())
     counts["distinct_observations"] = len(observed)
+    if terminal == ("length" if pi else "max-tokens"):
+        counts["output_truncated"] += 1
+    elif pi and terminal == "error":
+        counts["assistant_error"] += 1
     return counts
 
 
@@ -66,6 +94,8 @@ def measure(row, path):
         counts["excess_" + limit] += max(0, row[field] - cap[limit])
     reason = row.get("exhausted") or (
         "timeout" if row["timeout"] or counts["over_ms"] else
+        "output_limit" if counts["output_truncated"] else
+        "assistant_error" if counts["assistant_error"] else
         "host_error" if row["status"] != 0 else
         "over_budget" if counts["over_tools"] or counts["over_tokens"] else
         "delivered" if row["delivered"] else "no_patch")

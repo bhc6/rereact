@@ -1,0 +1,158 @@
+{
+  "commit": "adc7bcf352ab16828984008e671c95a104c8eecd",
+  "files": {
+    "examples/binding_order.mjs": {
+      "lf": "27da47ce07f0d60976a2766f4ca2001760c513f49ae6899abfbd380773deb78d",
+      "original": "a86b7d7b2ab0c32febd92ec0aff21dc648ed2e6ccd9d325fbd06bfc24b62983b",
+      "crlf": [
+        71
+      ]
+    },
+    "examples/binding_swap.mjs": {
+      "lf": "49b749f77af3cf133dde6c84a1335f12e98c54dc9c1f363c1634cec76b58b31d",
+      "original": "353ee6e95a33073f27562fa8fce2c5e5adb2c17a0030c8599376c882444f67ca",
+      "crlf": [
+        108
+      ]
+    },
+    "examples/binding_trial.mjs": {
+      "lf": "0e84d86f32c176d35d0b103ffb1fe481109e146b2462ba9351185c2d910de15f",
+      "original": "294c8987b92eebf6d3cbe5a0c3b4c25f83ed073ce91e6c9dc34fda981ceba11a",
+      "crlf": [
+        107
+      ]
+    },
+    "examples/envelope_core.mjs": {
+      "lf": "f979fce17c0ab29056b3a43d26ef95c840446a75d9222bc8a1440b7b3ebd1e61",
+      "original": "f979fce17c0ab29056b3a43d26ef95c840446a75d9222bc8a1440b7b3ebd1e61",
+      "crlf": []
+    },
+    "examples/envelope_run.mjs": {
+      "lf": "6d147adf87a7a06171ced7881ef26ec69c9eea3716a85fe178a3b0c4866c8d45",
+      "original": "6d147adf87a7a06171ced7881ef26ec69c9eea3716a85fe178a3b0c4866c8d45",
+      "crlf": []
+    },
+    "examples/envelope_study.py": {
+      "lf": "d154ec0e13939c8c562a6c435c3e346326336dfbdfbd2b26190724722b18ccb6",
+      "original": "673e3eaceac3df7eaff981eeb4df575c61e504560499f60d5aea0398eda74ca3",
+      "crlf": "all"
+    },
+    "examples/fix_docs_score.mjs": {
+      "lf": "afcaad1c8ceb78b6ec092e936cbca8e59fd98f7200ca8d4ce7c8c4525ec6b7da",
+      "original": "0976e0b709952e02a3e722163dbe4767c747959ac2b32340d026732d425fb47b",
+      "crlf": "all"
+    },
+    "examples/fix_tasks.mjs": {
+      "lf": "0aeed463b46fb622b12073e401952778080a95f14bf7c4cc856f0132471e3e86",
+      "original": "f9b9c3512db8de3c1f32dd1299d1a56b691be4feaf41b2ee26e9506558fca0f6",
+      "crlf": "all"
+    },
+    "examples/invariance_data.py": {
+      "lf": "c3f30a9ea4b25b3b18e56545576a31f355a191bb9a715fd6a49a7314c0a2065f",
+      "original": "2379547d15589dd7c1489f6b0dfcb17356c10406d93482cbcb536ab149276e75",
+      "crlf": [
+        97
+      ]
+    },
+    "examples/invariance_run.mjs": {
+      "lf": "3986b7f9ebced0b803e6dec4700d50819fd7ea58a335be2be88b55a1ede9a746",
+      "original": "3f69e680fda4f6105961bc148f2ebdb00c129bf40d3144650d8e70f6572cf7f3",
+      "crlf": [
+        73
+      ]
+    },
+    "examples/invariance_score.py": {
+      "lf": "07b3a0e04180a32b4718b5e5cd9b634d6347445c0f9968dd9d2622a475bc65d9",
+      "original": "f4bded7c78850186d91b6dca1fbbc27f3af2f7a3cb28c1a31f517b6142cb8c7a",
+      "crlf": [
+        136,
+        223
+      ]
+    },
+    "examples/mbpp_public.py": {
+      "lf": "f8e812406517a533f88f7d8119e49e8be54366901f5dd73f16f62bb1b40d728c",
+      "original": "03af0bbf914941aa14940fae3c8189994aafaed11f498b252fba7680e6994b9c",
+      "crlf": "all"
+    },
+    "examples/mbpp_run.mjs": {
+      "lf": "41f3f88630ad24185426786c8e5bfbb13a31cbf4461e8ac31f779aceec258383",
+      "original": "41f3f88630ad24185426786c8e5bfbb13a31cbf4461e8ac31f779aceec258383",
+      "crlf": []
+    },
+    "examples/mbpp_sandbox.py": {
+      "lf": "be7fcedf4ad359f6c4de080c7c30360f6ea173bf71919103cdf2664cdf4ad617",
+      "original": "be7fcedf4ad359f6c4de080c7c30360f6ea173bf71919103cdf2664cdf4ad617",
+      "crlf": []
+    },
+    "examples/mbpp_score.py": {
+      "lf": "405f6bfda64f9a27240698378efb3b6523f4c0ec2b8e97a9f37e95e270ed244e",
+      "original": "405f6bfda64f9a27240698378efb3b6523f4c0ec2b8e97a9f37e95e270ed244e",
+      "crlf": []
+    },
+    "examples/mbpp_space.py": {
+      "lf": "efc0a9b074608ef8352fb785eaa66d9db2e56df327ef4662eff0f17385e813f0",
+      "original": "efc0a9b074608ef8352fb785eaa66d9db2e56df327ef4662eff0f17385e813f0",
+      "crlf": []
+    },
+    "examples/mbpp_study.py": {
+      "lf": "2e70f903a3bbb88dc27d1784c53fdc51d9d318cc76775ad416936690f800b755",
+      "original": "2e70f903a3bbb88dc27d1784c53fdc51d9d318cc76775ad416936690f800b755",
+      "crlf": []
+    },
+    "examples/mutation_policy.py": {
+      "lf": "3d5bb3d7193fc1982171673d916532102503fdac31f0fb4223f05344c39a7051",
+      "original": "3d5bb3d7193fc1982171673d916532102503fdac31f0fb4223f05344c39a7051",
+      "crlf": []
+    },
+    "examples/mutation_run.mjs": {
+      "lf": "0796d05e8c75e3261bedc8ca4e96587c527441bcf23d518f1c1c3c629c375d20",
+      "original": "0796d05e8c75e3261bedc8ca4e96587c527441bcf23d518f1c1c3c629c375d20",
+      "crlf": []
+    },
+    "examples/mutation_score.mjs": {
+      "lf": "f3e2c3c93135b13ef46d1888f54b47067c705ca71530a5ce5ce0c99f1d1f6453",
+      "original": "f3e2c3c93135b13ef46d1888f54b47067c705ca71530a5ce5ce0c99f1d1f6453",
+      "crlf": []
+    },
+    "examples/mutation_space.mjs": {
+      "lf": "368d040a7830e8a3a7563ec86ab7d07322af7c966c758ee222d173efa41292c2",
+      "original": "368d040a7830e8a3a7563ec86ab7d07322af7c966c758ee222d173efa41292c2",
+      "crlf": []
+    },
+    "examples/selection_probe.mjs": {
+      "lf": "3e03fd52f63a6b59c072649394915266e55e547ddd3bc3d012d6608f596b3454",
+      "original": "3e03fd52f63a6b59c072649394915266e55e547ddd3bc3d012d6608f596b3454",
+      "crlf": []
+    },
+    "native/example-check.mjs": {
+      "lf": "0fa209657669c577ff0e9d817a3558ea0b0f26fa1844519fbb79d2b6667b8ff8",
+      "original": "3f85671f2394279170a4bf5472d68a972827b5f21c0f82160b6f08c27b50bdfa",
+      "crlf": "all"
+    },
+    "native/example-repair.mjs": {
+      "lf": "9181b084ea6c5c91996ee86cde92c5fa72a031ea9017949bb924a41b46e705f8",
+      "original": "964d15488fd7d45c5801cb0a3d96013294f4a27ce2fdacbafaa34dc0acce8233",
+      "crlf": "all"
+    },
+    "native/function-scope.mjs": {
+      "lf": "56fcf11ab0f57e3fdd5a86c976f07fd9257fd769aa766b2b033a8deff0c2f5ec",
+      "original": "56fcf11ab0f57e3fdd5a86c976f07fd9257fd769aa766b2b033a8deff0c2f5ec",
+      "crlf": []
+    },
+    "native/local.mjs": {
+      "lf": "c6a69a6a7ed39cca7ab2bf9b996c4a1fb7bab48457226e297a8ad36631300ee5",
+      "original": "d0ce939ecac5a69a53cca442565d0ba795ffc0cb6e4966e8f1d786798faedd47",
+      "crlf": "all"
+    },
+    "native/package-lock.json": {
+      "lf": "119be57dc3f7be5444d2ce58c653c1b3dd3356c2e90ce7e1724e6ab285038071",
+      "original": "8b59379376805afc2fc737263db8112b78828601862d5c2d9dbdee1ced48dd9d",
+      "crlf": "all"
+    },
+    "native/policy.mjs": {
+      "lf": "6993ea0b95b2e1cc9c49d32f2e1c6b4cb8a31ca71cefbf0500d2a13ed5c13ef7",
+      "original": "c92503bd124e5d328e39b03f2a2512bf3afdf03cbd34759fee495080c493c03d",
+      "crlf": "all"
+    }
+  }
+}

@@ -19,6 +19,30 @@ test('arbitrary host batch is preserved, no domain keyword routing or tool execu
   assert.equal(result, batch)
 })
 
+test('general text generation resumes inside the original allowance without tools or partial actions', async () => {
+  const input = { messages, max_completion_tokens: 800, seed: 4, temperature: 0.5, top_p: 0.8 }
+  const first = { content: 'a'.repeat(768), truncated: true }
+  const complete = await run(input, async step => {
+    if (step.messages === messages) return first
+    assert.equal(step.tools, undefined)
+    for (const field of ['seed', 'temperature', 'top_p']) assert.equal(step[field], input[field])
+    assert.equal(step.max_tokens, 32)
+    assert.deepEqual(step.messages.slice(0, 2), messages)
+    return { content: 'done' }
+  })
+  assert.equal(complete.content, first.content + 'done')
+  for (const options of [{ policy: { truncated: 0 } }, { remainingTokens: () => 2 }, { recursion: false }]) {
+    assert.equal(await run(input, async step => {
+      assert.equal(step.messages, messages)
+      return first
+    }, options), first)
+  }
+  const repeated = await run(input, async step => step.messages === messages ? first : { content: 'aaaa' })
+  assert.equal(repeated, first)
+  const action = { calls: [{ functionName: 'read' }], content: 'partial' }
+  assert.equal(await run(input, async step => step.messages === messages ? first : action), first)
+})
+
 test('nested analysis keeps policies, hides host tools from children, merges in order', async () => {
   const replies = [{ content: 'draft' }, split('a', 'b'), split('c', 'd'), { content: 'C' }, { content: 'D' },
     { content: 'A' }, { content: 'B' }, { content: 'answer' }]

@@ -19,6 +19,7 @@ Two invariants hold everywhere:
 from __future__ import annotations
 
 import json
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -58,6 +59,7 @@ class Harness:
     tau: float = 0.85
     learn: bool = True
     trace: bool = True
+    #: Deprecated, retained in its original positional slot for compatibility.
     system_prompt: str | None = None
     #: Sibling concurrency. Default is sequential; raise it for domains whose
     #: leaves are independent and I/O-bound, which is the common case.
@@ -71,6 +73,13 @@ class Harness:
     policy: Policy | None = None
 
     def __post_init__(self) -> None:
+        if self.system_prompt is not None:
+            warnings.warn(
+                "Harness.system_prompt is deprecated and has no effect. "
+                "Configure the system prompt in the domain or provider.",
+                DeprecationWarning,
+                stacklevel=3,
+            )
         missing = [t.model_id for t in self.ladder.tiers if t.model_id not in self.providers]
         if missing:
             raise DomainError(f"no provider for ladder tier(s): {', '.join(missing)}")
@@ -272,11 +281,13 @@ class Harness:
     ) -> NodeContext:
         """Assemble ``C_v``.
 
-        The only place a node's prompt is built, so the projection rule -- a
-        node never inherits its parent's transcript -- holds for every path
-        through the kernel, batched or not.
+        The one place the kernel builds a node's *context object*, so the
+        projection rule -- a node never inherits its parent's transcript --
+        holds for every path through the kernel, batched or not. A domain may
+        still build its own request text without calling ``render()`` (LongMem
+        does), so this is not the only place a prompt is written.
         """
-        return NodeContext(
+        context = NodeContext(
             node=node,
             global_goal=r.goal,
             parent_bindings=dict(node.inputs),
@@ -286,6 +297,15 @@ class Harness:
             attempt=attempt,
             last_failure=last_failure if self.retry.require_difference else None,
         )
+        omitted = context.omitted_rules()
+        if omitted:
+            r.ctx.log(
+                "rules_omitted",
+                node,
+                f"{len(omitted)} rule(s) did not fit in NodeContext.render()'s budget",
+                rules=omitted,
+            )
+        return context
 
     def _accept(
         self,

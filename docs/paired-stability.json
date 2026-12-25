@@ -1,0 +1,40 @@
+{
+  "receipts": {
+    "rows": {
+      "hit_absent": 69,
+      "hit_hit": 40,
+      "hit_miss": 5,
+      "miss_absent": 22,
+      "absent_miss": 17,
+      "absent_absent": 109,
+      "miss_hit": 9,
+      "absent_hit": 42,
+      "miss_miss": 7
+    },
+    "changed_docs": 8
+  },
+  "functions": {
+    "det": {
+      "hit_hit": 70,
+      "absent_absent": 16,
+      "miss_miss": 14
+    },
+    "model": {
+      "hit_hit": 47,
+      "absent_absent": 27,
+      "absent_hit": 8,
+      "hit_absent": 5,
+      "absent_miss": 4,
+      "miss_absent": 2,
+      "miss_miss": 5,
+      "hit_miss": 2
+    },
+    "cascade": {
+      "hit_hit": 72,
+      "absent_absent": 12,
+      "absent_miss": 3,
+      "miss_miss": 11,
+      "absent_hit": 2
+    }
+  }
+}

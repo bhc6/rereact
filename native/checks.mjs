@@ -6,11 +6,11 @@ import { digest, localPath } from './policy.mjs'
 
 function stage(cwd, paths, changes) {
   const grouped = new Map()
-  for (const { path, source, candidate, offset = 1, complete } of changes) {
+  for (const { path, source, candidate, offset = 1, complete, anchor } of changes) {
     if (!paths.includes(path) || typeof source !== 'string' || !source || typeof candidate !== 'string' ||
         !Number.isSafeInteger(offset) || offset < 1 || complete && offset !== 1) return
     if (!grouped.has(path)) grouped.set(path, [])
-    grouped.get(path).push({ source, candidate, first: offset - 1, complete })
+    grouped.get(path).push({ source, candidate, first: offset - 1, complete, anchor })
   }
   const staged = new Map()
   for (const [path, parts] of grouped) {
@@ -20,10 +20,16 @@ function stage(cwd, paths, changes) {
     const lines = original.split(newline)
     let cursor = 0
     const output = []
-    for (const { source, candidate, first, complete } of parts.sort((left, right) => left.first - right.first)) {
+    for (const { source, candidate, first, complete, anchor } of parts.sort((left, right) => left.first - right.first)) {
       const end = first + source.split('\n').length
       if (first < cursor || end > lines.length || lines.slice(first, end).join('\n') !== source ||
           complete && !(end === lines.length || end === lines.length - 1 && !lines[end])) return
+      if (anchor !== undefined) {
+        if (typeof anchor !== 'string' || !anchor.trim() || !source.includes(anchor)) return
+        const text = lines.join('\n')
+        if (text.indexOf(anchor) !== text.lastIndexOf(anchor))
+          return { status: 'fail', feedback: 'The source anchor matches multiple locations in the file.' }
+      }
       if (cursor < first) output.push(lines.slice(cursor, first).join(newline))
       output.push(candidate.replaceAll('\r\n', '\n').replaceAll('\n', newline))
       cursor = end
@@ -52,6 +58,7 @@ export function workspaceVerifier({ root, editable, checks, timeout = 30000 }) {
       const cwd = join(dir, 'work')
       const staged = stage(cwd, paths, changes)
       if (!staged) return unknown
+      if (staged.status === 'fail') return staged
       const baseline = []
       if (review) {
         for (const check of authorized) {

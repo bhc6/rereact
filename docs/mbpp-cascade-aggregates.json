@@ -1,0 +1,271 @@
+{
+  "seal": {
+    "registration": "8af6df162a641ea6c531a2c1912b0b450b6d6fa44c3c8b58ec7d55e381467d38",
+    "events": "dd55a0791ef85b5dd800071573b440fe2a960efd2a2c1dd0b47880dec3d27e49"
+  },
+  "report": {
+    "public": {
+      "deliveries": "4683465daa13c4c31bb1b21dcee6b9c14410bb4f0c41a47f634a7fc1175953c2",
+      "seal": "0f9deee43cafa2f3f8c105c055f3e3d78c751704292d49f27e5a9d48bfe78d66"
+    },
+    "registration": "8af6df162a641ea6c531a2c1912b0b450b6d6fa44c3c8b58ec7d55e381467d38",
+    "passed": false,
+    "original": {
+      "correct": {
+        "det": 70,
+        "model": 54,
+        "cascade": 72,
+        "shuffle": 66,
+        "random": 66,
+        "reverse": 74
+      },
+      "costs": {
+        "model": {
+          "calls": 400,
+          "tokens": 81493,
+          "ms": 98761
+        },
+        "cascade": {
+          "calls": 92,
+          "tokens": 21085,
+          "ms": 29658
+        }
+      },
+      "delivered": {
+        "det": 84,
+        "model": 61,
+        "cascade": 83,
+        "shuffle": 77,
+        "random": 77,
+        "reverse": 83
+      },
+      "routes": 23,
+      "invalid": 5,
+      "references_failed": 1,
+      "public_unknown": 10,
+      "hidden_unknown": 1,
+      "comparisons": {
+        "det": {
+          "n": 100,
+          "wins": 5,
+          "losses": 3,
+          "p": 0.7265625,
+          "delta": 0.02,
+          "ci": [
+            -0.04,
+            0.08
+          ]
+        },
+        "model": {
+          "n": 100,
+          "wins": 24,
+          "losses": 6,
+          "p": 0.0014309063553810122,
+          "delta": 0.18,
+          "ci": [
+            0.08,
+            0.28
+          ]
+        },
+        "shuffle": {
+          "n": 100,
+          "wins": 6,
+          "losses": 0,
+          "p": 0.03125,
+          "delta": 0.06,
+          "ci": [
+            0.02,
+            0.11
+          ]
+        },
+        "random": {
+          "n": 100,
+          "wins": 11,
+          "losses": 5,
+          "p": 0.210113525390625,
+          "delta": 0.06,
+          "ci": [
+            -0.02,
+            0.14
+          ]
+        },
+        "reverse": {
+          "n": 100,
+          "wins": 4,
+          "losses": 6,
+          "p": 0.75390625,
+          "delta": -0.02,
+          "ci": [
+            -0.08,
+            0.04
+          ]
+        }
+      }
+    },
+    "twin": {
+      "correct": {
+        "det": 70,
+        "model": 55,
+        "cascade": 74,
+        "shuffle": 66,
+        "random": 68,
+        "reverse": 74
+      },
+      "costs": {
+        "model": {
+          "calls": 400,
+          "tokens": 85284,
+          "ms": 104900
+        },
+        "cascade": {
+          "calls": 92,
+          "tokens": 22227,
+          "ms": 31566
+        }
+      },
+      "delivered": {
+        "det": 84,
+        "model": 66,
+        "cascade": 88,
+        "shuffle": 77,
+        "random": 80,
+        "reverse": 88
+      },
+      "routes": 23,
+      "invalid": 7,
+      "references_failed": 1,
+      "public_unknown": 10,
+      "hidden_unknown": 1,
+      "comparisons": {
+        "det": {
+          "n": 100,
+          "wins": 7,
+          "losses": 3,
+          "p": 0.34375,
+          "delta": 0.04,
+          "ci": [
+            -0.02,
+            0.1
+          ]
+        },
+        "model": {
+          "n": 100,
+          "wins": 23,
+          "losses": 4,
+          "p": 0.000310748815536499,
+          "delta": 0.19,
+          "ci": [
+            0.1,
+            0.29
+          ]
+        },
+        "shuffle": {
+          "n": 100,
+          "wins": 8,
+          "losses": 0,
+          "p": 0.0078125,
+          "delta": 0.08,
+          "ci": [
+            0.03,
+            0.14
+          ]
+        },
+        "random": {
+          "n": 100,
+          "wins": 10,
+          "losses": 4,
+          "p": 0.1795654296875,
+          "delta": 0.06,
+          "ci": [
+            -0.01,
+            0.13
+          ]
+        },
+        "reverse": {
+          "n": 100,
+          "wins": 4,
+          "losses": 4,
+          "p": 1.0,
+          "delta": 0.0,
+          "ci": [
+            -0.06,
+            0.06
+          ]
+        }
+      }
+    }
+  },
+  "audit": {
+    "judgments": "11982c8395d5ea0db1b0b00d9252ba1166ea72ad9e2d4273966f12fee7a02661",
+    "original": {
+      "both_paths_correct": 43,
+      "either_path_correct": 81,
+      "program_candidates": 1544,
+      "combined_budget": 1262,
+      "fewer_than_16": 8,
+      "length": 5,
+      "det_false_pass": 14,
+      "model_false_pass": 7,
+      "cascade_false_pass": 11,
+      "shuffle_false_pass": 11,
+      "random_false_pass": 11,
+      "reverse_false_pass": 9,
+      "fallback_success": 6,
+      "fallback_delivered": 6,
+      "extra_program_success": 4
+    },
+    "twin": {
+      "both_paths_correct": 44,
+      "either_path_correct": 81,
+      "program_candidates": 1544,
+      "combined_budget": 1262,
+      "fewer_than_16": 8,
+      "length": 6,
+      "det_false_pass": 14,
+      "model_false_pass": 11,
+      "cascade_false_pass": 14,
+      "shuffle_false_pass": 11,
+      "random_false_pass": 12,
+      "reverse_false_pass": 14,
+      "fallback_success": 8,
+      "fallback_delivered": 11,
+      "extra_program_success": 4
+    },
+    "both_versions": {
+      "det": 70,
+      "model": 47,
+      "cascade": 72,
+      "shuffle": 66,
+      "random": 65,
+      "reverse": 71
+    }
+  },
+  "timeout": [
+    {
+      "i": 12,
+      "valid": true,
+      "unknown": 0,
+      "gains": {
+        "det": 0,
+        "model": 0,
+        "cascade": 0,
+        "shuffle": 0,
+        "random": 0,
+        "reverse": 0
+      }
+    },
+    {
+      "i": 13,
+      "valid": true,
+      "unknown": 0,
+      "gains": {
+        "det": 0,
+        "model": 0,
+        "cascade": 0,
+        "shuffle": 0,
+        "random": 0,
+        "reverse": 0
+      }
+    }
+  ]
+}

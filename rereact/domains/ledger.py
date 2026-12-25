@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..batching import BatchPlan
-from ..context import GlobalGoal
+from ..context import UNTRUSTED_TEXT, GlobalGoal
 from ..domain import BaseDomain, EnvState
 from ..errors import DomainError, ProviderError
 from ..providers.base import Provider, parse_json_loose
@@ -113,7 +113,7 @@ class LedgerState(EnvState):
 
 _SYSTEM = (
     "You answer with a single JSON object and nothing else. "
-    "No explanation, no markdown fences, no units."
+    "No explanation, no markdown fences, no units. " + UNTRUSTED_TEXT
 )
 
 
@@ -138,6 +138,7 @@ class LedgerDomain(BaseDomain):
             state.tolerance,
             repr(expr),
             node.inputs.get("quantity"),
+            _SYSTEM,  # a prompt edit must not reuse answers from the old one
         )
 
     def root(self, task: str, env: EnvState) -> TaskNode:

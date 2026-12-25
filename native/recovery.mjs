@@ -40,6 +40,11 @@ export function recoveryAllowed(task) {
   return !restricted.test(task.goal) && !refused.test(task.goal) && Boolean(observations(task.history))
 }
 
+export function declinedAction(content = '') {
+  return /\b(?:denied|refuse|permission|approval|cancelled|canceled|aborted|EACCES|EPERM)\b|拒绝|权限|取消/i.test(content) ||
+    /(?:^|[.!?\n])\s*not (?:allowed|permitted)\b|\b(?:I|we|you|access|edits?|editing|changes?|tools?|operations?|writing|modifying|actions?)\b[^.!?\n]{0,48}\bnot (?:allowed|permitted)\b|\bnot (?:allowed|permitted) to\b/i.test(content)
+}
+
 const atom = /^[\p{L}\p{N}_][\p{L}\p{N}_.+/@-]{0,127}$/u
 const incompatible = /\b(?:not|no|never|only|except|skip|exclude|without|instead|ignore|omit|compare|explain|calculate|sum|rank|sort|first|last|total|average|difference|convert|format|json|csv|table|redact|hide|secret|private|password|token|sensitive|confidential)\b|不|别|禁止|仅|只|排除|忽略|比较|解释|计算|合计|排序|转换|格式|表格|保密|隐藏|脱敏|密码|密钥|敏感/i
 const declined = /\b(?:refuse|cannot|can't|won't|unable|withheld|restricted|sensitive|confidential|redacted|sorry)\b|不能|无法提供|抱歉|保密|敏感|脱敏/i

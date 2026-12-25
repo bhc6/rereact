@@ -82,3 +82,48 @@ test('the upstream preserves the host tool pair, aggregates usage and projects o
   assert.equal(second.rereact_reasoning[0].resumed, true)
   assert.equal(calls.length, 5)
 })
+
+test('streamed live peers rejoin the provider conversation without exposing private calls to the client', async context => {
+  const tool = (name, params) => ({ role: 'assistant', content: null,
+    tool_calls: [{ type: 'function', id: 'backend', function: { name, arguments: JSON.stringify(params) } }] })
+  const response = content => ({ role: 'assistant', content })
+  const replies = [tool('rereact_consult', { peer: 'source', question: 'Private assignment' }),
+    tool('read', { path: 'src/file.js' }), response('Private reply'),
+    tool('rereact_consult', { peer: 'source', question: 'Revisit the result' }),
+    response('Private revision'), response('Public conclusion')]
+  const inputs = []
+  const api = createServer(async (request, outgoing) => {
+    let body = ''
+    for await (const chunk of request) body += chunk
+    inputs.push(JSON.parse(body))
+    const message = replies.shift()
+    outgoing.end(JSON.stringify({ choices: [{ message, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }],
+      usage: { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 } }))
+  })
+  await new Promise(resolve => api.listen(0, '127.0.0.1', resolve))
+  context.after(() => api.close())
+  const engine = upstreamChat({ REREACT_BASE_URL: 'http://127.0.0.1:' + api.address().port,
+    REREACT_API_KEY: 'provider' }, 'configured', { liveNodes: true })
+  context.after(() => engine.close())
+  const request = { model: 'rereact', stream: true, stream_options: { include_usage: true },
+    messages: [{ role: 'user', content: 'Check the file.' }],
+    tools: ['read', 'edit'].map(name => ({ type: 'function', function: { name, parameters: { type: 'object' } } })) }
+  const ask = async () => {
+    const chunks = []
+    await engine.respond(request, { writeHead() {}, write(data) { chunks.push(data) }, end() {} },
+      AbortSignal.timeout(5000), { external: true })
+    assert.doesNotMatch(chunks.join(''), /Private|rereact_consult|rereact_recall|backend/)
+    return chunks.map(chunk => JSON.parse(chunk.slice(6)))
+  }
+  const first = await ask()
+  assert.equal(first.at(-1).usage.total_tokens, 6)
+  const turn = first[0].choices[0].delta
+  assert.equal(turn.tool_calls[0].function.name, 'read')
+  request.messages.push(turn, { role: 'tool', tool_call_id: turn.tool_calls[0].id, content: 'original file' })
+  const final = await ask()
+  assert.equal(final.at(-1).usage.total_tokens, 12)
+  assert.equal(final[0].choices[0].delta.content, 'Public conclusion')
+  assert.equal(inputs.length, 6)
+  assert.match(JSON.stringify(inputs[4].messages), /original file.*Private reply.*Revisit the result/)
+  assert.ok(!inputs[4].tools.some(tool => tool.function.name === 'edit'))
+})

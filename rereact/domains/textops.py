@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..batching import BatchPlan
-from ..context import GlobalGoal
+from ..context import UNTRUSTED_TEXT, GlobalGoal
 from ..domain import BaseDomain, EnvState
 from ..errors import ProviderError
 from ..providers.base import Provider, parse_json_loose
@@ -136,7 +136,7 @@ def split_sections(document: str, *, max_chars: int = 1200) -> list[Section]:
 _SYSTEM = (
     "You extract facts from text. Answer with JSON only -- no explanation, "
     "no markdown fences. If a value is not present in the text, use null. "
-    "Never invent a value."
+    "Never invent a value. " + UNTRUSTED_TEXT
 )
 
 
@@ -182,7 +182,7 @@ class TextOpsDomain(BaseDomain):
             node_type=NODE_DOCUMENT,
             goal=task,
             # Counts, not contents. Listing every field name here would put the
-            # whole schema into FROM PARENT on every node, which is the same
+            # whole schema into INPUTS on every node, which is the same
             # leak the glossary used to cause -- the schema a node actually
             # needs arrives through ``project``.
             inputs={"sections": len(state.sections), "fields": len(state.fields)},
@@ -220,7 +220,10 @@ class TextOpsDomain(BaseDomain):
             (spec.name, spec.description, spec.grounded, repr(spec.kind), spec.required)
             for spec in self._fields_for(node, state)
         ]
-        return source, specs, self.max_section_chars
+        # ``_SYSTEM`` is sent with every leaf call but is not part of the
+        # rendered context, so without it here a prompt edit would silently
+        # serve answers generated under the previous wording.
+        return source, specs, self.max_section_chars, _SYSTEM
 
     def siblings_are_independent(self, node: TaskNode, env: EnvState) -> bool:
         """Always true here: extraction is map-style.

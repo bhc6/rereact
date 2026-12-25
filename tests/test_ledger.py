@@ -12,13 +12,17 @@ import random
 
 import pytest
 
+from rereact.context import UNTRUSTED_TEXT
 from rereact.domains.ledger import (
     NODE_LOOKUP,
     Expr,
     LedgerDomain,
     LedgerState,
+    _ask_number,
+    _ask_numbers,
     make_ledger_task,
 )
+from rereact.providers.base import Completion
 from rereact.types import NodeResult, Status, TaskNode
 
 
@@ -160,3 +164,18 @@ def test_an_unknown_quantity_fails_rather_than_passing_vacuously():
 def test_state_answer_needs_an_expression():
     with pytest.raises(ValueError):
         _ = LedgerState(document="x").answer
+
+
+def test_the_system_prompt_frames_the_document_as_data():
+    seen = []
+
+    class Provider:
+        model_id = "m"
+
+        def complete(self, prompt, *, system=None, **kw):
+            seen.append(system)
+            return Completion(text='{"value": 1, "q0": 1}')
+
+    assert _ask_number(Provider(), "p", "value") == 1
+    assert _ask_numbers(Provider(), "p", ["q0"]) == [1]
+    assert all(UNTRUSTED_TEXT in system for system in seen)

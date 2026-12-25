@@ -29,6 +29,9 @@ jobs:
         env:
           REREACT_BROWSER: ${{ runner.os == 'Windows' && 'chrome' || '' }}
       - run: npm pack --dry-run --ignore-scripts
+      - name: Run research unit tests without local experiment artifacts
+        working-directory: .
+        run: node --test examples/*.test.mjs
 
   dsh-contract:
     runs-on: ${{ matrix.os }}
@@ -69,11 +72,16 @@ jobs:
       - uses: actions/setup-node@v4
         if: matrix.python-version == '3.13'
         with:
-          node-version: 22
+          node-version: '24.22.3'
 
       - name: Install optional DeepSeek Harness tools
         if: matrix.python-version == '3.13'
         working-directory: rereact/dsh
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Install the native parser packages
+        if: matrix.python-version == '3.13'
+        working-directory: native
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Lint
@@ -81,6 +89,13 @@ jobs:
 
       - name: Test
         run: python -m pytest tests/ -q
+
+      - name: Verify historical sources and published repair counts
+        if: matrix.python-version == '3.13'
+        run: |
+          git fetch --no-tags --depth=1 origin adc7bcf352ab16828984008e671c95a104c8eecd
+          python -S -m examples.repair_snapshot
+          python -S -m examples.repair_release
 
       - name: Smoke-test the offline demo
         # No network, no API key: the scripted providers must carry a full run.

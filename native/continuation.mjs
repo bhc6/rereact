@@ -6,7 +6,7 @@ const hash = value => digest(JSON.stringify(value))
 const canonical = value => Array.isArray(value) ? value.map(canonical) :
   value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort()
     .map(key => [key, canonical(value[key])])) : value
-const signature = (name, params) => hash([name, canonical(params)])
+export const signature = (name, params) => hash([name, canonical(params)])
 const roles = ['system', 'developer', 'user']
 const binding = messages => hash(messages.map(message => roles.includes(message.role)
   ? [message.role, textOf(message)] : [message.role, textOf(message), message.tool_call_id,
@@ -16,18 +16,37 @@ export class Continuations {
   #entries = new Map()
 
   save(id, pending) {
-    if (!pending || !id || Buffer.byteLength(JSON.stringify(pending)) > 65536) return
+    if (!pending || !id || Buffer.byteLength(JSON.stringify(pending)) > (pending.dialogue ? 4194304 : 65536)) return false
     for (const [key, value] of this.#entries) if (value.expires <= Date.now()) this.#entries.delete(key)
     if (this.#entries.size >= 64) this.#entries.delete(this.#entries.keys().next().value)
     this.#entries.set(id, { ...pending, expires: Date.now() + 300_000 })
+    return true
   }
 
   take(messages) {
     const result = messages.at(-1)
     if (result?.role !== 'tool') return
-    const pending = this.#entries.get(result.tool_call_id)
+    let start = messages.length - 1
+    while (messages[start - 1]?.role === 'tool') start--
+    const id = messages[start]?.tool_call_id
+    const pending = this.#entries.get(id)
     if (!pending) return
-    this.#entries.delete(result.tool_call_id)
+    this.#entries.delete(id)
+    if (pending.dialogue) {
+      const turn = messages[start - 1]
+      const calls = turn?.tool_calls
+      if (pending.expires < Date.now() || turn?.role !== 'assistant' || !calls?.length ||
+          calls.length !== messages.length - start || calls.length !== pending.actions.length ||
+          new Set(calls.map(call => call.id)).size !== calls.length ||
+          pending.context !== binding(messages.slice(0, start - 1))) return
+      try {
+        for (const [index, call] of calls.entries()) {
+          if (!call.id || call.id !== messages[start + index].tool_call_id ||
+              pending.actions[index] !== signature(call.function.name, JSON.parse(call.function.arguments))) return
+        }
+      } catch { return }
+      return pending
+    }
     const calls = messages.at(-2)?.tool_calls
     if (pending.expires < Date.now() || calls?.length !== 1 || calls[0].id !== result.tool_call_id ||
         messages.at(-2).role !== 'assistant' || pending.context !== binding(messages.slice(0, -2))) return
@@ -37,6 +56,17 @@ export class Continuations {
     } catch { return }
     return pending
   }
+}
+
+export function dialogueHandoff(request, answer, dialogue) {
+  const pending = { context: binding(request.messages), actions: answer.calls.map(call => signature(call.functionName, call.params)),
+    interface: hash([request.model, canonical(request.tools ?? [])]), dialogue }
+  if (Buffer.byteLength(JSON.stringify(pending)) <= 4194304) return pending
+}
+
+export function resumeDialogue(request, pending) {
+  if (pending?.dialogue && pending.interface === hash([request.model, canonical(request.tools ?? [])]))
+    return pending.dialogue
 }
 
 export function handoff(request, task, answer, questions, round) {

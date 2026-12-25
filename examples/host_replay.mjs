@@ -14,7 +14,8 @@ const weights = join(runtime, 'Qwen3-0.6B-Q8_0.gguf')
 const file = name => join(directory, name)
 const sealed = name => join(control, name)
 const json = name => JSON.parse(readFileSync(sealed(name)))
-const arms = process.argv.includes('--diverse') ? ['feedback', 'diverse'] :
+const arms = process.argv.includes('--synthesis') ? ['native', 'rr', 'synthesis'] :
+  process.argv.includes('--diverse') ? ['feedback', 'diverse'] :
   process.argv.includes('--search') ? ['review', 'rr', 'sample', 'feedback'] :
   ['native', 'review', 'rr', 'span', 'thought']
 const freeze = () => ({ split: 'diagnostic-only', arms, node: process.version, control: hash(sealed('seal.json')),
@@ -34,7 +35,7 @@ save(file('protocol.json'), protocol)
 let inferences, reviews, recursion, variant
 const engine = await localChat(runtime, weights, { zeroDomain: true,
   get recursion() { return recursion },
-  get checkSearch() { return ['feedback', 'sample', 'diverse'].includes(variant) ? variant : undefined },
+  get checkSearch() { return ['feedback', 'sample', 'diverse', 'synthesis'].includes(variant) ? variant : undefined },
   get spanRecovery() { return variant === 'span' || variant === 'thought' },
   get spanGeneration() { return { thoughtTokens: variant === 'thought' ? 512 : 0 } },
   onInference() { inferences++ }, onReasoning(event) { reviews.push(event) } })

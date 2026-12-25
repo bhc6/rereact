@@ -1,0 +1,150 @@
+{
+  "seal": {
+    "registration": "9c39b941647b9b2a7b1535efe7c92d31e0a5aba85d921cc2c55bad2aff83de7e",
+    "events": "de2c84a314b4cee7fdb2063ce5574c12c55f79aae23b8f9f1a1b6d2d9ff47215"
+  },
+  "range": [
+    47788,
+    47809
+  ],
+  "n": {
+    "prefix": 0,
+    "compact": 0,
+    "verified": 1,
+    "unchecked": 0,
+    "modelMerge": 0,
+    "shuffled": 0,
+    "first": 0,
+    "nearest": 0,
+    "parser": 20
+  },
+  "cost": {
+    "prefix": {
+      "calls": 20,
+      "tokens": 643949,
+      "ms": 134594
+    },
+    "compact": {
+      "calls": 20,
+      "tokens": 7967,
+      "ms": 6665
+    },
+    "verified": {
+      "calls": 220,
+      "tokens": 22530,
+      "ms": 29187
+    },
+    "modelMerge": {
+      "calls": 240,
+      "tokens": 26078,
+      "ms": 37400
+    },
+    "unchecked": {
+      "calls": 80,
+      "tokens": 10846,
+      "ms": 12697
+    },
+    "shuffled": {
+      "calls": 220,
+      "tokens": 22435,
+      "ms": 28384
+    }
+  },
+  "diag": {
+    "roots": 80,
+    "valid": 38,
+    "valid_wrong": 27
+  },
+  "gate": false,
+  "specific": false,
+  "paired": {
+    "prefix": {
+      "n": 20,
+      "wins": 1,
+      "losses": 0,
+      "p": 1.0,
+      "delta": 0.05,
+      "ci": [
+        0.0,
+        0.15
+      ]
+    },
+    "compact": {
+      "n": 20,
+      "wins": 1,
+      "losses": 0,
+      "p": 1.0,
+      "delta": 0.05,
+      "ci": [
+        0.0,
+        0.15
+      ]
+    },
+    "unchecked": {
+      "n": 20,
+      "wins": 1,
+      "losses": 0,
+      "p": 1.0,
+      "delta": 0.05,
+      "ci": [
+        0.0,
+        0.15
+      ]
+    },
+    "modelMerge": {
+      "n": 20,
+      "wins": 1,
+      "losses": 0,
+      "p": 1.0,
+      "delta": 0.05,
+      "ci": [
+        0.0,
+        0.15
+      ]
+    },
+    "shuffled": {
+      "n": 20,
+      "wins": 1,
+      "losses": 0,
+      "p": 1.0,
+      "delta": 0.05,
+      "ci": [
+        0.0,
+        0.15
+      ]
+    },
+    "first": {
+      "n": 20,
+      "wins": 1,
+      "losses": 0,
+      "p": 1.0,
+      "delta": 0.05,
+      "ci": [
+        0.0,
+        0.15
+      ]
+    },
+    "nearest": {
+      "n": 20,
+      "wins": 1,
+      "losses": 0,
+      "p": 1.0,
+      "delta": 0.05,
+      "ci": [
+        0.0,
+        0.15
+      ]
+    },
+    "parser": {
+      "n": 20,
+      "wins": 0,
+      "losses": 19,
+      "p": 3.814697265625e-06,
+      "delta": -0.95,
+      "ci": [
+        -1.0,
+        -0.85
+      ]
+    }
+  }
+}

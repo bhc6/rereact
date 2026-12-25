@@ -57,7 +57,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from ..context import GlobalGoal
+from ..context import UNTRUSTED_TEXT, GlobalGoal
 from ..domain import BaseDomain, EnvState
 from ..errors import ProviderError
 from ..providers.base import Provider, parse_json_loose
@@ -80,6 +80,115 @@ _WS = re.compile(r"\s+")
 
 def _norm(text: str) -> str:
     return _WS.sub(" ", (text or "")).strip().lower()
+
+
+#: Failure text the kernel records in ``last_failure``. A leaf prompt built
+#: outside ``NodeContext.render`` has to carry the reason itself, but the
+#: kernel puts *any* failure there -- a grounding rejection, a malformed
+#: reply, a provider outage -- and telling a model that produced invalid JSON
+#: to "quote exactly or return an empty list" steers it to the empty answer,
+#: which verifies. So the reason is classified and each kind gets its own
+#: correction, with the raw text left out of the prompt.
+_MALFORMED = (
+    'Your last reply was not valid JSON of the required shape. Reply with '
+    'JSON only, no prose and no code fence: {"quotes": ["..."]}.'
+)
+_UNGROUNDED = (
+    "A quote you gave is not in the text. Copy the exact characters from the "
+    "text above, or return an empty list."
+)
+#: Markers matched against the *start* of the recorded failure, after the
+#: exception class name. Searching the whole string would let the model's own
+#: rejected reply -- which ``parse_json_loose`` quotes back in its message --
+#: decide which correction it receives next.
+_FAILURE_NOTES = (
+    ("no json found in response", _MALFORMED),
+    ("expected a json object", _MALFORMED),
+    ("expected a list of quotes", _MALFORMED),
+    ("quote not found", _UNGROUNDED),
+    ("no proposed passage could be located", _UNGROUNDED),
+)
+
+
+def _retry_note(failure: Any) -> str:
+    """The correction to append after a failed attempt, or ``""``.
+
+    An unrecognised failure -- a provider outage, a timeout -- gets nothing.
+    Retrying it is the retry policy's job, and a correction aimed at the model
+    would only mislead it about what went wrong.
+    """
+    text = _norm(str(failure or ""))
+    if not text:
+        return ""
+    # ``harness`` records "ClassName: message"; drop the class so the match
+    # starts at the message the raising code wrote. Splitting on the first
+    # ": " would also cut at the opening ": " of "quote not found in the
+    # session: ...", leaving only the quoted fragment to match.
+    for cls in ("providererror: ", "domainerror: ", "valueerror: ", "jsondecodeerror: "):
+        if text.startswith(cls):
+            text = text[len(cls) :]
+            break
+    for marker, note in _FAILURE_NOTES:
+        if text.startswith(marker):
+            return f"\n\nTHE PREVIOUS ATTEMPT WAS REJECTED. {note}"
+    return ""
+
+
+#: Quote lines the answering step is shown. The tail is kept, not the head:
+#: ``_dated_lines`` puts the most recently mentioned evidence last, which is
+#: what a question about the user's current state depends on.
+_EVIDENCE_LINES = 60
+
+
+def _dated_lines(evidence: Sequence[Mapping[str, str]]) -> list[str]:
+    """One line per distinct quote, carrying every date it was said on.
+
+    Dropping the repeat was wrong in a way no prompt could repair. With
+    "Paris" in January, "Berlin" in February and "Paris" again in March, the
+    March line was discarded as a duplicate and the model -- following the
+    rule that the later date wins -- answered Berlin from the two lines left.
+    Keeping the dates on one line preserves both the saving and the order.
+
+    Lines are ordered by their *latest* date, so the freshest evidence sits
+    last and survives the tail clip that the answering step applies.
+    """
+    order: dict[str, list[str]] = {}
+    quotes: dict[str, str] = {}
+    for item in evidence:
+        key = _norm(item["quote"])
+        if not key:
+            continue
+        dates = order.setdefault(key, [])
+        quotes.setdefault(key, item["quote"])
+        if item["date"] not in dates:
+            dates.append(item["date"])
+    ranked = sorted(order, key=lambda key: max(order[key]))
+    return [f"[{', '.join(sorted(order[key]))}] {quotes[key]}" for key in ranked]
+
+
+def _evidence_blocks(
+    lines: Sequence[str],
+    summaries: Sequence[str] | None,
+    items: Sequence[str] | None,
+) -> str:
+    """The evidence as the answering step reads it, one labelled block each.
+
+    The prompt tells the model to trust QUOTES and check anything else
+    against them; that instruction only means something if the model-written
+    lines sit in their own blocks instead of under a quotes heading.
+    """
+    blocks = ["QUOTES (verbatim from dated sessions):\n" + "\n".join(lines)]
+    if summaries:
+        blocks.append(
+            "SUMMARIES (written by a model, may be wrong):\n"
+            + "\n".join(f"- {s}" for s in summaries)
+        )
+    if items:
+        blocks.append(
+            "ITEMS (listed by a model, may be wrong -- count them yourself):\n"
+            + "\n".join(f"{i}. {item}" for i, item in enumerate(items, 1))
+        )
+    return "\n\n".join(blocks)
 
 
 _COUNTING = re.compile(
@@ -173,6 +282,8 @@ QUESTION: {question}
 SESSION:
 {session}
 
+{untrusted}
+
 Quote any passage from this session that helps answer the question -- facts the
 user stated, preferences they expressed, events with dates, or corrections to
 something said earlier. Quote VERBATIM from the session above.
@@ -190,8 +301,12 @@ QUESTION: {question}
 EVIDENCE (each item quoted from a dated session):
 {evidence}
 
+{untrusted}
+
 List every distinct item that the question is asking about. Rules:
 - One line per distinct item, as a short noun phrase.
+- A quote line may carry several dates. Those are the times it was said, not
+  necessarily separate items.
 - The SAME item mentioned in two sessions is ONE item. Merge them.
 - Two different items mentioned in one session are TWO items. Split them.
 - Include an item even if it is mentioned only in passing.
@@ -208,6 +323,8 @@ QUESTION: {question}
 QUOTES FROM THIS SLICE (each from a dated session):
 {evidence}
 
+{untrusted}
+
 Write what these quotes establish, so that someone who never sees them can
 use your summary. Rules:
 - Keep every date and every number. They are what later steps compute with.
@@ -219,27 +336,34 @@ use your summary. Rules:
 Reply with JSON only: {{"summary": "<two or three sentences>"}}"""
 
 _ANSWER = """Answer a question using evidence gathered from a long chat history.
-Each item below was quoted verbatim from a dated session with this user.
+Lines under QUOTES were copied verbatim from a dated session with this user.
+Anything under SUMMARIES or ITEMS was written by a model and may be wrong;
+check it against the quotes before you rely on it.
 
 QUESTION: {question}
 {asked}
-EVIDENCE:
 {evidence}
+
+{untrusted}
 
 Rules:
 - If two items conflict, the one from the LATER date is current -- the user
   changed their mind or updated the fact. Say the current one.
 - Dates are relative to when the question was asked. Compute intervals from
   the dates shown.
+- A line may carry several dates, which are the times that quote was said.
+  Repeated mentions can be one fact restated or separate events; count
+  whichever the question asks for.
 - If the question asks "how many", count the DISTINCT things the evidence
   names. The same item mentioned in two sessions is one item, not two.
-- If the question asks for a suggestion, recommendation or advice, give one,
-  and make it fit what the evidence says this user likes, owns, or has
-  already tried. Do not reply that the history lacks the answer -- the
-  evidence is about the user, not about the suggestion.
-- Otherwise answer the fact from the evidence only, with no outside
-  knowledge, and say plainly when the evidence does not contain it. Do not
-  guess a fact.
+- Answer facts from the evidence only, with no outside knowledge. If the
+  evidence does not contain the fact, say so plainly. Do not guess, and do not
+  offer a suggestion instead. Questions about what was said, done, owned or
+  recommended in the past are questions of fact.
+- Only when QUESTION itself asks you for a new suggestion, recommendation or
+  advice: give one, and make it fit what the evidence says this user likes,
+  owns, or has already tried. The evidence describes the user; it does not
+  need to contain the suggestion.
 
 Reply with JSON only: {{"answer": "<answer>", "basis": "<the date(s) you used>"}}"""
 
@@ -509,7 +633,10 @@ class LongMemDomain(BaseDomain):
         this pack instead of forking it.
         """
         return _EXTRACT.format(
-            question=state.question, asked=asked, session=rendered
+            question=state.question,
+            asked=asked,
+            session=rendered,
+            untrusted=UNTRUSTED_TEXT,
         )
 
     def _session_prompt(self, state: LongMemState, rendered: str) -> str:
@@ -542,11 +669,14 @@ class LongMemDomain(BaseDomain):
         session = self._session(node, state)
         turns = self._turns(node, state)
         rendered = session.render(turns)
-        data = self._ask(
-            executor,
-            self._session_prompt(state, rendered),
-            tokens=400,
-        )
+        prompt = self._session_prompt(state, rendered)
+        # This prompt is built without ``context.render()``, so a retry has to
+        # be told what went wrong here. At temperature 0 it would otherwise
+        # send the same request again and get the same rejected reply.
+        correction = _retry_note(getattr(context, "last_failure", None))
+        if correction:
+            prompt += correction
+        data = self._ask(executor, prompt, tokens=400)
         quotes = data.get("quotes")
         if isinstance(quotes, str):
             quotes = [quotes]
@@ -703,32 +833,31 @@ class LongMemDomain(BaseDomain):
             state.answer = "The chat history does not contain this information."
             return state.answer
 
-        seen: set[str] = set()
-        lines: list[str] = []
-        for item in state.evidence:
-            key = _norm(item["quote"])
-            if key in seen:
-                continue  # the same fact quoted by two sessions adds nothing
-            seen.add(key)
-            lines.append(f"[{item['date']}] {item['quote']}")
+        # Chosen once, before any model call. Every stage below works on the
+        # same lines, so a summary can never describe a quote the answering
+        # step was not shown, and the clip cannot drop the newest evidence
+        # that ``_dated_lines`` deliberately placed last.
+        lines = _dated_lines(state.evidence)[-_EVIDENCE_LINES:]
 
         asked = (
             f"(The question is being asked on {state.question_date}.)\n"
             if state.question_date
             else ""
         )
-        evidence = "\n".join(lines[:60])
-        if self.synthesise and len(lines) > 1:
-            evidence = self._synthesise(state, executor, lines) or evidence
-        if _counts(state.question) and len(lines) > 1:
-            evidence = self._enumerate(state, executor, evidence) or evidence
+        summaries = self._synthesise(state, executor, lines) if (
+            self.synthesise and len(lines) > 1
+        ) else None
+        items = self._enumerate(state, executor, lines) if (
+            _counts(state.question) and len(lines) > 1
+        ) else None
         try:
             data = self._ask(
                 executor,
                 _ANSWER.format(
                     question=state.question,
                     asked=asked,
-                    evidence=evidence,
+                    evidence=_evidence_blocks(lines, summaries, items),
+                    untrusted=UNTRUSTED_TEXT,
                 ),
                 tokens=400,
             )
@@ -742,7 +871,7 @@ class LongMemDomain(BaseDomain):
 
     def _synthesise(
         self, state: LongMemState, executor: Provider, lines: Sequence[str]
-    ) -> str | None:
+    ) -> list[str] | None:
         """Summarise each slice of the evidence before the root answers it.
 
         The architecture's shape without this: leaves are told to quote and
@@ -762,11 +891,13 @@ class LongMemDomain(BaseDomain):
         see ``examples/synthesis_experiment.py``.
 
         Returns ``None`` if nothing useful came back, so a failed synthesis
-        costs calls but never evidence.
+        costs calls but never evidence. The quotes it summarised are rendered
+        separately by the caller: a summary can drop a date or round a number,
+        and the answering step has to be able to check it against the source.
         """
         slices = [
             lines[i : i + self.synthesis_slice]
-            for i in range(0, min(len(lines), 60), self.synthesis_slice)
+            for i in range(0, len(lines), self.synthesis_slice)
         ]
         if len(slices) < 2:
             return None  # one slice is just the answering call with extra steps
@@ -777,7 +908,9 @@ class LongMemDomain(BaseDomain):
                 data = self._ask(
                     executor,
                     _SYNTHESISE.format(
-                        question=state.question, evidence="\n".join(group)
+                        question=state.question,
+                        evidence="\n".join(group),
+                        untrusted=UNTRUSTED_TEXT,
                     ),
                     tokens=300,
                 )
@@ -788,20 +921,11 @@ class LongMemDomain(BaseDomain):
                 summaries.append(text)
 
         state.summaries = list(summaries)
-        if not summaries:
-            return None
-        digest = "\n".join(f"- {s}" for s in summaries)
-        # The quotes stay. A summary can drop a date or round a number, and
-        # the answering step must still be able to check it against the
-        # source text rather than trusting an intermediate paraphrase.
-        return (
-            f"Summaries of each part of the history:\n{digest}\n\n"
-            f"The quotes they came from:\n" + "\n".join(lines[:60])
-        )
+        return summaries or None
 
     def _enumerate(
-        self, state: LongMemState, executor: Provider, evidence: str
-    ) -> str | None:
+        self, state: LongMemState, executor: Provider, lines: Sequence[str]
+    ) -> list[str] | None:
         """Turn quotes into a deduplicated list of items, then count that.
 
         Measured on LongMemEval: four of fourteen misses were counting
@@ -820,7 +944,11 @@ class LongMemDomain(BaseDomain):
         try:
             data = self._ask(
                 executor,
-                _ENUMERATE.format(question=state.question, evidence=evidence),
+                _ENUMERATE.format(
+                    question=state.question,
+                    evidence="\n".join(lines),
+                    untrusted=UNTRUSTED_TEXT,
+                ),
                 tokens=500,
             )
         except (ProviderError, ValueError, json.JSONDecodeError):
@@ -828,8 +956,4 @@ class LongMemDomain(BaseDomain):
         items = data.get("items")
         if not isinstance(items, list) or not items:
             return None
-        listed = "\n".join(f"{i}. {str(x).strip()}" for i, x in enumerate(items, 1))
-        return (
-            f"{len(items)} distinct item(s) were identified in the history:\n"
-            f"{listed}\n\nThe quotes they came from:\n{evidence}"
-        )
+        return [str(item).strip() for item in items if str(item).strip()] or None
