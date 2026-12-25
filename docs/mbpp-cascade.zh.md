@@ -58,6 +58,14 @@
 
 ## 复核
 
+### 历史封存与新运行
+
+原始 Windows 工作树混用 LF、CRLF 和少量逐行不同的换行符。Git 保存了规范化内容。之后运行时和评分工具也有改动。直接在最新工作树对旧注册文件运行评分器，会因源码字节不一致而中止。
+
+在包含提交 `adc7bcf352ab16828984008e671c95a104c8eecd` 的完整 Git 仓库根目录运行 `python -S -m examples.repair_snapshot`。工具从固定提交读取源码，对照[清单](repair-sources.json)先验 LF 内容，再重建原始换行并核验 28 份文件的原始 SHA-256。清单覆盖 MBPP、JS 变异搜索、超窗和绑定实验中登记的仓库文件，以及 JS 分流和评分脚本。权重、第三方依赖和输入数据仍需另外提供。浅克隆需要先取得该提交。校验过程不会改写当前文件或注册记录。
+
+要在历史代码上操作，运行 `python -m examples.repair_snapshot ../rereact-replay` 导出到不存在的同级目录。在导出目录的 native 下执行 `npm ci --ignore-scripts`，用原始 results 目录的绝对路径调用两个 Node 回放脚本。需要相对路径的旧评分脚本还需在导出目录下提供原实验的 results 布局。当前版本的 `paired_stability` 和 `repair_release` 打包命令会自动读取固定提交。压缩包的 sealed/ 保存原始源码，顶层为当前审计代码。新实验继续严格核验本次注册时的实际文件。
+
 [聚合数据](mbpp-cascade-aggregates.json)保存封存摘要、验收、成本、归因和超时复核。仅需 Python 标准库即可在仓库根目录运行 `python -m examples.repair_release`，从公开配对计数复算差值、精确 p 值和停止判定。此步骤不重算原始判分或 bootstrap 区间。
 
 完整重跑需要 Python 3.13、NumPy、SciPy、Docker、Node 24、Vulkan、项目本地 node-llama-cpp 和模型。将原数据置于 `results/mbpp-source/sanitized.json`，数据摘要及镜像 ID 见冻结脚本。先确认本地 GPU 空闲，保持单序列。使用全新目录，PowerShell 中将评分结果以 ASCII 写入以免落成 UTF-16。

@@ -9,13 +9,14 @@ const weights = 'results/local-llm/Qwen3-0.6B-Q8_0.gguf'
 const hash = file => digest(readFileSync(file))
 const files = ['examples/binding_trial.mjs', 'native/local.mjs', weights, 'results/local-llm/package-lock.json']
 const arms = Array.from({ length: 8 }, (_, i) => i)
-const plan = { n: 40, arms, seed: 8312, limit: 48, temperature: 0,
+const settings = { n: 40, arms, seed: 8312, limit: 48, temperature: 0,
   primary: 'Exact trimmed current value. Paired contrasts per task, no exclusions. Count stale value separately.',
   factors: ['bit 0: target last vs first', 'bit 1: archived key matches vs unrelated', 'bit 2: alias vs direct'],
-  files: Object.fromEntries(files.map(f => [f, hash(f)])) }
+}
+const registration = () => ({ ...settings, files: Object.fromEntries(files.map(f => [f, hash(f)])) })
 
 export function fixture(i) {
-  const codes = Array.from({ length: 14 }, (_, j) => digest(plan.seed + '/' + i + '/' + j).slice(0, 6).toUpperCase())
+  const codes = Array.from({ length: 14 }, (_, j) => digest(settings.seed + '/' + i + '/' + j).slice(0, 6).toUpperCase())
   assert.equal(new Set(codes).size, codes.length)
   const keys = ['amber','birch','cedar','delta','ember','frost','green','hazel','ivory','jade','khaki','lemon','maple','navy']
   const key = keys[i % keys.length]
@@ -37,6 +38,7 @@ export function prompt(i, arm) {
 }
 
 async function run(dir) {
+  const plan = registration()
   mkdirSync(dir)
   const reg = join(dir, 'registration.json')
   const path = join(dir, 'samples.jsonl')
@@ -67,6 +69,7 @@ async function run(dir) {
 }
 
 function score(dir) {
+  const plan = registration()
   const reg = join(dir, 'registration.json')
   const path = join(dir, 'samples.jsonl')
   assert.deepEqual(JSON.parse(readFileSync(reg)), plan)

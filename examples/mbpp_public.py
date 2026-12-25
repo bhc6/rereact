@@ -1,6 +1,7 @@
 """Build and seal deliveries using only public assertions, with no reference access."""
 
 import ast
+import hashlib
 import json
 import random
 import re
@@ -74,7 +75,7 @@ def search(bug):
     return ranked[:16]
 
 
-def verify(folder):
+def verify(folder, *, sources=None):
     seal = json.loads((folder / "seal.json").read_bytes())
     assert sha(folder / "registration.json") == seal["registration"]
     assert sha(folder / "events.jsonl") == seal["events"]
@@ -82,7 +83,13 @@ def verify(folder):
     assert reg["input"] == sha(folder / "input.json") and reg["plan"] == sha(
         folder / "plan.json"
     )
-    assert all(sha(p) == h for p, h in reg["files"].items())
+    # Historical audits can supply the registered bytes from the pinned Git tree.
+    # Generation, delivery and scoring always check the actual working files.
+    for path, expected in reg["files"].items():
+        if sources is not None and path in sources:
+            assert hashlib.sha256(sources[path]).hexdigest() == expected, path
+        else:
+            assert sha(path) == expected, path
     tasks = json.loads((folder / "input.json").read_bytes())
     events = list(map(json.loads, (folder / "events.jsonl").read_bytes().splitlines()))
     assert len(tasks) == len(events) == reg["n"] * 2

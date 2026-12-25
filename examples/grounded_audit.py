@@ -9,7 +9,6 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from examples.grounded_study import COUNTS, corpus, evaluate, numbers, score
-from examples.invariance_score import paired
 
 
 def select(call, n, policy):
@@ -19,6 +18,8 @@ def select(call, n, policy):
 
 
 def audit(folder):
+    from examples.invariance_score import paired
+
     with redirect_stdout(io.StringIO()) as buf:
         score(folder)
     report = json.loads(buf.getvalue())

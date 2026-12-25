@@ -57,6 +57,11 @@ inside that envelope.
 pip install -e ".[dev]"
 ```
 
+The deprecated `Harness(system_prompt=...)` argument remains accepted in its
+original position and has no effect. Configure prompts in the domain or provider.
+The optional [repair audit](docs/mbpp-cascade.zh.md) describes how to verify
+the published counts with the standard library and replay historical sources.
+
 ## Coding with DeepSeek Harness
 
 See the [runtime capability review](docs/runtime-scope.zh.md) and the

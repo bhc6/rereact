@@ -438,6 +438,13 @@ export async function liveStep(request, infer, signal, options = {}) {
     if (answer.truncated && calls.length) return stop('Incomplete tool request.')
     if (answer.truncated || !calls.length) {
       if (root) {
+        if (answer.truncated && answer.content?.trim() && options.resumeText && state.calls < limit) {
+          answer = await options.resumeText(messages, answer, (input, active) => {
+            state.calls++
+            return infer(input, active)
+          }, limit - state.calls)
+          signal.throwIfAborted()
+        }
         if (member.children.length && !answer.content?.trim()) {
           if (frame.retryEmpty || !member.evidence.length || state.calls >= limit)
             return stop('No usable answer was produced from the observations.')

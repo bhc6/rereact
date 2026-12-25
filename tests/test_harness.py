@@ -26,6 +26,17 @@ def build(providers, *, costs=None, **kwargs):
     return build_harness(TextOpsDomain(), list(zip(providers, costs, strict=True)), **kwargs)
 
 
+def test_legacy_system_prompt_preserves_constructor_positions():
+    with pytest.warns(DeprecationWarning, match="has no effect"):
+        h = build([competent()], system_prompt="legacy")
+    assert h.system_prompt == "legacy"
+    positional = Harness(
+        h.domain, h.providers, h.ladder, h.capability, h.budget, h.retry, h.tau,
+        h.learn, h.trace, None, h.parallelism, h.cache, h.policy,
+    )
+    assert positional.parallelism is h.parallelism and positional.policy is h.policy
+
+
 # -- the central claim --------------------------------------------------
 
 

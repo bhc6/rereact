@@ -10,10 +10,11 @@ const weights = 'results/local-llm/Qwen3-0.6B-Q8_0.gguf'
 const hash = file => digest(readFileSync(file))
 const files = ['examples/binding_swap.mjs', 'examples/binding_trial.mjs', 'native/local.mjs', weights,
   'results/local-llm/package-lock.json']
-const plan = { n: 40, seed: 9027, limit: 48, temperature: 0,
+const settings = { n: 40, seed: 9027, limit: 48, temperature: 0,
   primary: 'All four queries correct per fixture. Secondary exact per query, key accuracy, tokens and time.',
   conditions: 'Same table. Swap key associations and requested services. Flat vs model key then model value. No exclusions.',
-  files: Object.fromEntries(files.map(f => [f, hash(f)])) }
+}
+const registration = () => ({ ...settings, files: Object.fromEntries(files.map(f => [f, hash(f)])) })
 const services = ['atlas', 'beacon']
 export function item(i, j) {
   const { codes, key, other } = fixture(i + 400)
@@ -29,6 +30,7 @@ export function item(i, j) {
   return { table, mapping, query, key: keys[order[j & 1]], value: codes[order[j & 1]] }
 }
 async function run(dir) {
+  const plan = registration()
   mkdirSync(dir)
   const reg = join(dir, 'registration.json')
   const path = join(dir, 'samples.jsonl')
@@ -70,6 +72,7 @@ async function run(dir) {
   } finally { await engine.close() }
 }
 function score(dir) {
+  const plan = registration()
   const reg = join(dir, 'registration.json')
   const path = join(dir, 'samples.jsonl')
   assert.deepEqual(JSON.parse(readFileSync(reg)), plan)

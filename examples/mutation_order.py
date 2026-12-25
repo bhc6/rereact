@@ -10,8 +10,8 @@ from examples.invariance_score import paired, read
 from examples.mutation_audit import audit
 
 
-def compare(folder):
-    study = audit(folder)
+def compare(folder, *, sources=None):
+    study = audit(folder, sources=sources)
     assert study == read(folder, "audit.json")
     history = Path("results/public-ablation-1/code")
     assert (

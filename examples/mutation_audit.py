@@ -1,5 +1,6 @@
 """Attribute local edits conservatively and grade frozen delivery decisions."""
 
+import hashlib
 import json
 import sys
 from collections import Counter
@@ -10,13 +11,24 @@ from examples.invariance_data import sha
 from examples.invariance_score import paired, read
 
 
-def audit(folder):
+def audit(folder, *, sources=None):
     events = read(folder, "events.json")
     routes = read(folder, "routing.json")
     report = read(folder, "report.json")
     assert report["seal"] == routes["seal"] == read(folder, "seal.json")
     assert not report["discrepancies"]
-    assert routes["policy"] == sha(mutation_policy.__file__)
+    if sources is None:
+        assert routes["policy"] == sha(mutation_policy.__file__)
+    else:
+        policy = sources["examples/mutation_policy.py"]
+        assert routes["policy"] == hashlib.sha256(policy).hexdigest()
+        assert policy.replace(b"\r\n", b"\n") == Path(
+            mutation_policy.__file__
+        ).read_bytes().replace(b"\r\n", b"\n")
+        assert (
+            report["scorer"]
+            == hashlib.sha256(sources["examples/mutation_score.mjs"]).hexdigest()
+        )
     assert routes["rows"] == mutation_policy.decide(events)
     assert sha(folder / "events.json") == routes["seal"]["events"]
     assert sha(folder / "registration.json") == routes["seal"]["registration"]

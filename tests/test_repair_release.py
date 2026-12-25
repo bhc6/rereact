@@ -1,9 +1,39 @@
+import hashlib
 import json
 
 import pytest
 
 from examples.paired_stability import cell, roots
 from examples.repair_release import DOC, MB, check
+from examples.repair_snapshot import restore
+
+
+@pytest.mark.parametrize("ends", ["all", [1, 3], []])
+def test_snapshot_checks_normalized_and_sealed_bytes(ends):
+    lf = b"one\ntwo\nthree\nlast"
+    raw = b"".join(
+        line.replace(b"\n", b"\r\n") if ends == "all" or i in ends else line
+        for i, line in enumerate(lf.splitlines(True), 1)
+    )
+    info = dict(
+        lf=hashlib.sha256(lf).hexdigest(), original=hashlib.sha256(raw).hexdigest(), crlf=ends
+    )
+    assert restore(lf, info) == restore(lf.replace(b"\n", b"\r\n"), info) == raw
+    with pytest.raises(ValueError, match="normalized"):
+        restore(lf + b"changed", info)
+    with pytest.raises(ValueError, match="sealed"):
+        restore(lf, dict(info, original="0" * 64))
+
+
+def test_inconsistent_delivery_and_route_counts():
+    report = json.loads((DOC / MB).read_bytes())["report"]
+    report["original"]["delivered"]["det"] = 0
+    with pytest.raises(AssertionError):
+        check(report)
+    report = json.loads((DOC / MB).read_bytes())["report"]
+    report["twin"]["routes"] += 1
+    with pytest.raises(AssertionError):
+        check(report)
 
 
 def test_published_decision():

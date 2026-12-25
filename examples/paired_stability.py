@@ -8,8 +8,6 @@ from pathlib import Path
 
 from examples.envelope_study import corpus
 from examples.invariance_data import sha
-from examples.invariance_score import read
-from examples.mbpp_audit import audit
 
 
 def cell(left, right, gold):
@@ -37,6 +35,8 @@ def roots(rows, calls, prefix):
 
 
 def receipts(folder):
+    from examples.invariance_score import read
+
     seal = read(folder, "seal.json")
     assert seal == read(Path("docs"), "envelope-aggregates.json")["seal"]
     assert seal["events"] == sha(folder / "events.jsonl")
@@ -59,8 +59,14 @@ def receipts(folder):
     return dict(rows=total, changed_docs=changed_docs)
 
 
-def functions(folder):
-    assert audit(folder) == read(Path("docs"), "mbpp-cascade-aggregates.json")["audit"]
+def functions(folder, *, sources=None):
+    from examples.invariance_score import read
+    from examples.mbpp_audit import audit
+
+    assert (
+        audit(folder, sources=sources)
+        == read(Path("docs"), "mbpp-cascade-aggregates.json")["audit"]
+    )
     tasks = read(folder, "input.json")
     rows = read(folder, "deliveries.json")
     judges = read(folder, "judgments.json")
@@ -76,12 +82,14 @@ def functions(folder):
     return out
 
 
-def study():
+def study(*, sources=None):
     return dict(
         receipts=receipts(Path("results/envelope-1")),
-        functions=functions(Path("results/mbpp-pilot-1")),
+        functions=functions(Path("results/mbpp-pilot-1"), sources=sources),
     )
 
 
 if __name__ == "__main__":
-    print(json.dumps(study(), indent=2))
+    from examples.repair_snapshot import snapshot
+
+    print(json.dumps(study(sources=snapshot()), indent=2))

@@ -30,6 +30,25 @@ function roundTrip(request, result, continuations, observations) {
     ({ role: 'tool', tool_call_id: call.id, content: observations[index] }))] }
 }
 
+test('text continuations share the dialogue call limit, including earlier peer calls', async () => {
+  const request = { ...base, tools: [], max_tokens: 900 }
+  const partial = { truncated: true, content: 'a'.repeat(768) }
+  for (const limit of [1, 2, 3, 4]) {
+    let calls = 0
+    const result = await run(request, input => {
+      calls++
+      if (limit >= 3 && calls === 1) return consult('peer', 'Check the API.')
+      if (limit >= 3 && calls === 2) return reply('Peer finding.')
+      if (!input.messages.some(m => m.content === partial.content)) return partial
+      if (limit >= 3) assert.match(JSON.stringify(input.messages), /Peer finding/)
+      return reply('done')
+    }, { liveNodes: { calls: limit } })
+    assert.equal(calls, limit)
+    assert.equal(Boolean(result.truncated), limit % 2 === 1)
+    assert.equal(result.content, partial.content + (limit % 2 ? '' : 'done'))
+  }
+})
+
 test('named peers remember their own exchanges, ask their parent and reopen a nested investigation', async () => {
   const trace = []
   const script = [consult('api', 'Inspect constraints.'), consult('parent', 'Which version?'), reply('Use v2.'),

@@ -1,6 +1,7 @@
 """Descriptive attribution after scoring. Never modifies deliveries or judgments."""
 
 import json
+import random
 import sys
 from collections import Counter
 from pathlib import Path
@@ -11,8 +12,8 @@ from examples.mbpp_public import verify
 from examples.mbpp_score import ARMS
 
 
-def audit(folder):
-    tasks, events, reg = verify(folder)
+def audit(folder, *, sources=None):
+    tasks, events, reg = verify(folder, sources=sources)
     report = read(folder, "report.json")
     rows = read(folder, "deliveries.json")
     judges = read(folder, "judgments.json")
@@ -21,10 +22,22 @@ def audit(folder):
     assert report["public"]["seal"] == sha(folder / "seal.json")
     assert report["registration"] == sha(folder / "registration.json")
     assert len(tasks) == len(judges) == len(rows) == 2 * reg["n"]
+    assert len({t["id"] for t in tasks[::2]}) == reg["n"]
+    for i, t in enumerate(tasks):
+        assert t["version"] == ("original", "twin")[i % 2]
+        assert t["id"] == tasks[i - i % 2]["id"] and len(t["test"]) == 1
     out = dict(judgments=sha(folder / "judgments.json"))
     for offset, key in enumerate(("original", "twin")):
         stats = Counter()
         subset = rows[offset::2]
+        group = report[key]
+        routes = sum(r["route"] for r in subset)
+        assert group["routes"] == routes
+        assert group["invalid"] == sum(r["invalid"] for r in subset)
+        assert group["public_unknown"] == sum(r["unknown"] for r in subset)
+        assert group["hidden_unknown"] == sum(j["unknown"] for j in judges[offset::2])
+        assert group["references_failed"] == sum(not j["valid"] for j in judges[offset::2])
+        pick = set(random.Random(reg["seed"] + 1).sample(range(len(subset)), routes))
         hits = {a: [j["hits"][a] for j in judges[offset::2]] for a in ARMS}
         assert report[key]["comparisons"] == {
             a: paired(hits["cascade"], hits[a]) for a in ARMS if a != "cascade"
@@ -47,6 +60,13 @@ def audit(folder):
         for r, j, e in zip(subset, judges[offset::2], events[offset::2], strict=True):
             assert r["i"] == e["i"]
             y = j["hits"]
+            assert all(not y[a] or (j["valid"] and r[a]) for a in ARMS)
+            assert r["random"] == r["model" if r["i"] // 2 in pick else "det"]
+            assert r["reverse"] == (r["model"] or (None if r["route"] else r["det"]))
+            for a in ARMS:
+                for b in ARMS:
+                    if r[a] == r[b]:
+                        assert y[a] == y[b]
             if not r["route"]:
                 assert r["det"] == r["shuffle"] == r["cascade"]
                 assert y["det"] == y["cascade"] == y["shuffle"]

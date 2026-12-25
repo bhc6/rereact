@@ -19,6 +19,7 @@ Two invariants hold everywhere:
 from __future__ import annotations
 
 import json
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -58,6 +59,8 @@ class Harness:
     tau: float = 0.85
     learn: bool = True
     trace: bool = True
+    #: Deprecated, retained in its original positional slot for compatibility.
+    system_prompt: str | None = None
     #: Sibling concurrency. Default is sequential; raise it for domains whose
     #: leaves are independent and I/O-bound, which is the common case.
     parallelism: Parallelism = field(default_factory=Parallelism)
@@ -70,6 +73,13 @@ class Harness:
     policy: Policy | None = None
 
     def __post_init__(self) -> None:
+        if self.system_prompt is not None:
+            warnings.warn(
+                "Harness.system_prompt is deprecated and has no effect. "
+                "Configure the system prompt in the domain or provider.",
+                DeprecationWarning,
+                stacklevel=3,
+            )
         missing = [t.model_id for t in self.ladder.tiers if t.model_id not in self.providers]
         if missing:
             raise DomainError(f"no provider for ladder tier(s): {', '.join(missing)}")

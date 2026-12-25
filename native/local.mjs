@@ -119,14 +119,17 @@ export async function automatic(request, infer, signal, count, { selectEvidence,
   if (!task) return infer(request, signal)
   if (zeroDomain || liveNodes) {
     const general = async input => {
+      const canResume = !input.tools?.length && recursion !== false && policy?.truncated !== 0 &&
+        recovery !== 'off' && (!input.tool_choice || ['auto', 'none'].includes(input.tool_choice))
+      const cap = Math.min(input.max_completion_tokens ?? input.max_tokens ?? 768, 3072)
+      const resume = (messages, answer, generate, parts) =>
+        continueText({ ...input, messages }, answer, cap, generate, signal, count, remainingTokens, parts)
       const result = await generalStep(input, infer, signal, onReasoning, verifyEdit, {
         continuations, recursion, policy, lineRecovery, spanRecovery, checkSearch, sourceRoot, blockRecovery, dispatch,
-        remainingTokens, count, liveNodes, window,
+        remainingTokens, count, liveNodes, window, resumeText: canResume ? resume : undefined,
       })
-      if (input.tools?.length || recursion === false || policy?.truncated === 0 || recovery === 'off' ||
-          input.tool_choice && input.tool_choice !== 'auto' && input.tool_choice !== 'none') return result
-      const cap = Math.min(input.max_completion_tokens ?? input.max_tokens ?? 768, 3072)
-      return continueText(input, result, cap, infer, signal, count, remainingTokens)
+      // A live dialogue owns its view and its remaining call allowance, including continuations.
+      return canResume && !liveNodes ? resume(input.messages, result, infer) : result
     }
     try {
       return await general(request)
@@ -251,10 +254,10 @@ export async function automatic(request, infer, signal, count, { selectEvidence,
   return continueText(step, result, cap, infer, signal, count, remainingTokens)
 }
 
-async function continueText(step, result, cap, infer, signal, count, remainingTokens) {
+async function continueText(step, result, cap, infer, signal, count, remainingTokens, extraCalls = 3) {
   if (!result.truncated || !result.content || result.calls?.length || cap <= 768) return result
   let content = result.content
-  for (let part = 1; part < 4; part++) {
+  for (let part = 0; part < Math.min(3, extraCalls); part++) {
     signal.throwIfAborted()
     const remaining = cap - count(content)
     if (remaining <= 0) break

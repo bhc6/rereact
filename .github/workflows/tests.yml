@@ -29,6 +29,9 @@ jobs:
         env:
           REREACT_BROWSER: ${{ runner.os == 'Windows' && 'chrome' || '' }}
       - run: npm pack --dry-run --ignore-scripts
+      - name: Run research unit tests without local experiment artifacts
+        working-directory: .
+        run: node --test examples/*.test.mjs
 
   dsh-contract:
     runs-on: ${{ matrix.os }}

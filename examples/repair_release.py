@@ -11,6 +11,8 @@ DOC = Path("docs")
 MB = "mbpp-cascade-aggregates.json"
 JS = "mutation-aggregates.json"
 FILES = [
+    "docs/repair-sources.json",
+    "examples/repair_snapshot.py",
     "examples/paired_stability.py",
     "docs/paired-stability.json",
     "docs/envelope-aggregates.json",
@@ -47,9 +49,16 @@ def check(report):
         scores = group["correct"]
         assert set(scores) == {"cascade", "det", "model", "random", "shuffle", "reverse"}
         assert set(group["comparisons"]) == set(scores) - {"cascade"}
+        assert set(group["delivered"]) == set(scores)
+        for arm, count in scores.items():
+            delivered = group["delivered"][arm]
+            assert type(count) is type(delivered) is int and 0 <= count <= delivered <= 100
+        assert group["costs"]["cascade"]["calls"] == group["routes"] * 4
+        assert group["costs"]["model"]["calls"] == 400
         for arm, pair in group["comparisons"].items():
             w, losses = pair["wins"], pair["losses"]
             n = w + losses
+            assert type(w) is type(losses) is int
             assert pair["n"] == 100 and min(w, losses) >= 0
             assert w <= scores["cascade"] <= 100 - losses
             assert w - losses == scores["cascade"] - scores[arm]
@@ -72,21 +81,25 @@ def verify_local():
     from examples.mbpp_audit import audit
     from examples.mutation_order import compare
     from examples.paired_stability import study
+    from examples.repair_snapshot import snapshot
 
-    assert study() == read(DOC, "paired-stability.json")
+    sources = snapshot()
+    assert study(sources=sources) == read(DOC, "paired-stability.json")
 
     for folder, name in (("mbpp-pilot-1", MB), ("mutation-screen-1", JS)):
         root = Path("results") / folder
         data = read(DOC, name)
         assert all(read(root, k + ".json") == v for k, v in data.items())
         if name == MB:
-            assert audit(root) == data["audit"]
+            assert audit(root, sources=sources) == data["audit"]
         else:
-            assert compare(root) == data["order"]
+            assert compare(root, sources=sources) == data["order"]
+    return sources
 
 
-def archive(path):
+def archive(path, sources):
     files = {name: Path(name).read_bytes() for name in FILES}
+    files.update({"sealed/" + name: data for name, data in sources.items()})
     manifest = {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}
     files["SHA256.json"] = json.dumps(manifest, indent=2).encode()
     with zipfile.ZipFile(path, "x") as z:
@@ -104,5 +117,4 @@ if __name__ == "__main__":
     check(json.loads((DOC / MB).read_bytes())["report"])
     print("Paired counts, exact tests and stop decision verified")
     if len(sys.argv) == 2:
-        verify_local()
-        archive(Path(sys.argv[1]))
+        archive(Path(sys.argv[1]), verify_local())

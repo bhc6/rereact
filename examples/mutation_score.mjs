@@ -9,8 +9,8 @@ import { verifyDocs } from './fix_docs_score.mjs'
 import { parallel, pools, register } from './mutation_run.mjs'
 import { canonical, mutations } from './mutation_space.mjs'
 
-const cwd=realpathSync.native('results/fix-docs164')
 function evaluate({event,source,sample}){
+  const cwd=realpathSync.native('results/fix-docs164')
   const {i,proposals,selected,accepted,tested,examples}=event
   const edits=mutations(source)
   assert.deepEqual(edits.map(({code,kind})=>({hash:digest(code),kind})),event.edits)
@@ -65,6 +65,7 @@ export function summarize(rows){
 }
 
 async function score(dir){
+  const cwd=realpathSync.native('results/fix-docs164')
   const start=performance.now()
   const file=name=>join(dir,name)
   const json=name=>JSON.parse(readFileSync(file(name)))
