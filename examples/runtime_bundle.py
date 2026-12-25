@@ -17,9 +17,20 @@ def build():
             p = root / key
             files[p.as_posix()] = p.read_bytes()
         reg = json.loads((root / "registration.json").read_bytes())
-        for f in reg.get("files", reg.get("hashes", {})):
+        seal = json.loads((root / "seal.json").read_bytes())
+        for key, expected in [
+            ("registration.json", seal["registration"]),
+            ("input.json", reg["input"]),
+            (event, seal["events"]),
+        ]:
+            assert hashlib.sha256(files[(root / key).as_posix()]).hexdigest() == expected
+        table = Path("docs") / (name.removesuffix("-1") + "-aggregates.json")
+        report = json.loads(table.read_bytes())
+        assert report.get("registered", report)["seal"] == seal
+        for f, expected in (reg.get("hashes") or reg["files"]).items():
             if f.startswith(("examples/", "native/")) and f.endswith((".py", ".mjs")):
                 files[f] = Path(f).read_bytes()
+                assert hashlib.sha256(files[f]).hexdigest() == expected
     for f in [
         "examples/runtime_bundle.py",
         "examples/envelope_audit.py",
@@ -46,7 +57,7 @@ def build():
     files["results/envelope-cloud-1/margins.txt"] = clean.encode()
     files["results/envelope-cloud-1/score.json"] = json.dumps(analyze(margins)).encode()
     manifest = {k: hashlib.sha256(v).hexdigest() for k, v in sorted(files.items())}
-    out = Path("results/runtime-audit-20261225.zip")
+    out = Path("results/runtime-audit-20261225-verified.zip")
     with zipfile.ZipFile(out, "x") as z:
         for k, v in sorted(files.items()):
             z.writestr(zipfile.ZipInfo(k), v, compress_type=zipfile.ZIP_DEFLATED)
