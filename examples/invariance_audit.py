@@ -1,11 +1,32 @@
 """Exploratory paired-question and label controls on the sealed runs."""
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
 from examples.invariance_budget import extract
 from examples.invariance_data import DOMAINS
 from examples.invariance_score import decode, paired, sealed, transfer_keys
+
+
+def table_values(task, call):
+    allowed = {s.split(" = ")[1] for s in task["table"].splitlines()}
+    found = [v for v in re.findall(r"\b[0-9]{4}\b", call["reply"]) if v in allowed]
+    if call["stop"] != "stop" or not found:
+        return dict(first=None, last=None, unique=None)
+    return dict(first=found[0], last=found[-1], unique=found[0] if len(set(found)) == 1 else None)
+
+
+def recovery(rows):
+    predictions = [table_values(t, c["flat"]) for t, _, c in rows]
+    gold = [y["value"] for _, y, _ in rows]
+    result = {}
+    for k in ("first", "last", "unique"):
+        answers = [p[k] for p in predictions]
+        hits = [a == y for a, y in zip(answers, gold, strict=True)]
+        result[k] = dict(correct=sum(hits), missing=answers.count(None),
+                         both=sum(a and b for a, b in zip(hits[::2], hits[1::2], strict=True)))
+    return result
 
 
 def alignment(pairs):
@@ -51,6 +72,22 @@ def labels(rows, gold):
     return dict(counts)
 
 
+def protocols(batches, gold):
+    scores = []
+    for batch in batches:
+        values = []
+        for t, order, calls in batch:
+            answers = [decode(extract(calls[k], len(order))[1], order) for k in ("flat", "flip")]
+            values.append([a in gold[t["id"]] for a in answers])
+        scores.append(values)
+    short, long, constrained = scores
+    original = [[x for x, _ in v] for v in scores]
+    return dict(both=[sum(a and b for a, b in v) for v in (short, long, constrained)],
+                long_vs_short=paired(original[1], original[0]),
+                long_vs_constrained=paired(original[1], original[2]),
+                long_vs_reverse=paired(original[1], [b for _, b in long]))
+
+
 def main():
     out = {}
     for suffix in ("a", "long", "c"):
@@ -62,10 +99,19 @@ def main():
         for family in (*DOMAINS, "pooled"):
             rows = [r for r in data if family == "pooled" or r[0]["id"].startswith(family + "-")]
             out[suffix][family] = {k: questions(rows, k, suffix != "c") for k in arms}
+            out[suffix][family]["recovery"] = recovery(rows)
     transfer = list(sealed(Path("results/invariance-transfer-c"), True))
     gold = transfer_keys()
     out["labels"] = {d: labels([r for r in transfer if r[0]["id"].startswith(d + "/")], gold)
                      for d in ("bfcl", "long", "js")}
+    batches = [list(sealed(Path("results/invariance-transfer-" + suffix), True))
+               for suffix in ("a", "long")] + [transfer]
+    for a, b, c in zip(*batches, strict=True):
+        assert a[:2] == b[:2] == c[:2]
+        for field in ("flat", "flip"):
+            assert a[2][field]["hash"] == b[2][field]["hash"] == c[2][field]["hash"]
+    out["protocols"] = {d: protocols([[r for r in batch if r[0]["id"].startswith(d + "/")]
+                                      for batch in batches], gold) for d in ("bfcl", "long", "js")}
     print(json.dumps(out, sort_keys=True, indent=2))
 
 

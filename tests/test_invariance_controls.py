@@ -2,7 +2,7 @@ import pytest
 
 pytest.importorskip("scipy")
 
-from examples.invariance_audit import alignment, labels
+from examples.invariance_audit import alignment, labels, table_values
 from examples.invariance_budget import extract
 
 
@@ -23,6 +23,16 @@ def test_aligned_and_swapped_keep_all_pairs():
     assert result["changes"] == 3 and result["same"] == 1
     assert result["test"]["n"] == 5
     assert result["aligned"] == result["swapped"] == 1
+
+
+def test_menu_extraction_does_not_assume_a_year_is_invalid():
+    task = {"table": "A = 2048\nB = 1234"}
+    response = dict(reply="2025-03-01. Answer: 2048", stop="stop")
+    assert table_values(task, response)["unique"] == "2048"
+    task["table"] += "\nC = 2025"
+    assert table_values(task, response) == dict(first="2025", last="2048", unique=None)
+    response["stop"] = "length"
+    assert not any(table_values(task, response).values())
 
 
 def test_a_constant_letter_passes_reversal_but_fails_renaming():
