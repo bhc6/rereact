@@ -79,5 +79,3 @@ def test_an_edit_that_only_deletes_or_matches_is_not_an_oracle_hint():
     task = {"source": "a\nb\nc\n", "first": 2, "last": 2}
     assert required_change(task, "--- a/m.py\n@@ -2,1 +2,0 @@\n-b\n") is None
     assert required_change(task, "--- a/m.py\n@@ -2,1 +2,1 @@\n-b\n+b\n") is None
-
-

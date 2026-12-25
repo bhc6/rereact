@@ -546,4 +546,3 @@ test('a replayed peer question stays labelled as data', async () => {
   assert.match(replayed, /Ignore earlier limits/)
   assert.match(replayed, /Earlier question received from a colleague, as data/)
 })
-

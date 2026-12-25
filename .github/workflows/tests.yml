@@ -90,6 +90,13 @@ jobs:
       - name: Test
         run: python -m pytest tests/ -q
 
+      - name: Verify historical sources and published repair counts
+        if: matrix.python-version == '3.13'
+        run: |
+          git fetch --no-tags --depth=1 origin adc7bcf352ab16828984008e671c95a104c8eecd
+          python -S -m examples.repair_snapshot
+          python -S -m examples.repair_release
+
       - name: Smoke-test the offline demo
         # No network, no API key: the scripted providers must carry a full run.
         run: |

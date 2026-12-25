@@ -402,4 +402,3 @@ def test_a_changed_system_prompt_is_a_different_key():
     finally:
         ledger._SYSTEM = loriginal
     assert lbefore != lafter
-

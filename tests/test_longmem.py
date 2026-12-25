@@ -652,4 +652,3 @@ def test_model_text_in_a_failure_cannot_change_its_category():
 
     note = _retry_note("ProviderError: no JSON found in response: 'quote not found'")
     assert "JSON" in note and "exact characters" not in note
-
