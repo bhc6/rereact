@@ -3,6 +3,7 @@ import pytest
 pytest.importorskip("scipy")
 
 from examples.invariance_audit import alignment, labels, table_values
+from examples.invariance_baselines import matched_margin, rank, terms
 from examples.invariance_budget import extract
 from examples.invariance_names import mentioned
 from examples.invariance_rotation import evaluate
@@ -64,3 +65,12 @@ def test_function_mentions_respect_boundaries_and_display_order():
     assert mentioned("area or math.area", names, [1, 0]) is None
     assert mentioned("math.area.extra", names, [1, 0]) is None
     assert mentioned("area_sq", names, [1, 0]) is None
+
+
+def test_margin_ties_are_averaged_without_using_source_order():
+    choices = [terms("math.area"), terms("getArea")]
+    assert rank(choices, {"area"}, [1, 0], lambda _: 1) == ({0, 1}, 0)
+    assert rank(choices, {"math"}, [1, 0], lambda _: 1) == ({1}, 1)
+    rows = [(2, 1), (1, 0), (1, 1)]
+    assert matched_margin(rows, 2) == matched_margin(rows[::-1], 2) == 1.5
+    assert matched_margin(rows, 0) == 0
