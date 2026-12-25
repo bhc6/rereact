@@ -1,0 +1,4256 @@
+{
+  "audit": {
+    "a": {
+      "lookup": {
+        "flat": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 0,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "key": {
+          "aligned": 6,
+          "changes": 19,
+          "same": 45,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.03125,
+              0.171875
+            ],
+            "delta": 0.09375,
+            "losses": 0,
+            "n": 64,
+            "p": 0.03125,
+            "wins": 6
+          }
+        },
+        "recovery": {
+          "first": {
+            "both": 0,
+            "correct": 1,
+            "missing": 126
+          },
+          "last": {
+            "both": 0,
+            "correct": 1,
+            "missing": 126
+          },
+          "unique": {
+            "both": 0,
+            "correct": 1,
+            "missing": 126
+          }
+        },
+        "split": {
+          "aligned": 2,
+          "changes": 9,
+          "same": 35,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.078125
+            ],
+            "delta": 0.03125,
+            "losses": 0,
+            "n": 64,
+            "p": 0.5,
+            "wins": 2
+          }
+        }
+      },
+      "pooled": {
+        "flat": {
+          "aligned": 0,
+          "changes": 7,
+          "same": 24,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 192,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "key": {
+          "aligned": 6,
+          "changes": 19,
+          "same": 109,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.010416666666666666,
+              0.057291666666666664
+            ],
+            "delta": 0.03125,
+            "losses": 0,
+            "n": 192,
+            "p": 0.03125,
+            "wins": 6
+          }
+        },
+        "recovery": {
+          "first": {
+            "both": 0,
+            "correct": 29,
+            "missing": 309
+          },
+          "last": {
+            "both": 0,
+            "correct": 29,
+            "missing": 309
+          },
+          "unique": {
+            "both": 0,
+            "correct": 29,
+            "missing": 309
+          }
+        },
+        "split": {
+          "aligned": 2,
+          "changes": 10,
+          "same": 99,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.026041666666666668
+            ],
+            "delta": 0.010416666666666666,
+            "losses": 0,
+            "n": 192,
+            "p": 0.5,
+            "wins": 2
+          }
+        }
+      },
+      "tools": {
+        "flat": {
+          "aligned": 0,
+          "changes": 7,
+          "same": 24,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "key": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 64,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "recovery": {
+          "first": {
+            "both": 0,
+            "correct": 28,
+            "missing": 55
+          },
+          "last": {
+            "both": 0,
+            "correct": 28,
+            "missing": 55
+          },
+          "unique": {
+            "both": 0,
+            "correct": 28,
+            "missing": 55
+          }
+        },
+        "split": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 60,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        }
+      },
+      "updates": {
+        "flat": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 0,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "key": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 0,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "recovery": {
+          "first": {
+            "both": 0,
+            "correct": 0,
+            "missing": 128
+          },
+          "last": {
+            "both": 0,
+            "correct": 0,
+            "missing": 128
+          },
+          "unique": {
+            "both": 0,
+            "correct": 0,
+            "missing": 128
+          }
+        },
+        "split": {
+          "aligned": 0,
+          "changes": 1,
+          "same": 4,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        }
+      }
+    },
+    "c": {
+      "lookup": {
+        "digits": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 64,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "flat": {
+          "aligned": 0,
+          "changes": 7,
+          "same": 57,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "fullKey": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 64,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "key": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 64,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "recovery": {
+          "first": {
+            "both": 0,
+            "correct": 34,
+            "missing": 0
+          },
+          "last": {
+            "both": 0,
+            "correct": 34,
+            "missing": 0
+          },
+          "unique": {
+            "both": 0,
+            "correct": 34,
+            "missing": 0
+          }
+        },
+        "split": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 64,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "splitDigits": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 64,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        }
+      },
+      "pooled": {
+        "digits": {
+          "aligned": 0,
+          "changes": 7,
+          "same": 185,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 192,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "flat": {
+          "aligned": 1,
+          "changes": 17,
+          "same": 175,
+          "swapped": 1,
+          "test": {
+            "ci": [
+              -0.015625,
+              0.015625
+            ],
+            "delta": 0.0,
+            "losses": 1,
+            "n": 192,
+            "p": 1.0,
+            "wins": 1
+          }
+        },
+        "fullKey": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 192,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 192,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "key": {
+          "aligned": 0,
+          "changes": 5,
+          "same": 187,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 192,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "recovery": {
+          "first": {
+            "both": 1,
+            "correct": 92,
+            "missing": 0
+          },
+          "last": {
+            "both": 1,
+            "correct": 92,
+            "missing": 0
+          },
+          "unique": {
+            "both": 1,
+            "correct": 92,
+            "missing": 0
+          }
+        },
+        "split": {
+          "aligned": 0,
+          "changes": 2,
+          "same": 190,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 192,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "splitDigits": {
+          "aligned": 0,
+          "changes": 1,
+          "same": 191,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 192,
+            "p": 1,
+            "wins": 0
+          }
+        }
+      },
+      "tools": {
+        "digits": {
+          "aligned": 0,
+          "changes": 3,
+          "same": 61,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "flat": {
+          "aligned": 0,
+          "changes": 6,
+          "same": 58,
+          "swapped": 1,
+          "test": {
+            "ci": [
+              -0.046875,
+              0.0
+            ],
+            "delta": -0.015625,
+            "losses": 1,
+            "n": 64,
+            "p": 1.0,
+            "wins": 0
+          }
+        },
+        "fullKey": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 64,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "key": {
+          "aligned": 0,
+          "changes": 5,
+          "same": 59,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "recovery": {
+          "first": {
+            "both": 0,
+            "correct": 28,
+            "missing": 0
+          },
+          "last": {
+            "both": 0,
+            "correct": 28,
+            "missing": 0
+          },
+          "unique": {
+            "both": 0,
+            "correct": 28,
+            "missing": 0
+          }
+        },
+        "split": {
+          "aligned": 0,
+          "changes": 2,
+          "same": 62,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "splitDigits": {
+          "aligned": 0,
+          "changes": 1,
+          "same": 63,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        }
+      },
+      "updates": {
+        "digits": {
+          "aligned": 0,
+          "changes": 4,
+          "same": 60,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "flat": {
+          "aligned": 1,
+          "changes": 4,
+          "same": 60,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.046875
+            ],
+            "delta": 0.015625,
+            "losses": 0,
+            "n": 64,
+            "p": 1.0,
+            "wins": 1
+          }
+        },
+        "fullKey": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 64,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "key": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 64,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "recovery": {
+          "first": {
+            "both": 1,
+            "correct": 30,
+            "missing": 0
+          },
+          "last": {
+            "both": 1,
+            "correct": 30,
+            "missing": 0
+          },
+          "unique": {
+            "both": 1,
+            "correct": 30,
+            "missing": 0
+          }
+        },
+        "split": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 64,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "splitDigits": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 64,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        }
+      }
+    },
+    "labels": {
+      "bfcl": {
+        "fixed_candidate": 0,
+        "fixed_letter": 182,
+        "n": 200,
+        "stable": 184,
+        "stable_but_rename_changes": 184,
+        "stable_wrong": 101
+      },
+      "js": {
+        "fixed_candidate": 0,
+        "fixed_letter": 42,
+        "n": 42,
+        "stable": 42,
+        "stable_but_rename_changes": 42,
+        "stable_wrong": 35
+      },
+      "long": {
+        "fixed_candidate": 0,
+        "fixed_letter": 113,
+        "n": 180,
+        "stable": 120,
+        "stable_but_rename_changes": 120,
+        "stable_wrong": 95
+      }
+    },
+    "long": {
+      "lookup": {
+        "flat": {
+          "aligned": 35,
+          "changes": 48,
+          "same": 4,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.421875,
+              0.671875
+            ],
+            "delta": 0.546875,
+            "losses": 0,
+            "n": 64,
+            "p": 5.820766091346741e-11,
+            "wins": 35
+          }
+        },
+        "key": {
+          "aligned": 6,
+          "changes": 19,
+          "same": 45,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.03125,
+              0.171875
+            ],
+            "delta": 0.09375,
+            "losses": 0,
+            "n": 64,
+            "p": 0.03125,
+            "wins": 6
+          }
+        },
+        "recovery": {
+          "first": {
+            "both": 35,
+            "correct": 92,
+            "missing": 14
+          },
+          "last": {
+            "both": 35,
+            "correct": 92,
+            "missing": 14
+          },
+          "unique": {
+            "both": 35,
+            "correct": 92,
+            "missing": 14
+          }
+        },
+        "split": {
+          "aligned": 2,
+          "changes": 11,
+          "same": 35,
+          "swapped": 1,
+          "test": {
+            "ci": [
+              -0.03125,
+              0.0625
+            ],
+            "delta": 0.015625,
+            "losses": 1,
+            "n": 64,
+            "p": 1.0,
+            "wins": 2
+          }
+        }
+      },
+      "pooled": {
+        "flat": {
+          "aligned": 35,
+          "changes": 55,
+          "same": 28,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.13020833333333334,
+              0.23958333333333334
+            ],
+            "delta": 0.18229166666666666,
+            "losses": 0,
+            "n": 192,
+            "p": 5.820766091346741e-11,
+            "wins": 35
+          }
+        },
+        "key": {
+          "aligned": 23,
+          "changes": 70,
+          "same": 122,
+          "swapped": 1,
+          "test": {
+            "ci": [
+              0.06770833333333333,
+              0.16145833333333334
+            ],
+            "delta": 0.11458333333333333,
+            "losses": 1,
+            "n": 192,
+            "p": 2.9802322387695312e-06,
+            "wins": 23
+          }
+        },
+        "recovery": {
+          "first": {
+            "both": 56,
+            "correct": 188,
+            "missing": 70
+          },
+          "last": {
+            "both": 56,
+            "correct": 188,
+            "missing": 70
+          },
+          "unique": {
+            "both": 55,
+            "correct": 185,
+            "missing": 77
+          }
+        },
+        "split": {
+          "aligned": 2,
+          "changes": 12,
+          "same": 96,
+          "swapped": 1,
+          "test": {
+            "ci": [
+              -0.010416666666666666,
+              0.026041666666666668
+            ],
+            "delta": 0.005208333333333333,
+            "losses": 1,
+            "n": 192,
+            "p": 1.0,
+            "wins": 2
+          }
+        }
+      },
+      "tools": {
+        "flat": {
+          "aligned": 0,
+          "changes": 7,
+          "same": 24,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "key": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 64,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "recovery": {
+          "first": {
+            "both": 0,
+            "correct": 28,
+            "missing": 54
+          },
+          "last": {
+            "both": 0,
+            "correct": 28,
+            "missing": 54
+          },
+          "unique": {
+            "both": 0,
+            "correct": 28,
+            "missing": 55
+          }
+        },
+        "split": {
+          "aligned": 0,
+          "changes": 1,
+          "same": 61,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        }
+      },
+      "updates": {
+        "flat": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 0,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        },
+        "key": {
+          "aligned": 17,
+          "changes": 51,
+          "same": 13,
+          "swapped": 1,
+          "test": {
+            "ci": [
+              0.140625,
+              0.359375
+            ],
+            "delta": 0.25,
+            "losses": 1,
+            "n": 64,
+            "p": 0.00014495849609375,
+            "wins": 17
+          }
+        },
+        "recovery": {
+          "first": {
+            "both": 21,
+            "correct": 68,
+            "missing": 2
+          },
+          "last": {
+            "both": 21,
+            "correct": 68,
+            "missing": 2
+          },
+          "unique": {
+            "both": 20,
+            "correct": 65,
+            "missing": 8
+          }
+        },
+        "split": {
+          "aligned": 0,
+          "changes": 0,
+          "same": 0,
+          "swapped": 0,
+          "test": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "losses": 0,
+            "n": 64,
+            "p": 1,
+            "wins": 0
+          }
+        }
+      }
+    },
+    "protocols": {
+      "bfcl": {
+        "both": [
+          86,
+          167,
+          83
+        ],
+        "long_vs_constrained": {
+          "ci": [
+            0.415,
+            0.57
+          ],
+          "delta": 0.495,
+          "losses": 5,
+          "n": 200,
+          "p": 3.778133811389131e-25,
+          "wins": 104
+        },
+        "long_vs_reverse": {
+          "ci": [
+            0.05,
+            0.1401249999999982
+          ],
+          "delta": 0.095,
+          "losses": 3,
+          "n": 200,
+          "p": 0.00015652179718017578,
+          "wins": 22
+        },
+        "long_vs_short": {
+          "ci": [
+            0.34,
+            0.475
+          ],
+          "delta": 0.41,
+          "losses": 0,
+          "n": 200,
+          "p": 4.1359030627651384e-25,
+          "wins": 82
+        },
+        "prefix": {
+          "already_correct": 81,
+          "correct": 82,
+          "long_correct": 82,
+          "same_id": 85,
+          "truncated": 87,
+          "unique": 86
+        }
+      },
+      "js": {
+        "both": [
+          6,
+          8,
+          7
+        ],
+        "long_vs_constrained": {
+          "ci": [
+            -0.09523809523809523,
+            0.23809523809523808
+          ],
+          "delta": 0.07142857142857142,
+          "losses": 5,
+          "n": 42,
+          "p": 0.5810546875,
+          "wins": 8
+        },
+        "long_vs_reverse": {
+          "ci": [
+            -0.16666666666666666,
+            0.07142857142857142
+          ],
+          "delta": -0.047619047619047616,
+          "losses": 4,
+          "n": 42,
+          "p": 0.6875,
+          "wins": 2
+        },
+        "long_vs_short": {
+          "ci": [
+            0.023809523809523808,
+            0.19047619047619047
+          ],
+          "delta": 0.09523809523809523,
+          "losses": 0,
+          "n": 42,
+          "p": 0.125,
+          "wins": 4
+        },
+        "prefix": {
+          "already_correct": 4,
+          "correct": 5,
+          "long_correct": 4,
+          "same_id": 17,
+          "truncated": 19,
+          "unique": 19
+        }
+      },
+      "long": {
+        "both": [
+          9,
+          16,
+          25
+        ],
+        "long_vs_constrained": {
+          "ci": [
+            -0.06111111111111111,
+            0.10555555555555556
+          ],
+          "delta": 0.022222222222222223,
+          "losses": 28,
+          "n": 180,
+          "p": 0.6988834276200058,
+          "wins": 32
+        },
+        "long_vs_reverse": {
+          "ci": [
+            -0.06666666666666667,
+            0.08888888888888889
+          ],
+          "delta": 0.011111111111111112,
+          "losses": 24,
+          "n": 180,
+          "p": 0.887724827340783,
+          "wins": 26
+        },
+        "long_vs_short": {
+          "ci": [
+            0.06111111111111111,
+            0.14444444444444443
+          ],
+          "delta": 0.1,
+          "losses": 0,
+          "n": 180,
+          "p": 7.62939453125e-06,
+          "wins": 18
+        },
+        "prefix": {
+          "already_correct": 18,
+          "correct": 19,
+          "long_correct": 18,
+          "same_id": 84,
+          "truncated": 97,
+          "unique": 92
+        }
+      }
+    }
+  },
+  "budget-summary": {
+    "invariance-a": {
+      "lookup": {
+        "detail": {
+          "flat": {
+            "conditional": 1,
+            "correct": 1,
+            "states": {
+              "missing": 12,
+              "truncated": 114,
+              "unique": 2
+            },
+            "strict": 0,
+            "tokens": 15294
+          },
+          "split": {
+            "conditional": 1,
+            "correct": 36,
+            "states": {
+              "missing": 22,
+              "truncated": 4,
+              "unique": 102
+            },
+            "strict": 0,
+            "tokens": 19654
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            0.0,
+            0.078125
+          ],
+          "delta": 0.03125,
+          "losses": 0,
+          "n": 64,
+          "p": 0.5,
+          "wins": 2
+        },
+        "valid_pairs": 2
+      },
+      "tools": {
+        "detail": {
+          "flat": {
+            "conditional": 26,
+            "correct": 28,
+            "states": {
+              "missing": 49,
+              "truncated": 6,
+              "unique": 73
+            },
+            "strict": 1,
+            "tokens": 13404
+          },
+          "split": {
+            "conditional": 22,
+            "correct": 33,
+            "states": {
+              "missing": 1,
+              "truncated": 7,
+              "unique": 120
+            },
+            "strict": 0,
+            "tokens": 19242
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            0.0,
+            0.0
+          ],
+          "delta": 0.0,
+          "losses": 0,
+          "n": 64,
+          "p": 1,
+          "wins": 0
+        },
+        "valid_pairs": 67
+      },
+      "updates": {
+        "detail": {
+          "flat": {
+            "conditional": 0,
+            "correct": 0,
+            "states": {
+              "truncated": 128
+            },
+            "strict": 0,
+            "tokens": 30796
+          },
+          "split": {
+            "conditional": 0,
+            "correct": 15,
+            "states": {
+              "missing": 43,
+              "truncated": 48,
+              "unique": 37
+            },
+            "strict": 9,
+            "tokens": 39137
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            0.0,
+            0.0
+          ],
+          "delta": 0.0,
+          "losses": 0,
+          "n": 64,
+          "p": 1,
+          "wins": 0
+        },
+        "valid_pairs": 0
+      }
+    },
+    "invariance-c": {
+      "lookup": {
+        "detail": {
+          "flat": {
+            "conditional": 34,
+            "correct": 34,
+            "states": {
+              "unique": 128
+            },
+            "strict": 34,
+            "tokens": 12819
+          },
+          "split": {
+            "conditional": 28,
+            "correct": 28,
+            "states": {
+              "unique": 128
+            },
+            "strict": 28,
+            "tokens": 16915
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            0.0,
+            0.0
+          ],
+          "delta": 0.0,
+          "losses": 0,
+          "n": 64,
+          "p": 1,
+          "wins": 0
+        },
+        "valid_pairs": 128
+      },
+      "tools": {
+        "detail": {
+          "flat": {
+            "conditional": 28,
+            "correct": 28,
+            "states": {
+              "unique": 128
+            },
+            "strict": 28,
+            "tokens": 12672
+          },
+          "split": {
+            "conditional": 25,
+            "correct": 25,
+            "states": {
+              "unique": 128
+            },
+            "strict": 25,
+            "tokens": 16768
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            0.0,
+            0.0
+          ],
+          "delta": 0.0,
+          "losses": 0,
+          "n": 64,
+          "p": 1,
+          "wins": 0
+        },
+        "valid_pairs": 128
+      },
+      "updates": {
+        "detail": {
+          "flat": {
+            "conditional": 30,
+            "correct": 30,
+            "states": {
+              "unique": 128
+            },
+            "strict": 30,
+            "tokens": 28236
+          },
+          "split": {
+            "conditional": 28,
+            "correct": 28,
+            "states": {
+              "unique": 128
+            },
+            "strict": 28,
+            "tokens": 32332
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            -0.046875,
+            0.0
+          ],
+          "delta": -0.015625,
+          "losses": 1,
+          "n": 64,
+          "p": 1.0,
+          "wins": 0
+        },
+        "valid_pairs": 128
+      }
+    },
+    "invariance-long": {
+      "lookup": {
+        "detail": {
+          "flat": {
+            "conditional": 78,
+            "correct": 92,
+            "states": {
+              "missing": 13,
+              "unique": 115
+            },
+            "strict": 0,
+            "tokens": 16912
+          },
+          "split": {
+            "conditional": 31,
+            "correct": 36,
+            "states": {
+              "missing": 23,
+              "unique": 105
+            },
+            "strict": 0,
+            "tokens": 19668
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            -0.640625,
+            -0.390625
+          ],
+          "delta": -0.515625,
+          "losses": 34,
+          "n": 64,
+          "p": 2.0954757928848267e-09,
+          "wins": 1
+        },
+        "valid_pairs": 96
+      },
+      "seal": {
+        "events": "16d0aa5bfea541522d229044bf7a41af7d5df52fd4a86db4fba175b66ed9e9be",
+        "registration": "7a8a7cf1dbc6f9489c4ba4f8de9d2dceae774c591377f93c62bc21230b786354"
+      },
+      "tools": {
+        "detail": {
+          "flat": {
+            "conditional": 28,
+            "correct": 28,
+            "states": {
+              "ambiguous": 1,
+              "missing": 54,
+              "unique": 73
+            },
+            "strict": 1,
+            "tokens": 13506
+          },
+          "split": {
+            "conditional": 23,
+            "correct": 34,
+            "states": {
+              "missing": 2,
+              "unique": 126
+            },
+            "strict": 0,
+            "tokens": 19350
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            0.0,
+            0.0
+          ],
+          "delta": 0.0,
+          "losses": 0,
+          "n": 64,
+          "p": 1,
+          "wins": 0
+        },
+        "valid_pairs": 72
+      },
+      "updates": {
+        "detail": {
+          "flat": {
+            "conditional": 0,
+            "correct": 0,
+            "states": {
+              "ambiguous": 126,
+              "truncated": 1,
+              "unique": 1
+            },
+            "strict": 0,
+            "tokens": 34946
+          },
+          "split": {
+            "conditional": 0,
+            "correct": 0,
+            "states": {
+              "missing": 126,
+              "unique": 2
+            },
+            "strict": 0,
+            "tokens": 40426
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            0.0,
+            0.0
+          ],
+          "delta": 0.0,
+          "losses": 0,
+          "n": 64,
+          "p": 1,
+          "wins": 0
+        },
+        "valid_pairs": 0
+      },
+      "usage": {
+        "calls": 1584,
+        "ms": 203854,
+        "tokens": 196036
+      }
+    },
+    "invariance-transfer-a": {
+      "bfcl": {
+        "detail": {
+          "flat": {
+            "conditional": 99,
+            "correct": 107,
+            "states": {
+              "truncated": 87,
+              "unique": 113
+            },
+            "strict": 30,
+            "tokens": 25694
+          },
+          "flip": {
+            "conditional": 88,
+            "correct": 108,
+            "states": {
+              "truncated": 69,
+              "unique": 131
+            },
+            "strict": 29,
+            "tokens": 25270
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            -0.06,
+            0.07
+          ],
+          "delta": 0.005,
+          "losses": 21,
+          "n": 200,
+          "p": 1.0,
+          "wins": 22
+        },
+        "valid_pairs": 104
+      },
+      "js": {
+        "detail": {
+          "flat": {
+            "conditional": 6,
+            "correct": 6,
+            "states": {
+              "truncated": 19,
+              "unique": 23
+            },
+            "strict": 0,
+            "tokens": 23252
+          },
+          "flip": {
+            "conditional": 8,
+            "correct": 12,
+            "states": {
+              "truncated": 2,
+              "unique": 40
+            },
+            "strict": 2,
+            "tokens": 22900
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            0.047619047619047616,
+            0.2619047619047619
+          ],
+          "delta": 0.14285714285714285,
+          "losses": 0,
+          "n": 42,
+          "p": 0.03125,
+          "wins": 6
+        },
+        "valid_pairs": 23
+      },
+      "long": {
+        "detail": {
+          "flat": {
+            "conditional": 19,
+            "correct": 24,
+            "states": {
+              "ambiguous": 1,
+              "missing": 3,
+              "truncated": 97,
+              "unique": 79
+            },
+            "strict": 5,
+            "tokens": 68773
+          },
+          "flip": {
+            "conditional": 18,
+            "correct": 25,
+            "states": {
+              "ambiguous": 1,
+              "missing": 1,
+              "truncated": 70,
+              "unique": 108
+            },
+            "strict": 16,
+            "tokens": 68377
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            -0.05555555555555555,
+            0.06666666666666667
+          ],
+          "delta": 0.005555555555555556,
+          "losses": 15,
+          "n": 180,
+          "p": 1.0,
+          "wins": 16
+        },
+        "valid_pairs": 65
+      }
+    },
+    "invariance-transfer-c": {
+      "bfcl": {
+        "detail": {
+          "flat": {
+            "conditional": 90,
+            "correct": 90,
+            "states": {
+              "unique": 200
+            },
+            "strict": 90,
+            "tokens": 21937
+          },
+          "flip": {
+            "conditional": 87,
+            "correct": 87,
+            "states": {
+              "unique": 200
+            },
+            "strict": 87,
+            "tokens": 21937
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            -0.05,
+            0.015
+          ],
+          "delta": -0.015,
+          "losses": 7,
+          "n": 200,
+          "p": 0.548828125,
+          "wins": 4
+        },
+        "valid_pairs": 200
+      },
+      "js": {
+        "detail": {
+          "flat": {
+            "conditional": 7,
+            "correct": 7,
+            "states": {
+              "unique": 42
+            },
+            "strict": 7,
+            "tokens": 22650
+          },
+          "flip": {
+            "conditional": 7,
+            "correct": 7,
+            "states": {
+              "unique": 42
+            },
+            "strict": 7,
+            "tokens": 22650
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            0.0,
+            0.0
+          ],
+          "delta": 0.0,
+          "losses": 0,
+          "n": 42,
+          "p": 1,
+          "wins": 0
+        },
+        "valid_pairs": 42
+      },
+      "long": {
+        "detail": {
+          "flat": {
+            "conditional": 38,
+            "correct": 38,
+            "states": {
+              "unique": 180
+            },
+            "strict": 38,
+            "tokens": 65742
+          },
+          "flip": {
+            "conditional": 41,
+            "correct": 41,
+            "states": {
+              "unique": 180
+            },
+            "strict": 41,
+            "tokens": 65742
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            -0.03888888888888889,
+            0.07222222222222222
+          ],
+          "delta": 0.016666666666666666,
+          "losses": 13,
+          "n": 180,
+          "p": 0.711071103811264,
+          "wins": 16
+        },
+        "valid_pairs": 180
+      }
+    },
+    "invariance-transfer-long": {
+      "bfcl": {
+        "detail": {
+          "flat": {
+            "conditional": 189,
+            "correct": 189,
+            "states": {
+              "ambiguous": 1,
+              "unique": 199
+            },
+            "strict": 30,
+            "tokens": 26593
+          },
+          "flip": {
+            "conditional": 170,
+            "correct": 170,
+            "states": {
+              "ambiguous": 1,
+              "unique": 199
+            },
+            "strict": 29,
+            "tokens": 25634
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            -0.1401249999999999,
+            -0.05
+          ],
+          "delta": -0.095,
+          "losses": 22,
+          "n": 200,
+          "p": 0.00015652179718017578,
+          "wins": 3
+        },
+        "valid_pairs": 199
+      },
+      "js": {
+        "detail": {
+          "flat": {
+            "conditional": 10,
+            "correct": 10,
+            "states": {
+              "truncated": 2,
+              "unique": 40
+            },
+            "strict": 0,
+            "tokens": 24336
+          },
+          "flip": {
+            "conditional": 11,
+            "correct": 12,
+            "states": {
+              "unique": 42
+            },
+            "strict": 2,
+            "tokens": 22942
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            -0.07142857142857142,
+            0.16666666666666666
+          ],
+          "delta": 0.047619047619047616,
+          "losses": 2,
+          "n": 42,
+          "p": 0.6875,
+          "wins": 4
+        },
+        "valid_pairs": 40
+      },
+      "long": {
+        "detail": {
+          "flat": {
+            "conditional": 42,
+            "correct": 42,
+            "states": {
+              "ambiguous": 9,
+              "missing": 3,
+              "truncated": 5,
+              "unique": 163
+            },
+            "strict": 5,
+            "tokens": 73602
+          },
+          "flip": {
+            "conditional": 37,
+            "correct": 40,
+            "states": {
+              "ambiguous": 3,
+              "missing": 1,
+              "unique": 176
+            },
+            "strict": 16,
+            "tokens": 70395
+          }
+        },
+        "second_vs_first": {
+          "ci": [
+            -0.08888888888888889,
+            0.06666666666666667
+          ],
+          "delta": -0.011111111111111112,
+          "losses": 26,
+          "n": 180,
+          "p": 0.887724827340783,
+          "wins": 24
+        },
+        "valid_pairs": 163
+      },
+      "seal": {
+        "events": "440416f97eeb730718d9624297124fbba0b7c0c9fe8329ccc2b52907d450ff5d",
+        "registration": "6f5e7af341ad8a15c2face34038257033068172258365378b588301ea0345cbe"
+      },
+      "usage": {
+        "calls": 844,
+        "ms": 136063,
+        "tokens": 243502
+      }
+    }
+  },
+  "rotation": {
+    "bfcl": {
+      "contrast": {
+        "ci": [
+          0.655,
+          0.78
+        ],
+        "delta": 0.72,
+        "losses": 0,
+        "n": 200,
+        "p": 8.96831017167883e-44,
+        "wins": 144
+      },
+      "free": {
+        "both": 175,
+        "correct": 144,
+        "fixed_letter": 3,
+        "n": 200,
+        "rename": 179,
+        "stable": 144,
+        "valid": 196
+      }
+    },
+    "js": {
+      "contrast": {
+        "ci": [
+          0.0,
+          0.07142857142857142
+        ],
+        "delta": 0.023809523809523808,
+        "losses": 0,
+        "n": 42,
+        "p": 1.0,
+        "wins": 1
+      },
+      "free": {
+        "both": 7,
+        "correct": 1,
+        "fixed_letter": 14,
+        "n": 42,
+        "rename": 9,
+        "stable": 3,
+        "valid": 40
+      }
+    },
+    "long": {
+      "contrast": {
+        "ci": [
+          0.0,
+          0.027777777777777776
+        ],
+        "delta": 0.011111111111111112,
+        "losses": 0,
+        "n": 180,
+        "p": 0.5,
+        "wins": 2
+      },
+      "free": {
+        "both": 42,
+        "correct": 2,
+        "fixed_letter": 3,
+        "n": 180,
+        "rename": 49,
+        "stable": 22,
+        "valid": 160
+      }
+    },
+    "seal": {
+      "events": "a59847f11e29a2a212f1d0e32fdb22294e0c4d9902caf07cbd63551c0633cf0f",
+      "registration": "200fed2c219d71a7cd509ee209c03177929ffebe761ba40dfc94a6b6b7e67eed"
+    },
+    "usage": {
+      "calls": 844,
+      "ms": 126367,
+      "tokens": 242127
+    }
+  },
+  "summary": {
+    "synthetic": {
+      "constrained": {
+        "lookup": {
+          "both": {
+            "digits": 0,
+            "flat": 0,
+            "flat_extract": 0,
+            "flip": 0,
+            "format": 0,
+            "gate": 0,
+            "join": 0,
+            "key": 0,
+            "learn": 0,
+            "length": 0,
+            "loo": 0,
+            "loo_format": 0,
+            "oracle": 3,
+            "permuted": 0,
+            "replay": 0,
+            "sample": 1,
+            "sham": 0,
+            "split": 0,
+            "splitDigits": 0,
+            "split_extract": 0,
+            "valid": 0,
+            "vote": 0
+          },
+          "costs": {
+            "flat": {
+              "ms": 14588,
+              "tokens": 12819
+            },
+            "gate": {
+              "ms": 50927,
+              "tokens": 37561
+            },
+            "replay": {
+              "ms": 14500,
+              "tokens": 16003
+            },
+            "sham": {
+              "ms": 14742,
+              "tokens": 16147
+            },
+            "split": {
+              "ms": 25141,
+              "tokens": 16915
+            },
+            "vote": {
+              "ms": 44020,
+              "tokens": 38457
+            }
+          },
+          "paired": {
+            "increment": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "primary": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "replay": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "transfer": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_flat": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_split": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            }
+          },
+          "queries": {
+            "digits": 0,
+            "flat": 34,
+            "flat_extract": 34,
+            "flip": 26,
+            "format": 34,
+            "gate": 28,
+            "join": 26,
+            "key": 26,
+            "learn": 34,
+            "length": 34,
+            "loo": 34,
+            "loo_format": 34,
+            "oracle": 40,
+            "permuted": 31,
+            "replay": 35,
+            "sample": 26,
+            "sham": 32,
+            "split": 28,
+            "splitDigits": 0,
+            "split_extract": 28,
+            "valid": 28,
+            "vote": 33
+          },
+          "random_expected": 28.0,
+          "strata": {
+            "invalid": {
+              "flat": 0,
+              "key": 0,
+              "n": 0,
+              "split": 0
+            },
+            "stable": {
+              "flat": 34,
+              "key": 26,
+              "n": 128,
+              "split": 28
+            },
+            "unstable": {
+              "flat": 0,
+              "key": 0,
+              "n": 0,
+              "split": 0
+            }
+          }
+        },
+        "pooled": {
+          "both": {
+            "digits": 0,
+            "flat": 1,
+            "flat_extract": 1,
+            "flip": 1,
+            "format": 0,
+            "gate": 0,
+            "join": 0,
+            "key": 0,
+            "learn": 0,
+            "length": 0,
+            "loo": 1,
+            "loo_format": 1,
+            "oracle": 6,
+            "permuted": 1,
+            "replay": 2,
+            "sample": 9,
+            "sham": 1,
+            "split": 0,
+            "splitDigits": 0,
+            "split_extract": 0,
+            "valid": 0,
+            "vote": 2
+          },
+          "costs": {
+            "flat": {
+              "ms": 47690,
+              "tokens": 53727
+            },
+            "gate": {
+              "ms": 165693,
+              "tokens": 158493
+            },
+            "replay": {
+              "ms": 47834,
+              "tokens": 77687
+            },
+            "sham": {
+              "ms": 47920,
+              "tokens": 82655
+            },
+            "split": {
+              "ms": 81391,
+              "tokens": 66015
+            },
+            "vote": {
+              "ms": 142612,
+              "tokens": 161181
+            }
+          },
+          "paired": {
+            "increment": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 192,
+              "p": 1,
+              "wins": 0
+            },
+            "primary": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 192,
+              "p": 1,
+              "wins": 0
+            },
+            "replay": {
+              "ci": [
+                0.0,
+                0.015625
+              ],
+              "delta": 0.005208333333333333,
+              "losses": 0,
+              "n": 192,
+              "p": 1.0,
+              "wins": 1
+            },
+            "transfer": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 192,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_flat": {
+              "ci": [
+                -0.015625,
+                0.0
+              ],
+              "delta": -0.005208333333333333,
+              "losses": 1,
+              "n": 192,
+              "p": 1.0,
+              "wins": 0
+            },
+            "vs_split": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 192,
+              "p": 1,
+              "wins": 0
+            }
+          },
+          "queries": {
+            "digits": 0,
+            "flat": 92,
+            "flat_extract": 92,
+            "flip": 87,
+            "format": 90,
+            "gate": 81,
+            "join": 89,
+            "key": 89,
+            "learn": 90,
+            "length": 90,
+            "loo": 92,
+            "loo_format": 92,
+            "oracle": 105,
+            "permuted": 85,
+            "replay": 95,
+            "sample": 89,
+            "sham": 92,
+            "split": 81,
+            "splitDigits": 0,
+            "split_extract": 81,
+            "valid": 81,
+            "vote": 90
+          },
+          "random_expected": 81.6015625,
+          "strata": {
+            "invalid": {
+              "flat": 0,
+              "key": 0,
+              "n": 0,
+              "split": 0
+            },
+            "stable": {
+              "flat": 86,
+              "key": 82,
+              "n": 363,
+              "split": 75
+            },
+            "unstable": {
+              "flat": 6,
+              "key": 7,
+              "n": 21,
+              "split": 6
+            }
+          }
+        },
+        "tools": {
+          "both": {
+            "digits": 0,
+            "flat": 0,
+            "flat_extract": 0,
+            "flip": 1,
+            "format": 0,
+            "gate": 0,
+            "join": 0,
+            "key": 0,
+            "learn": 0,
+            "length": 0,
+            "loo": 0,
+            "loo_format": 0,
+            "oracle": 0,
+            "permuted": 0,
+            "replay": 0,
+            "sample": 2,
+            "sham": 0,
+            "split": 0,
+            "splitDigits": 0,
+            "split_extract": 0,
+            "valid": 0,
+            "vote": 1
+          },
+          "costs": {
+            "flat": {
+              "ms": 16003,
+              "tokens": 12672
+            },
+            "gate": {
+              "ms": 55582,
+              "tokens": 37120
+            },
+            "replay": {
+              "ms": 16066,
+              "tokens": 15488
+            },
+            "sham": {
+              "ms": 15825,
+              "tokens": 18560
+            },
+            "split": {
+              "ms": 27394,
+              "tokens": 16768
+            },
+            "vote": {
+              "ms": 47543,
+              "tokens": 38016
+            }
+          },
+          "paired": {
+            "increment": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "primary": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "replay": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "transfer": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_flat": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_split": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            }
+          },
+          "queries": {
+            "digits": 0,
+            "flat": 28,
+            "flat_extract": 28,
+            "flip": 34,
+            "format": 28,
+            "gate": 25,
+            "join": 36,
+            "key": 36,
+            "learn": 28,
+            "length": 28,
+            "loo": 28,
+            "loo_format": 28,
+            "oracle": 30,
+            "permuted": 24,
+            "replay": 32,
+            "sample": 31,
+            "sham": 33,
+            "split": 25,
+            "splitDigits": 0,
+            "split_extract": 25,
+            "valid": 25,
+            "vote": 28
+          },
+          "random_expected": 25.4921875,
+          "strata": {
+            "invalid": {
+              "flat": 0,
+              "key": 0,
+              "n": 0,
+              "split": 0
+            },
+            "stable": {
+              "flat": 22,
+              "key": 29,
+              "n": 107,
+              "split": 19
+            },
+            "unstable": {
+              "flat": 6,
+              "key": 7,
+              "n": 21,
+              "split": 6
+            }
+          }
+        },
+        "updates": {
+          "both": {
+            "digits": 0,
+            "flat": 1,
+            "flat_extract": 1,
+            "flip": 0,
+            "format": 0,
+            "gate": 0,
+            "join": 0,
+            "key": 0,
+            "learn": 0,
+            "length": 0,
+            "loo": 1,
+            "loo_format": 1,
+            "oracle": 3,
+            "permuted": 1,
+            "replay": 2,
+            "sample": 6,
+            "sham": 1,
+            "split": 0,
+            "splitDigits": 0,
+            "split_extract": 0,
+            "valid": 0,
+            "vote": 1
+          },
+          "costs": {
+            "flat": {
+              "ms": 17099,
+              "tokens": 28236
+            },
+            "gate": {
+              "ms": 59184,
+              "tokens": 83812
+            },
+            "replay": {
+              "ms": 17268,
+              "tokens": 46196
+            },
+            "sham": {
+              "ms": 17353,
+              "tokens": 47948
+            },
+            "split": {
+              "ms": 28856,
+              "tokens": 32332
+            },
+            "vote": {
+              "ms": 51049,
+              "tokens": 84708
+            }
+          },
+          "paired": {
+            "increment": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "primary": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "replay": {
+              "ci": [
+                0.0,
+                0.046875
+              ],
+              "delta": 0.015625,
+              "losses": 0,
+              "n": 64,
+              "p": 1.0,
+              "wins": 1
+            },
+            "transfer": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_flat": {
+              "ci": [
+                -0.046875,
+                0.0
+              ],
+              "delta": -0.015625,
+              "losses": 1,
+              "n": 64,
+              "p": 1.0,
+              "wins": 0
+            },
+            "vs_split": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            }
+          },
+          "queries": {
+            "digits": 0,
+            "flat": 30,
+            "flat_extract": 30,
+            "flip": 27,
+            "format": 28,
+            "gate": 28,
+            "join": 27,
+            "key": 27,
+            "learn": 28,
+            "length": 28,
+            "loo": 30,
+            "loo_format": 30,
+            "oracle": 35,
+            "permuted": 30,
+            "replay": 28,
+            "sample": 32,
+            "sham": 27,
+            "split": 28,
+            "splitDigits": 0,
+            "split_extract": 28,
+            "valid": 28,
+            "vote": 29
+          },
+          "random_expected": 28.0,
+          "strata": {
+            "invalid": {
+              "flat": 0,
+              "key": 0,
+              "n": 0,
+              "split": 0
+            },
+            "stable": {
+              "flat": 30,
+              "key": 27,
+              "n": 128,
+              "split": 28
+            },
+            "unstable": {
+              "flat": 0,
+              "key": 0,
+              "n": 0,
+              "split": 0
+            }
+          }
+        }
+      },
+      "diagnostic": {
+        "lookup": {
+          "both": {
+            "digits": 0,
+            "flat": 0,
+            "flip": 0,
+            "fullFlip": 0,
+            "fullKey": 0,
+            "key": 0,
+            "permuted": 0,
+            "replay": 0,
+            "sample": 1,
+            "sham": 0,
+            "split": 0,
+            "splitDigits": 0,
+            "stableFull": 0,
+            "stableKey": 0
+          },
+          "costs": {
+            "digits": {
+              "ms": 15031,
+              "tokens": 12819
+            },
+            "fullKey": {
+              "ms": 11620,
+              "tokens": 12307
+            },
+            "key": {
+              "ms": 11183,
+              "tokens": 7827
+            },
+            "splitDigits": {
+              "ms": 13372,
+              "tokens": 9088
+            }
+          },
+          "queries": {
+            "digits": 0,
+            "flat": 34,
+            "flip": 26,
+            "fullFlip": 26,
+            "fullKey": 26,
+            "key": 26,
+            "permuted": 31,
+            "replay": 35,
+            "sample": 26,
+            "sham": 32,
+            "split": 28,
+            "splitDigits": 0,
+            "stableFull": 26,
+            "stableKey": 26
+          },
+          "tests": {
+            "digits": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "menu": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "menu_vs_digits": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "offload": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "reduction": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "stable": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            }
+          }
+        },
+        "pooled": {
+          "both": {
+            "digits": 0,
+            "flat": 1,
+            "flip": 1,
+            "fullFlip": 0,
+            "fullKey": 0,
+            "key": 0,
+            "permuted": 1,
+            "replay": 2,
+            "sample": 9,
+            "sham": 1,
+            "split": 0,
+            "splitDigits": 0,
+            "stableFull": 0,
+            "stableKey": 0
+          },
+          "costs": {
+            "digits": {
+              "ms": 46640,
+              "tokens": 53727
+            },
+            "fullKey": {
+              "ms": 37776,
+              "tokens": 52191
+            },
+            "key": {
+              "ms": 36451,
+              "tokens": 38751
+            },
+            "splitDigits": {
+              "ms": 42232,
+              "tokens": 27264
+            }
+          },
+          "queries": {
+            "digits": 0,
+            "flat": 92,
+            "flip": 87,
+            "fullFlip": 88,
+            "fullKey": 88,
+            "key": 89,
+            "permuted": 85,
+            "replay": 95,
+            "sample": 89,
+            "sham": 92,
+            "split": 81,
+            "splitDigits": 0,
+            "stableFull": 88,
+            "stableKey": 82
+          },
+          "tests": {
+            "digits": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 192,
+              "p": 1,
+              "wins": 0
+            },
+            "menu": {
+              "ci": [
+                -0.015625,
+                0.0
+              ],
+              "delta": -0.005208333333333333,
+              "losses": 1,
+              "n": 192,
+              "p": 1.0,
+              "wins": 0
+            },
+            "menu_vs_digits": {
+              "ci": [
+                0.0,
+                0.015625
+              ],
+              "delta": 0.005208333333333333,
+              "losses": 0,
+              "n": 192,
+              "p": 1.0,
+              "wins": 1
+            },
+            "offload": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 192,
+              "p": 1,
+              "wins": 0
+            },
+            "reduction": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 192,
+              "p": 1,
+              "wins": 0
+            },
+            "stable": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 192,
+              "p": 1,
+              "wins": 0
+            }
+          }
+        },
+        "tools": {
+          "both": {
+            "digits": 0,
+            "flat": 0,
+            "flip": 1,
+            "fullFlip": 0,
+            "fullKey": 0,
+            "key": 0,
+            "permuted": 0,
+            "replay": 0,
+            "sample": 2,
+            "sham": 0,
+            "split": 0,
+            "splitDigits": 0,
+            "stableFull": 0,
+            "stableKey": 0
+          },
+          "costs": {
+            "digits": {
+              "ms": 14402,
+              "tokens": 12672
+            },
+            "fullKey": {
+              "ms": 12658,
+              "tokens": 12160
+            },
+            "key": {
+              "ms": 12077,
+              "tokens": 7680
+            },
+            "splitDigits": {
+              "ms": 14300,
+              "tokens": 9088
+            }
+          },
+          "queries": {
+            "digits": 0,
+            "flat": 28,
+            "flip": 34,
+            "fullFlip": 35,
+            "fullKey": 35,
+            "key": 36,
+            "permuted": 24,
+            "replay": 32,
+            "sample": 31,
+            "sham": 33,
+            "split": 25,
+            "splitDigits": 0,
+            "stableFull": 35,
+            "stableKey": 29
+          },
+          "tests": {
+            "digits": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "menu": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "menu_vs_digits": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "offload": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "reduction": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "stable": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            }
+          }
+        },
+        "updates": {
+          "both": {
+            "digits": 0,
+            "flat": 1,
+            "flip": 0,
+            "fullFlip": 0,
+            "fullKey": 0,
+            "key": 0,
+            "permuted": 1,
+            "replay": 2,
+            "sample": 6,
+            "sham": 1,
+            "split": 0,
+            "splitDigits": 0,
+            "stableFull": 0,
+            "stableKey": 0
+          },
+          "costs": {
+            "digits": {
+              "ms": 17207,
+              "tokens": 28236
+            },
+            "fullKey": {
+              "ms": 13498,
+              "tokens": 27724
+            },
+            "key": {
+              "ms": 13191,
+              "tokens": 23244
+            },
+            "splitDigits": {
+              "ms": 14560,
+              "tokens": 9088
+            }
+          },
+          "queries": {
+            "digits": 0,
+            "flat": 30,
+            "flip": 27,
+            "fullFlip": 27,
+            "fullKey": 27,
+            "key": 27,
+            "permuted": 30,
+            "replay": 28,
+            "sample": 32,
+            "sham": 27,
+            "split": 28,
+            "splitDigits": 0,
+            "stableFull": 27,
+            "stableKey": 27
+          },
+          "tests": {
+            "digits": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "menu": {
+              "ci": [
+                -0.046875,
+                0.0
+              ],
+              "delta": -0.015625,
+              "losses": 1,
+              "n": 64,
+              "p": 1.0,
+              "wins": 0
+            },
+            "menu_vs_digits": {
+              "ci": [
+                0.0,
+                0.046875
+              ],
+              "delta": 0.015625,
+              "losses": 0,
+              "n": 64,
+              "p": 1.0,
+              "wins": 1
+            },
+            "offload": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "reduction": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "stable": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            }
+          }
+        }
+      },
+      "free": {
+        "lookup": {
+          "both": {
+            "flat": 0,
+            "flat_extract": 35,
+            "flip": 5,
+            "format": 0,
+            "gate": 0,
+            "join": 1,
+            "key": 1,
+            "learn": 0,
+            "length": 0,
+            "loo": 0,
+            "loo_format": 0,
+            "oracle": 0,
+            "permuted": 0,
+            "replay": 0,
+            "sample": 0,
+            "sham": 0,
+            "split": 0,
+            "split_extract": 2,
+            "valid": 0,
+            "vote": 0
+          },
+          "costs": {
+            "flat": {
+              "ms": 18216,
+              "tokens": 15294
+            },
+            "gate": {
+              "ms": 55198,
+              "tokens": 43685
+            },
+            "replay": {
+              "ms": 18248,
+              "tokens": 18469
+            },
+            "sham": {
+              "ms": 17706,
+              "tokens": 18441
+            },
+            "split": {
+              "ms": 26062,
+              "tokens": 19654
+            },
+            "vote": {
+              "ms": 54645,
+              "tokens": 45923
+            }
+          },
+          "paired": {
+            "increment": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "primary": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "replay": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "transfer": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_flat": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_split": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            }
+          },
+          "queries": {
+            "flat": 0,
+            "flat_extract": 92,
+            "flip": 35,
+            "format": 0,
+            "gate": 0,
+            "join": 37,
+            "key": 37,
+            "learn": 0,
+            "length": 0,
+            "loo": 0,
+            "loo_format": 0,
+            "oracle": 0,
+            "permuted": 0,
+            "replay": 0,
+            "sample": 0,
+            "sham": 0,
+            "split": 0,
+            "split_extract": 36,
+            "valid": 0,
+            "vote": 0
+          },
+          "random_expected": 0.0,
+          "strata": {
+            "invalid": {
+              "flat": 0,
+              "key": 8,
+              "n": 59,
+              "split": 0
+            },
+            "stable": {
+              "flat": 0,
+              "key": 26,
+              "n": 57,
+              "split": 0
+            },
+            "unstable": {
+              "flat": 0,
+              "key": 3,
+              "n": 12,
+              "split": 0
+            }
+          }
+        },
+        "pooled": {
+          "both": {
+            "flat": 0,
+            "flat_extract": 35,
+            "flip": 5,
+            "format": 0,
+            "gate": 0,
+            "join": 1,
+            "key": 1,
+            "learn": 0,
+            "length": 0,
+            "loo": 0,
+            "loo_format": 0,
+            "oracle": 0,
+            "permuted": 0,
+            "replay": 0,
+            "sample": 0,
+            "sham": 1,
+            "split": 0,
+            "split_extract": 2,
+            "valid": 0,
+            "vote": 0
+          },
+          "costs": {
+            "flat": {
+              "ms": 49969,
+              "tokens": 59494
+            },
+            "gate": {
+              "ms": 175348,
+              "tokens": 180693
+            },
+            "replay": {
+              "ms": 50496,
+              "tokens": 83268
+            },
+            "sham": {
+              "ms": 50153,
+              "tokens": 88149
+            },
+            "split": {
+              "ms": 85691,
+              "tokens": 78033
+            },
+            "vote": {
+              "ms": 149681,
+              "tokens": 178453
+            }
+          },
+          "paired": {
+            "increment": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 192,
+              "p": 1,
+              "wins": 0
+            },
+            "primary": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 192,
+              "p": 1,
+              "wins": 0
+            },
+            "replay": {
+              "ci": [
+                -0.015625,
+                0.0
+              ],
+              "delta": -0.005208333333333333,
+              "losses": 1,
+              "n": 192,
+              "p": 1.0,
+              "wins": 0
+            },
+            "transfer": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 192,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_flat": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 192,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_split": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 192,
+              "p": 1,
+              "wins": 0
+            }
+          },
+          "queries": {
+            "flat": 1,
+            "flat_extract": 120,
+            "flip": 63,
+            "format": 10,
+            "gate": 1,
+            "join": 67,
+            "key": 67,
+            "learn": 10,
+            "length": 10,
+            "loo": 0,
+            "loo_format": 0,
+            "oracle": 10,
+            "permuted": 0,
+            "replay": 0,
+            "sample": 1,
+            "sham": 6,
+            "split": 9,
+            "split_extract": 85,
+            "valid": 1,
+            "vote": 1
+          },
+          "random_expected": 1.0,
+          "strata": {
+            "invalid": {
+              "flat": 1,
+              "key": 12,
+              "n": 223,
+              "split": 9
+            },
+            "stable": {
+              "flat": 0,
+              "key": 52,
+              "n": 149,
+              "split": 0
+            },
+            "unstable": {
+              "flat": 0,
+              "key": 3,
+              "n": 12,
+              "split": 0
+            }
+          }
+        },
+        "tools": {
+          "both": {
+            "flat": 0,
+            "flat_extract": 0,
+            "flip": 0,
+            "format": 0,
+            "gate": 0,
+            "join": 0,
+            "key": 0,
+            "learn": 0,
+            "length": 0,
+            "loo": 0,
+            "loo_format": 0,
+            "oracle": 0,
+            "permuted": 0,
+            "replay": 0,
+            "sample": 0,
+            "sham": 1,
+            "split": 0,
+            "split_extract": 0,
+            "valid": 0,
+            "vote": 0
+          },
+          "costs": {
+            "flat": {
+              "ms": 12815,
+              "tokens": 13404
+            },
+            "gate": {
+              "ms": 50344,
+              "tokens": 40926
+            },
+            "replay": {
+              "ms": 12336,
+              "tokens": 16043
+            },
+            "sham": {
+              "ms": 12564,
+              "tokens": 19200
+            },
+            "split": {
+              "ms": 27193,
+              "tokens": 19242
+            },
+            "vote": {
+              "ms": 38038,
+              "tokens": 40142
+            }
+          },
+          "paired": {
+            "increment": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "primary": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "replay": {
+              "ci": [
+                -0.046875,
+                0.0
+              ],
+              "delta": -0.015625,
+              "losses": 1,
+              "n": 64,
+              "p": 1.0,
+              "wins": 0
+            },
+            "transfer": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_flat": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_split": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            }
+          },
+          "queries": {
+            "flat": 1,
+            "flat_extract": 28,
+            "flip": 28,
+            "format": 1,
+            "gate": 1,
+            "join": 30,
+            "key": 30,
+            "learn": 1,
+            "length": 1,
+            "loo": 0,
+            "loo_format": 0,
+            "oracle": 1,
+            "permuted": 0,
+            "replay": 0,
+            "sample": 1,
+            "sham": 6,
+            "split": 0,
+            "split_extract": 34,
+            "valid": 1,
+            "vote": 1
+          },
+          "random_expected": 1.0,
+          "strata": {
+            "invalid": {
+              "flat": 1,
+              "key": 4,
+              "n": 36,
+              "split": 0
+            },
+            "stable": {
+              "flat": 0,
+              "key": 26,
+              "n": 92,
+              "split": 0
+            },
+            "unstable": {
+              "flat": 0,
+              "key": 0,
+              "n": 0,
+              "split": 0
+            }
+          }
+        },
+        "updates": {
+          "both": {
+            "flat": 0,
+            "flat_extract": 0,
+            "flip": 0,
+            "format": 0,
+            "gate": 0,
+            "join": 0,
+            "key": 0,
+            "learn": 0,
+            "length": 0,
+            "loo": 0,
+            "loo_format": 0,
+            "oracle": 0,
+            "permuted": 0,
+            "replay": 0,
+            "sample": 0,
+            "sham": 0,
+            "split": 0,
+            "split_extract": 0,
+            "valid": 0,
+            "vote": 0
+          },
+          "costs": {
+            "flat": {
+              "ms": 18938,
+              "tokens": 30796
+            },
+            "gate": {
+              "ms": 69806,
+              "tokens": 96082
+            },
+            "replay": {
+              "ms": 19912,
+              "tokens": 48756
+            },
+            "sham": {
+              "ms": 19883,
+              "tokens": 50508
+            },
+            "split": {
+              "ms": 32436,
+              "tokens": 39137
+            },
+            "vote": {
+              "ms": 56998,
+              "tokens": 92388
+            }
+          },
+          "paired": {
+            "increment": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "primary": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "replay": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "transfer": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_flat": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            },
+            "vs_split": {
+              "ci": [
+                0.0,
+                0.0
+              ],
+              "delta": 0.0,
+              "losses": 0,
+              "n": 64,
+              "p": 1,
+              "wins": 0
+            }
+          },
+          "queries": {
+            "flat": 0,
+            "flat_extract": 0,
+            "flip": 0,
+            "format": 9,
+            "gate": 0,
+            "join": 0,
+            "key": 0,
+            "learn": 9,
+            "length": 9,
+            "loo": 0,
+            "loo_format": 0,
+            "oracle": 9,
+            "permuted": 0,
+            "replay": 0,
+            "sample": 0,
+            "sham": 0,
+            "split": 9,
+            "split_extract": 15,
+            "valid": 0,
+            "vote": 0
+          },
+          "random_expected": 0,
+          "strata": {
+            "invalid": {
+              "flat": 0,
+              "key": 0,
+              "n": 128,
+              "split": 9
+            },
+            "stable": {
+              "flat": 0,
+              "key": 0,
+              "n": 0,
+              "split": 0
+            },
+            "unstable": {
+              "flat": 0,
+              "key": 0,
+              "n": 0,
+              "split": 0
+            }
+          }
+        }
+      }
+    },
+    "totals": {
+      "invariance-a": {
+        "count": 4224,
+        "ms": 509139,
+        "seal": {
+          "events": "0cc60198d083cea8e4fb885a4a7fa75c49caa6f61480b35da2f9177f726ee569",
+          "registration": "339ef79da83db62c365b7a149738b1ca2e483756e7e2cac9d0c28e0ded556d0f"
+        },
+        "tokens": 623605,
+        "truncated": 1987
+      },
+      "invariance-c": {
+        "count": 6336,
+        "ms": 708292,
+        "seal": {
+          "events": "a6f5d928db2c88b18ddc81e9703a0fc52ec4b05df4a4127800f1afbf7e2009ef",
+          "registration": "c007929df0f91633fda59a48d31f4735d0fade2b94ad8dc6b7562fa5fc805fee"
+        },
+        "tokens": 810238,
+        "truncated": 0
+      },
+      "invariance-transfer-a": {
+        "count": 2532,
+        "ms": 327072,
+        "seal": {
+          "events": "b79440e1e7a76490de1f543429167d185bbdeb0d1fbb9e80b889d1451014b554",
+          "registration": "a93c7936f6e8d85c1dc0a5c2a73c91315301cce2e04b1db3a7bcb4cb40aa9427"
+        },
+        "tokens": 772523,
+        "truncated": 1056
+      },
+      "invariance-transfer-c": {
+        "count": 2532,
+        "ms": 256296,
+        "seal": {
+          "events": "1fada201e4c2742f3c10a98c25b9e47ab284461397e9315bb666259509127be9",
+          "registration": "1934d86e0886389afe0cdb56863d354c1f5efd8a72b84225da8f1acaf8eb249a"
+        },
+        "tokens": 731260,
+        "truncated": 0
+      }
+    },
+    "transfer": {
+      "constrained": {
+        "bfcl": {
+          "correct": {
+            "all_four": 0,
+            "both": 76,
+            "flat": 90,
+            "flip": 87,
+            "gate": 86,
+            "oracle": 94,
+            "rename": 73,
+            "rich": 86,
+            "sample": 91,
+            "valid": 90,
+            "vote": 89
+          },
+          "costs": {
+            "flat": {
+              "ms": 18313,
+              "tokens": 21937
+            },
+            "gate": {
+              "ms": 55011,
+              "tokens": 72446
+            },
+            "rich": {
+              "ms": 18406,
+              "tokens": 28572
+            },
+            "vote": {
+              "ms": 55073,
+              "tokens": 65811
+            }
+          },
+          "flags": {
+            "label_stable": 14,
+            "legal": 200,
+            "reachable": 200,
+            "reversed_correct": 83,
+            "stable": 184
+          },
+          "primary": {
+            "ci": [
+              -0.05,
+              0.01
+            ],
+            "delta": -0.02,
+            "holm": 0.800537109375,
+            "losses": 7,
+            "n": 200,
+            "p": 0.34375,
+            "wins": 3
+          },
+          "random_expected": 89.68,
+          "strata": {
+            "invalid": {
+              "flat": 0,
+              "n": 0,
+              "rich": 0
+            },
+            "stable": {
+              "flat": 83,
+              "n": 184,
+              "rich": 83
+            },
+            "unstable": {
+              "flat": 7,
+              "n": 16,
+              "rich": 3
+            }
+          },
+          "uniform_expected": 76.83333333333333
+        },
+        "js": {
+          "correct": {
+            "all_four": 0,
+            "both": 9,
+            "flat": 7,
+            "flip": 7,
+            "gate": 7,
+            "masked": 14,
+            "oracle": 8,
+            "rename": 9,
+            "repeat": 2,
+            "rich": 7,
+            "sample": 7,
+            "valid": 7,
+            "vote": 7
+          },
+          "costs": {
+            "flat": {
+              "ms": 4823,
+              "tokens": 22650
+            },
+            "gate": {
+              "ms": 14607,
+              "tokens": 72079
+            },
+            "rich": {
+              "ms": 4984,
+              "tokens": 26779
+            },
+            "vote": {
+              "ms": 14410,
+              "tokens": 67950
+            }
+          },
+          "flags": {
+            "legal": 42,
+            "reachable": 16,
+            "reversed_correct": 7,
+            "stable": 42
+          },
+          "primary": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "holm": 1,
+            "losses": 0,
+            "n": 42,
+            "p": 1,
+            "wins": 0
+          },
+          "random_expected": 7.0,
+          "strata": {
+            "invalid": {
+              "flat": 0,
+              "n": 0,
+              "rich": 0
+            },
+            "stable": {
+              "flat": 7,
+              "n": 42,
+              "rich": 7
+            },
+            "unstable": {
+              "flat": 0,
+              "n": 0,
+              "rich": 0
+            }
+          },
+          "uniform_expected": 8.0
+        },
+        "long": {
+          "correct": {
+            "all_four": 0,
+            "both": 45,
+            "flat": 38,
+            "flip": 41,
+            "gate": 43,
+            "oracle": 48,
+            "rename": 48,
+            "rich": 42,
+            "sample": 51,
+            "valid": 38,
+            "vote": 43
+          },
+          "costs": {
+            "flat": {
+              "ms": 19077,
+              "tokens": 65742
+            },
+            "gate": {
+              "ms": 60231,
+              "tokens": 255748
+            },
+            "rich": {
+              "ms": 22092,
+              "tokens": 124264
+            },
+            "vote": {
+              "ms": 57259,
+              "tokens": 197226
+            }
+          },
+          "flags": {
+            "label_stable": 32,
+            "legal": 180,
+            "reachable": 180,
+            "reversed_correct": 25,
+            "stable": 120
+          },
+          "primary": {
+            "ci": [
+              -0.011111111111111112,
+              0.06666666666666667
+            ],
+            "delta": 0.027777777777777776,
+            "holm": 0.800537109375,
+            "losses": 4,
+            "n": 180,
+            "p": 0.266845703125,
+            "wins": 9
+          },
+          "random_expected": 39.333333333333336,
+          "strata": {
+            "invalid": {
+              "flat": 0,
+              "n": 0,
+              "rich": 0
+            },
+            "stable": {
+              "flat": 25,
+              "n": 120,
+              "rich": 24
+            },
+            "unstable": {
+              "flat": 13,
+              "n": 60,
+              "rich": 18
+            }
+          },
+          "uniform_expected": 45.0
+        }
+      },
+      "free": {
+        "bfcl": {
+          "correct": {
+            "all_four": 4,
+            "both": 33,
+            "flat": 30,
+            "flip": 29,
+            "gate": 21,
+            "oracle": 32,
+            "rename": 46,
+            "rich": 14,
+            "sample": 25,
+            "valid": 23,
+            "vote": 30
+          },
+          "costs": {
+            "flat": {
+              "ms": 26358,
+              "tokens": 25694
+            },
+            "gate": {
+              "ms": 78531,
+              "tokens": 83607
+            },
+            "rich": {
+              "ms": 27486,
+              "tokens": 32643
+            },
+            "vote": {
+              "ms": 77547,
+              "tokens": 76730
+            }
+          },
+          "flags": {
+            "all_stable": 4,
+            "invalid": 169,
+            "label_stable": 23,
+            "legal": 17,
+            "reachable": 200,
+            "reversed_correct": 12,
+            "stable": 12
+          },
+          "primary": {
+            "ci": [
+              -0.025,
+              0.0
+            ],
+            "delta": -0.01,
+            "holm": 1,
+            "losses": 2,
+            "n": 200,
+            "p": 0.5,
+            "wins": 0
+          },
+          "random_expected": 20.352941176470587,
+          "strata": {
+            "invalid": {
+              "flat": 14,
+              "n": 183,
+              "rich": 7
+            },
+            "stable": {
+              "flat": 12,
+              "n": 12,
+              "rich": 5
+            },
+            "unstable": {
+              "flat": 4,
+              "n": 5,
+              "rich": 2
+            }
+          },
+          "uniform_expected": 76.83333333333333
+        },
+        "js": {
+          "correct": {
+            "all_four": 0,
+            "both": 1,
+            "flat": 0,
+            "flip": 2,
+            "gate": 0,
+            "masked": 14,
+            "oracle": 0,
+            "rename": 1,
+            "repeat": 2,
+            "rich": 0,
+            "sample": 0,
+            "valid": 0,
+            "vote": 0
+          },
+          "costs": {
+            "flat": {
+              "ms": 5214,
+              "tokens": 23252
+            },
+            "gate": {
+              "ms": 14239,
+              "tokens": 73415
+            },
+            "rich": {
+              "ms": 5001,
+              "tokens": 27263
+            },
+            "vote": {
+              "ms": 14347,
+              "tokens": 69384
+            }
+          },
+          "flags": {
+            "invalid": 41,
+            "legal": 1,
+            "reachable": 16,
+            "stable": 1
+          },
+          "primary": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "holm": 1,
+            "losses": 0,
+            "n": 42,
+            "p": 1,
+            "wins": 0
+          },
+          "random_expected": 0.0,
+          "strata": {
+            "invalid": {
+              "flat": 0,
+              "n": 41,
+              "rich": 0
+            },
+            "stable": {
+              "flat": 0,
+              "n": 1,
+              "rich": 0
+            },
+            "unstable": {
+              "flat": 0,
+              "n": 0,
+              "rich": 0
+            }
+          },
+          "uniform_expected": 8.0
+        },
+        "long": {
+          "correct": {
+            "all_four": 0,
+            "both": 18,
+            "flat": 5,
+            "flip": 16,
+            "gate": 15,
+            "oracle": 16,
+            "rename": 8,
+            "rich": 16,
+            "sample": 6,
+            "valid": 15,
+            "vote": 5
+          },
+          "costs": {
+            "flat": {
+              "ms": 24260,
+              "tokens": 68773
+            },
+            "gate": {
+              "ms": 72577,
+              "tokens": 263909
+            },
+            "rich": {
+              "ms": 25527,
+              "tokens": 126759
+            },
+            "vote": {
+              "ms": 71751,
+              "tokens": 206056
+            }
+          },
+          "flags": {
+            "invalid": 156,
+            "label_stable": 6,
+            "legal": 15,
+            "reachable": 180,
+            "reversed_correct": 3,
+            "stable": 7
+          },
+          "primary": {
+            "ci": [
+              0.0,
+              0.0
+            ],
+            "delta": 0.0,
+            "holm": 1,
+            "losses": 0,
+            "n": 180,
+            "p": 1,
+            "wins": 0
+          },
+          "random_expected": 15.533333333333333,
+          "strata": {
+            "invalid": {
+              "flat": 2,
+              "n": 165,
+              "rich": 12
+            },
+            "stable": {
+              "flat": 3,
+              "n": 7,
+              "rich": 4
+            },
+            "unstable": {
+              "flat": 0,
+              "n": 8,
+              "rich": 0
+            }
+          },
+          "uniform_expected": 45.0
+        }
+      }
+    }
+  }
+}

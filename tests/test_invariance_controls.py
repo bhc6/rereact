@@ -4,6 +4,7 @@ pytest.importorskip("scipy")
 
 from examples.invariance_audit import alignment, labels, table_values
 from examples.invariance_budget import extract
+from examples.invariance_rotation import evaluate
 
 
 def test_extractor_never_uses_the_target_to_break_ties():
@@ -43,3 +44,14 @@ def test_a_constant_letter_passes_reversal_but_fails_renaming():
     summary = labels([row("AAAA"), row("AABB")], {"x": {0}})
     assert summary == dict(n=2, fixed_letter=1, fixed_candidate=1, stable=2,
                            stable_but_rename_changes=1, stable_wrong=2)
+
+
+def test_free_views_require_all_four_valid_and_correct():
+    calls = {k: dict(reply=f"Pick **{v}**.", stop="stop") for k, v in
+             zip(("flat", "flip", "rename", "both"), "CCAA", strict=True)}
+    assert evaluate(calls, [1, 2, 0], {0})["correct"]
+    wrong = evaluate(calls, [1, 2, 0], {1})
+    assert wrong["stable"] and not wrong["correct"]
+    calls["rename"]["stop"] = "length"
+    invalid = evaluate(calls, [1, 2, 0], {0})
+    assert not invalid["stable"] and not invalid["correct"] and not invalid["valid"]

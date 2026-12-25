@@ -82,7 +82,22 @@ def protocols(batches, gold):
         scores.append(values)
     short, long, constrained = scores
     original = [[x for x, _ in v] for v in scores]
+    prefix = Counter()
+    for (t, order, short_calls), (_, _, long_calls) in zip(*batches[:2], strict=True):
+        a, b = short_calls["flat"], long_calls["flat"]
+        if a["stop"] != "length":
+            continue
+        # Diagnostic only. Preserve the original stop flag in the sealed record.
+        v = extract(dict(a, stop="stop"), len(order))[1]
+        w = extract(b, len(order))[1]
+        prefix["truncated"] += 1
+        prefix["unique"] += v is not None
+        prefix["same_id"] += v is not None and v == w
+        prefix["correct"] += decode(v, order) in gold[t["id"]]
+        prefix["already_correct"] += v == w and decode(v, order) in gold[t["id"]]
+        prefix["long_correct"] += decode(w, order) in gold[t["id"]]
     return dict(both=[sum(a and b for a, b in v) for v in (short, long, constrained)],
+                prefix=prefix,
                 long_vs_short=paired(original[1], original[0]),
                 long_vs_constrained=paired(original[1], original[2]),
                 long_vs_reverse=paired(original[1], [b for _, b in long]))
