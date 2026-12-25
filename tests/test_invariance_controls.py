@@ -4,6 +4,7 @@ pytest.importorskip("scipy")
 
 from examples.invariance_audit import alignment, labels, table_values
 from examples.invariance_budget import extract
+from examples.invariance_names import mentioned
 from examples.invariance_rotation import evaluate
 
 
@@ -55,3 +56,11 @@ def test_free_views_require_all_four_valid_and_correct():
     calls["rename"]["stop"] = "length"
     invalid = evaluate(calls, [1, 2, 0], {0})
     assert not invalid["stable"] and not invalid["correct"] and not invalid["valid"]
+
+
+def test_function_mentions_respect_boundaries_and_display_order():
+    names = ["area", "math.area"]
+    assert mentioned("A) math.area.", names, [1, 0]) == 0
+    assert mentioned("area or math.area", names, [1, 0]) is None
+    assert mentioned("math.area.extra", names, [1, 0]) is None
+    assert mentioned("area_sq", names, [1, 0]) is None
