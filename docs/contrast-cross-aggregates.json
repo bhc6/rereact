@@ -1,0 +1,40 @@
+{
+  "seal": {
+    "registration": "d11a9e8c248634a0c77336c01f3ab07e0ec361585c2a513fe94285a63a415b3e",
+    "events": "9d194b114397e251c16765c644e5b68b37d74bcbd1a9f66e3c9ff53182a4f2a0"
+  },
+  "cells": [
+    {
+      "positive": 2048,
+      "direct": 1024,
+      "direct_groups": 0,
+      "contrast": 960,
+      "contrast_groups": 216,
+      "ties": 0
+    },
+    {
+      "positive": 2048,
+      "direct": 1024,
+      "direct_groups": 0,
+      "contrast": 787,
+      "contrast_groups": 133,
+      "ties": 4
+    },
+    {
+      "positive": 1600,
+      "direct": 800,
+      "direct_groups": 0,
+      "contrast": 516,
+      "contrast_groups": 46,
+      "ties": 15
+    },
+    {
+      "positive": 1600,
+      "direct": 800,
+      "direct_groups": 0,
+      "contrast": 401,
+      "contrast_groups": 0,
+      "ties": 0
+    }
+  ]
+}

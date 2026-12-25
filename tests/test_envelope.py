@@ -20,3 +20,18 @@ def test_distinct_receipts():
         sizes.add(len(set(expected)))
         assert summary(expected) == summary(expected[::-1] * 2)
     assert len(sizes) > 1
+
+
+def test_program_summary_accepts_one_shot_iterators():
+    from examples.envelope_audit import summary as audited
+
+    assert audited(iter(["P456", "P123", "P456"])) == "P123 P456 COUNT 2"
+
+
+def test_confirmatory_alignment_and_ties():
+    from examples.contrast_transfer import evaluate, groups, prompts
+
+    g = next(groups())
+    assert len(prompts()) == 4800
+    assert all(evaluate(g, [2, 1, 0, 0, 1, 1] * 2 + [1, 2, 0, 0, 1, 1] * 2)["contrast"])
+    assert not any(evaluate(g, [0] * 24)["contrast"])
