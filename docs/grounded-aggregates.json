@@ -1,0 +1,181 @@
+{
+  "registered": {
+    "seal": {
+      "registration": "fe85c871a9e77c5fd0ca9df92e9b21bd45a6502aacdf3b22204483863c76058d",
+      "events": "fccf2a7d8b4b0e82da8c9bef4bef1901809f820707e067151f1e6dec4a06f852"
+    },
+    "stats": {
+      "dated": {
+        "direct_unparsed": 54,
+        "direct_tokens": 7178,
+        "direct_ms": 10403,
+        "extract_unparsed": 41,
+        "extract_tokens": 8832,
+        "extract_ms": 10903,
+        "first": 29,
+        "last": 13,
+        "overlap": 44,
+        "oracle": 54,
+        "direct": 0,
+        "extract": 5,
+        "extract_wrong": 6,
+        "extract_ungrounded": 2,
+        "extract_correct": 5
+      },
+      "tool": {
+        "direct_wrong": 53,
+        "direct_tokens": 8157,
+        "direct_ms": 7998,
+        "extract_wrong": 18,
+        "extract_tokens": 8743,
+        "extract_ms": 6548,
+        "first": 14,
+        "last": 14,
+        "overlap": 30,
+        "oracle": 53,
+        "direct": 0,
+        "extract": 8,
+        "extract_ungrounded": 26,
+        "extract_correct": 8,
+        "extract_unparsed": 1
+      },
+      "table": {
+        "direct_unparsed": 53,
+        "direct_tokens": 7495,
+        "direct_ms": 13546,
+        "extract_correct": 23,
+        "extract_tokens": 6185,
+        "extract_ms": 5643,
+        "first": 9,
+        "last": 9,
+        "overlap": 35,
+        "oracle": 53,
+        "direct": 0,
+        "extract": 23,
+        "extract_wrong": 29,
+        "extract_unparsed": 1
+      },
+      "all": {
+        "direct_unparsed": 107,
+        "direct_tokens": 22830,
+        "direct_ms": 31947,
+        "extract_unparsed": 43,
+        "extract_tokens": 23760,
+        "extract_ms": 23094,
+        "first": 52,
+        "last": 36,
+        "overlap": 109,
+        "oracle": 160,
+        "direct": 0,
+        "extract": 36,
+        "extract_wrong": 53,
+        "extract_ungrounded": 28,
+        "extract_correct": 36,
+        "direct_wrong": 53
+      }
+    },
+    "best": "overlap",
+    "tests": {
+      "direct": {
+        "n": 160,
+        "wins": 36,
+        "losses": 0,
+        "p": 2.9103830456733704e-11,
+        "delta": 0.225,
+        "ci": [
+          0.1625,
+          0.2875
+        ]
+      },
+      "overlap": {
+        "n": 160,
+        "wins": 16,
+        "losses": 89,
+        "p": 1.87131274564586e-13,
+        "delta": -0.45625,
+        "ci": [
+          -0.55625,
+          -0.35
+        ]
+      }
+    },
+    "passed": false
+  },
+  "sensitivity": {
+    "first": {
+      "counts": {
+        "dated": {
+          "direct_wrong": 38,
+          "extract_correct": 30,
+          "direct_correct": 16,
+          "extract_wrong": 21,
+          "extract_ungrounded": 3
+        },
+        "tool": {
+          "direct_wrong": 53,
+          "extract_wrong": 18,
+          "extract_ungrounded": 27,
+          "extract_correct": 8
+        },
+        "table": {
+          "direct_wrong": 53,
+          "extract_correct": 24,
+          "extract_wrong": 29
+        }
+      },
+      "totals": {
+        "direct": 16,
+        "extract": 62
+      },
+      "test": {
+        "n": 160,
+        "wins": 56,
+        "losses": 10,
+        "p": 6.901424055611068e-09,
+        "delta": 0.2875,
+        "ci": [
+          0.2,
+          0.375
+        ]
+      }
+    },
+    "last": {
+      "counts": {
+        "dated": {
+          "direct_wrong": 31,
+          "extract_wrong": 37,
+          "direct_correct": 23,
+          "extract_correct": 11,
+          "extract_ungrounded": 6
+        },
+        "tool": {
+          "direct_wrong": 53,
+          "extract_wrong": 18,
+          "extract_ungrounded": 27,
+          "extract_correct": 8
+        },
+        "table": {
+          "direct_correct": 41,
+          "extract_correct": 24,
+          "extract_wrong": 29,
+          "direct_wrong": 12
+        }
+      },
+      "totals": {
+        "direct": 64,
+        "extract": 43
+      },
+      "test": {
+        "n": 160,
+        "wins": 21,
+        "losses": 42,
+        "p": 0.011141407415305074,
+        "delta": -0.13125,
+        "ci": [
+          -0.225,
+          -0.0375
+        ]
+      }
+    }
+  }
+}
